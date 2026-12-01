@@ -1,0 +1,285 @@
+/* ============================================================
+   MediSmart – Responsive (Admin / Dashboard Layouts)
+   Media queries for sidebar, header, grids, forms, and modals.
+   ============================================================ */
+
+/* ============================================================
+   ≤ 1366px  –  Large laptops / smaller desktops
+   ============================================================ */
+@media (max-width: 1366px) {
+  .grid-4 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+
+/* ============================================================
+   ≤ 1024px  –  Tablets landscape / small laptops
+   ============================================================ */
+@media (max-width: 1024px) {
+  /* Grid adjustments */
+  .grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* --- Sidebar: Off-Canvas Mobile Drawer --- */
+  .sidebar {
+    width: min(280px, 85vw);
+    height: 100dvh;
+    transform: translateX(-100%);
+    transition: transform var(--transition-normal);
+    z-index: calc(var(--z-sticky) + 2);
+  }
+  .sidebar.mobile-open { transform: translateX(0); box-shadow: var(--shadow-xl); }
+  .header { left: 0 !important; padding: 0 var(--space-4); }
+  .main-content { margin-left: 0 !important; }
+
+  /* Bỏ qua chế độ thu gọn của desktop */
+  .sidebar.collapsed { width: min(280px, 85vw); }
+  .sidebar.collapsed .sidebar-logo span,
+  .sidebar.collapsed .nav-item span,
+  .sidebar.collapsed .sidebar-footer-info { opacity: 1; width: auto; }
+  .sidebar.collapsed .nav-group-title { opacity: 1; height: auto; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-1); }
+  .sidebar.collapsed .nav-item { justify-content: flex-start; padding: var(--space-3); }
+}
+
+
+/* ============================================================
+   ≤ 768px  –  Tablets portrait / large phones
+   ============================================================ */
+@media (max-width: 768px) {
+  /* All grids → single column */
+  .grid-2,
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  /* --- Page Header: Stack vertically --- */
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .page-header-actions {
+    width: 100%;
+  }
+
+  /* --- Form Row: Single column --- */
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  /* --- Header: Hide search & breadcrumb --- */
+  .header-search {
+    display: none;
+  }
+
+  .header-breadcrumb {
+    display: none;
+  }
+
+  /* --- Reduce padding --- */
+  .content-wrapper {
+    padding: var(--space-4);
+  }
+
+  .card-body {
+    padding: var(--space-4);
+  }
+
+  .card-header {
+    padding: var(--space-4);
+  }
+
+  /* --- Stat cards: stack icon/content --- */
+  .stat-card {
+    padding: var(--space-4);
+  }
+
+  /* --- Modal: Full width on mobile --- */
+  .modal-backdrop {
+    padding: var(--space-3);
+    align-items: flex-end;
+  }
+
+  .modal,
+  .modal-sm,
+  .modal-lg,
+  .modal-xl {
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  }
+
+  .modal-header {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .modal-body {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .modal-footer {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  /* --- Toast: Full width --- */
+  .toast-container {
+    left: var(--space-4);
+    right: var(--space-4);
+    max-width: none;
+  }
+
+  /* --- Tabs: Scrollable --- */
+  .tabs-nav {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tabs-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* --- Chat layout --- */
+  .chat-sidebar {
+    display: none;
+  }
+
+  .chat-messages {
+    padding: var(--space-4);
+  }
+
+  .chat-message {
+    max-width: 85%;
+  }
+
+  .chat-input-area {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .chat-suggestions {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* --- Header user name: hide --- */
+  .header-user-name {
+    display: none;
+  }
+}
+
+
+/* ============================================================
+   ≤ 480px  –  Small phones
+   ============================================================ */
+@media (max-width: 480px) {
+  /* Further reduce spacing */
+  .content-wrapper {
+    padding: var(--space-3);
+  }
+
+  /* --- Smaller header --- */
+  .header {
+    padding: 0 var(--space-4);
+  }
+
+  .header-title {
+    font-size: var(--font-size-lg);
+  }
+
+  /* --- Full-width buttons --- */
+  .page-header-actions .btn {
+    width: 100%;
+  }
+
+  .page-header-actions {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  /* --- Smaller stat card values --- */
+  .stat-card-value {
+    font-size: var(--font-size-xl);
+  }
+
+  /* --- Card padding --- */
+  .card-body {
+    padding: var(--space-3);
+  }
+
+  .card-header {
+    padding: var(--space-3);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  /* --- Modal footer: stack buttons --- */
+  .modal-footer {
+    flex-direction: column;
+  }
+
+  .modal-footer .btn {
+    width: 100%;
+  }
+
+  /* --- Confirm dialog --- */
+  .confirm-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .confirm-actions .btn {
+    width: 100%;
+  }
+
+  /* --- Smaller headings --- */
+  h1 { font-size: var(--font-size-2xl); }
+  h2 { font-size: var(--font-size-xl); }
+  h3 { font-size: var(--font-size-lg); }
+
+  /* --- Table toolbar: stack --- */
+  .table-toolbar {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .table-toolbar-left,
+  .table-toolbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .table-search input {
+    width: 100%;
+  }
+
+  /* --- Pagination: compact --- */
+  .pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* --- Chat full screen on small phones --- */
+  .chat-message-content {
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--font-size-sm);
+  }
+
+  .chat-send-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-search, .header-breadcrumb { display: none; }
+  .header-title { font-size: 16px !important; white-space: nowrap; }
+  .header-user div:has(> .header-user-name) { display: none; }
+}

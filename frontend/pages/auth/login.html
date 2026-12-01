@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập – MediSmart Clinic Management</title>
+
+    <!-- CSS Design System -->
+    <link rel="stylesheet" href="../../css/reset.css">
+    <link rel="stylesheet" href="../../css/variables.css">
+    <link rel="stylesheet" href="../../css/global.css">
+    <link rel="stylesheet" href="../../css/components.css">
+    <link rel="stylesheet" href="../../css/forms.css">
+    <link rel="stylesheet" href="../../css/auth.css">
+    <link rel="stylesheet" href="../../css/modals.css">
+    <link rel="stylesheet" href="../../css/responsive.css">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+    <div class="auth-page">
+        <!-- Left Panel: Medical SaaS Branding -->
+        <div class="auth-panel-left">
+            <div class="auth-brand-top">
+                <a href="../../index.html">
+                    <div class="auth-brand-icon-box">
+                        <i data-lucide="heart-pulse"></i>
+                    </div>
+                    <span class="auth-brand-name">MediSmart</span>
+                </a>
+                <span class="auth-brand-badge">SaaS v2.0</span>
+            </div>
+
+            <div class="auth-left-body">
+                <h2>Giải pháp Y tế số & Quản lý phòng khám toàn diện</h2>
+                <p class="auth-lead">
+                    Nền tảng kết nối bác sĩ, nhân viên y tế và bệnh nhân trên cùng một hệ thống đồng bộ, an toàn và tích hợp trợ lý AI thông minh.
+                </p>
+
+                <ul class="auth-feature-list">
+                    <li class="auth-feature-item">
+                        <div class="auth-feature-icon">
+                            <i data-lucide="calendar-check"></i>
+                        </div>
+                        <div class="auth-feature-text">
+                            <h4>Điều phối lịch khám thông minh</h4>
+                            <p>Tối ưu hóa thời gian chờ, xếp hàng tự động và nhắc lịch hẹn.</p>
+                        </div>
+                    </li>
+                    <li class="auth-feature-item">
+                        <div class="auth-feature-icon">
+                            <i data-lucide="shield-check"></i>
+                        </div>
+                        <div class="auth-feature-text">
+                            <h4>Hồ sơ bệnh án điện tử chuẩn bảo mật</h4>
+                            <p>Lưu trữ liên tục, phân quyền chặt chẽ theo tiêu chuẩn y khoa.</p>
+                        </div>
+                    </li>
+                    <li class="auth-feature-item">
+                        <div class="auth-feature-icon">
+                            <i data-lucide="sparkles"></i>
+                        </div>
+                        <div class="auth-feature-text">
+                            <h4>Trợ lý AI hỗ trợ sàng lọc sức khỏe</h4>
+                            <p>Cảnh báo sớm dấu hiệu bất thường và hỗ trợ tư vấn 24/7.</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="auth-left-footer">
+                <span class="auth-security-tag">
+                    <i data-lucide="lock"></i> Mã hóa SSL/TLS 256-bit
+                </span>
+                <span>•</span>
+                <span class="auth-security-tag">
+                    <i data-lucide="check-circle-2"></i> Tuân thủ bảo mật dữ liệu Y tế
+                </span>
+            </div>
+        </div>
+
+        <!-- Right Panel: Authentication Form -->
+        <div class="auth-panel-right">
+            <div class="auth-form-container">
+                <!-- Mobile Logo Header -->
+                <div class="auth-mobile-header">
+                    <a href="../../index.html" class="auth-mobile-logo">
+                        <i data-lucide="heart-pulse"></i>
+                        <span>MediSmart</span>
+                    </a>
+                    <a href="../../index.html" class="auth-back-link" style="margin-bottom: 0;">
+                        <i data-lucide="home"></i>
+                        <span>Trang chủ</span>
+                    </a>
+                </div>
+
+                <!-- Form Header -->
+                <div class="auth-form-header">
+                    <h1>Đăng nhập hệ thống</h1>
+                    <p>Chào mừng bạn quay trở lại! Vui lòng nhập thông tin để truy cập.</p>
+                </div>
+
+                <!-- Login Form -->
+                <form id="loginForm" class="auth-form" novalidate>
+                    <!-- Account Input (Email hoặc SĐT) -->
+                    <div class="form-group">
+                        <label for="account" class="form-label">Email hoặc Số điện thoại <span class="required">*</span></label>
+                        <input type="text" id="account" name="account" class="form-input"
+                            placeholder="name@example.com hoặc 09xxxxxxxx" autocomplete="username" required>
+                        <span class="auth-field-error" id="accountError"></span>
+                    </div>
+
+                    <!-- Password Input -->
+                    <div class="form-group">
+                        <label for="password" class="form-label">Mật khẩu <span class="required">*</span></label>
+                        <div class="password-input-wrapper">
+                            <input type="password" id="password" name="password" class="form-input"
+                                placeholder="Nhập mật khẩu của bạn" autocomplete="current-password" required>
+                            <button type="button" class="password-toggle-btn" id="togglePassword"
+                                aria-label="Hiện hoặc ẩn mật khẩu">
+                                <i data-lucide="eye"></i>
+                            </button>
+                        </div>
+                        <span class="auth-field-error" id="passwordError"></span>
+                    </div>
+
+                    <!-- Remember & Forgot Password -->
+                    <div class="auth-meta-row">
+                        <label class="auth-checkbox-label">
+                            <input type="checkbox" id="remember" name="remember">
+                            <span>Ghi nhớ đăng nhập</span>
+                        </label>
+                        <a href="forgot-password.html">Quên mật khẩu?</a>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" class="auth-submit-btn" id="loginBtn">
+                        <span class="btn-text">Đăng nhập</span>
+                    </button>
+                </form>
+
+                <!-- Footer Navigation -->
+                <div class="auth-form-footer">
+                    Chưa có tài khoản? <a href="register.html">Đăng ký tài khoản bệnh nhân</a>
+                </div>
+
+                <!-- Demo Credentials Collapse (Hỗ trợ chạy thử nghiệm, không làm bẩn giao diện chính) -->
+                <details class="auth-demo-details">
+                    <summary class="auth-demo-summary">
+                        <i data-lucide="key-round"></i>
+                        <span>Xem tài khoản Demo thử nghiệm</span>
+                    </summary>
+                    <div class="auth-demo-grid">
+                        <div class="auth-demo-item demo-fill-trigger" data-account="admin@medismart.vn" data-pass="admin123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                            <strong>Quản trị viên (Admin)</strong>
+                            <code>admin@medismart.vn / admin123</code>
+                        </div>
+                        <div class="auth-demo-item demo-fill-trigger" data-account="doctor@medismart.vn" data-pass="doctor123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                            <strong>Bác sĩ (Doctor)</strong>
+                            <code>doctor@medismart.vn / doctor123</code>
+                        </div>
+                        <div class="auth-demo-item demo-fill-trigger" data-account="receptionist@medismart.vn" data-pass="recep123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                            <strong>Lễ tân (Receptionist)</strong>
+                            <code>receptionist@medismart.vn / recep123</code>
+                        </div>
+                        <div class="auth-demo-item demo-fill-trigger" data-account="patient@medismart.vn" data-pass="patient123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                            <strong>Bệnh nhân (Patient)</strong>
+                            <code>patient@medismart.vn / patient123</code>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ES Module Script -->
+    <script type="module" src="../../js/pages/login.js"></script>
+</body>
+
+</html>

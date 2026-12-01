@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard – MediSmart Clinic Management</title>
+
+    <!-- Design System CSS -->
+    <link rel="stylesheet" href="../../css/reset.css">
+    <link rel="stylesheet" href="../../css/variables.css">
+    <link rel="stylesheet" href="../../css/global.css">
+    <link rel="stylesheet" href="../../css/components.css">
+    <link rel="stylesheet" href="../../css/layout.css">
+    <link rel="stylesheet" href="../../css/forms.css">
+    <link rel="stylesheet" href="../../css/tables.css">
+    <link rel="stylesheet" href="../../css/modals.css">
+    <link rel="stylesheet" href="../../css/dashboard.css">
+    <link rel="stylesheet" href="../../css/responsive.css">
+
+    <!-- Lucide Icons & Chart.js -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+    <!-- ==========================================
+         A. SIDEBAR (Role-based Navigation, Collapsible)
+         ========================================== -->
+    <aside class="sidebar" id="sidebar">
+        <!-- Logo -->
+        <div class="sidebar-logo">
+            <div
+                style="width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--primary); display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0;">
+                <i data-lucide="heart-pulse" style="width: 22px; height: 22px;"></i>
+            </div>
+            <span>MediSmart</span>
+        </div>
+
+        <!-- Navigation Links (Được render động theo vai trò bởi sidebar.js) -->
+        <nav class="sidebar-nav" id="sidebarNav">
+            <!-- Dynamic Menu Items -->
+        </nav>
+
+        <!-- Sidebar Footer -->
+        <div class="sidebar-footer">
+            <div class="avatar avatar-sm user-avatar-container"
+                style="background-color: var(--primary-light); color: var(--primary); font-weight: 700;">
+                <span class="user-avatar-initials">AD</span>
+            </div>
+            <div class="sidebar-footer-info" style="flex: 1; min-width: 0;">
+                <div class="user-name-display truncate"
+                    style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Đang tải...</div>
+                <div class="user-role-display truncate" style="font-size: 11px; color: var(--text-muted);">Quản trị viên
+                </div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="sidebarLogoutBtn" title="Đăng xuất"
+                style="padding: 4px; color: var(--danger);">
+                <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Mobile Drawer Overlay -->
+    <div class="mobile-overlay" id="mobileOverlay"></div>
+
+    <!-- ==========================================
+         B. TOP HEADER
+         ========================================== -->
+    <header class="header">
+        <div class="header-left">
+            <button type="button" class="header-toggle" id="sidebarToggleBtn" aria-label="Thu gọn hoặc mở rộng Sidebar">
+                <i data-lucide="menu"></i>
+            </button>
+
+            <div style="display: flex; flex-direction: column;">
+                <h2 class="header-title" style="font-size: 17px; margin-bottom: 2px;">Dashboard Quản Trị</h2>
+                <nav class="header-breadcrumb">
+                    <a href="dashboard.html">Trang chủ</a>
+                    <span class="separator">/</span>
+                    <span>Dashboard</span>
+                </nav>
+            </div>
+        </div>
+
+        <div class="header-right">
+            <!-- Global Search -->
+            <div class="header-search">
+                <i data-lucide="search"></i>
+                <input type="text" placeholder="Tìm kiếm nhanh bệnh nhân, thuốc..." aria-label="Tìm kiếm">
+            </div>
+
+            <!-- Notifications Dropdown -->
+            <div class="dropdown" style="position: relative;">
+                <button type="button" class="header-notification" id="notificationBtn" aria-label="Thông báo">
+                    <i data-lucide="bell"></i>
+                    <span class="badge-count">3</span>
+                </button>
+                <div class="dropdown-menu dropdown-notifications" id="notificationMenu" style="width: 320px; right: 0;">
+                    <div
+                        style="padding: 12px 16px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-weight: 600; font-size: 14px;">Thông báo hệ thống</span>
+                        <a href="#" style="font-size: 12px; color: var(--primary);">Đánh dấu đã đọc</a>
+                    </div>
+                    <div style="max-height: 280px; overflow-y: auto;">
+                        <a href="#" class="dropdown-item"
+                            style="display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border-light);">
+                            <div
+                                style="width: 30px; height: 30px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <i data-lucide="calendar-plus" style="width: 15px; height: 15px;"></i>
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="font-size: 13px; font-weight: 500;">Lịch khám mới chờ xác nhận</div>
+                                <div style="font-size: 11px; color: var(--text-muted);">5 phút trước</div>
+                            </div>
+                        </a>
+                        <a href="#" class="dropdown-item"
+                            style="display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border-light);">
+                            <div
+                                style="width: 30px; height: 30px; border-radius: 50%; background: var(--warning-light); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <i data-lucide="alert-triangle" style="width: 15px; height: 15px;"></i>
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="font-size: 13px; font-weight: 500;">3 loại thuốc sắp hết hạn sử dụng</div>
+                                <div style="font-size: 11px; color: var(--text-muted);">1 giờ trước</div>
+                            </div>
+                        </a>
+                    </div>
+                    <div
+                        style="padding: 8px 16px; text-align: center; border-top: 1px solid var(--border-light); font-size: 12px;">
+                        <a href="#" style="color: var(--primary); font-weight: 500;">Xem tất cả thông báo</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Menu Dropdown -->
+            <div class="dropdown" style="position: relative;">
+                <div class="header-user" id="userBtn">
+                    <div class="avatar avatar-sm user-avatar-container"
+                        style="background-color: var(--primary); color: white; font-weight: 600;">
+                        <span class="user-avatar-initials">AD</span>
+                    </div>
+                    <div style="display: flex; flex-direction: column; text-align: left;">
+                        <span class="header-user-name user-name-display">Admin</span>
+                        <span class="header-user-role user-role-display"
+                            style="font-size: 11px; color: var(--text-muted);">Quản trị viên</span>
+                    </div>
+                    <i data-lucide="chevron-down" style="width: 14px; height: 14px; color: var(--text-muted);"></i>
+                </div>
+                <div class="dropdown-menu dropdown-user" id="userMenu" style="right: 0; min-width: 220px;">
+                    <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-light);">
+                        <div class="user-name-display"
+                            style="font-weight: 600; font-size: 14px; color: var(--text-primary);">Admin</div>
+                        <div class="user-email-display" style="font-size: 12px; color: var(--text-muted);">
+                            admin@medismart.vn</div>
+                    </div>
+                    <a href="profile.html" class="dropdown-item">
+                        <i data-lucide="user" style="width: 15px; height: 15px;"></i>
+                        <span>Hồ sơ cá nhân</span>
+                    </a>
+                    <a href="settings.html" class="dropdown-item">
+                        <i data-lucide="settings" style="width: 15px; height: 15px;"></i>
+                        <span>Cài đặt hệ thống</span>
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    <a href="#" class="dropdown-item" id="headerLogoutBtn" style="color: var(--danger);">
+                        <i data-lucide="log-out" style="width: 15px; height: 15px;"></i>
+                        <span>Đăng xuất</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==========================================
+         C. MAIN CONTENT
+         ========================================== -->
+    <main class="main-content">
+        <div class="content-wrapper">
+
+            <!-- Welcome Banner -->
+            <section class="dashboard-welcome">
+                <div class="dashboard-welcome-info">
+                    <h1 id="welcomeGreeting">Chào mừng trở lại!</h1>
+                    <p>
+                        <span class="dashboard-date-badge">
+                            <i data-lucide="calendar" style="width: 13px; height: 13px;"></i>
+                            <span id="welcomeDate">Đang tải...</span>
+                        </span>
+                        <span>Đây là tổng quan hoạt động phòng khám hôm nay.</span>
+                    </p>
+                </div>
+                <button type="button" class="btn btn-primary" id="openCreateApptModalBtn">
+                    <i data-lucide="calendar-plus"></i>
+                    <span>Tạo lịch khám mới</span>
+                </button>
+            </section>
+
+            <!-- ==========================================
+                 PHẦN 1: 4 KPI CARDS (Dữ liệu tải từ API)
+                 ========================================== -->
+            <section class="kpi-grid" id="kpiContainer">
+                <!-- Skeleton Loading ban đầu -->
+                <div class="kpi-card"
+                    style="min-height: 120px; display: flex; align-items: center; justify-content: center;">
+                    <span class="loading-spinner" style="width: 24px; height: 24px;"></span>
+                </div>
+                <div class="kpi-card"
+                    style="min-height: 120px; display: flex; align-items: center; justify-content: center;">
+                    <span class="loading-spinner" style="width: 24px; height: 24px;"></span>
+                </div>
+                <div class="kpi-card"
+                    style="min-height: 120px; display: flex; align-items: center; justify-content: center;">
+                    <span class="loading-spinner" style="width: 24px; height: 24px;"></span>
+                </div>
+                <div class="kpi-card"
+                    style="min-height: 120px; display: flex; align-items: center; justify-content: center;">
+                    <span class="loading-spinner" style="width: 24px; height: 24px;"></span>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 PHẦN 2: ANALYTICS (2 Cột Cân Đối)
+                 ========================================== -->
+            <section class="analytics-grid">
+                <!-- Biểu đồ doanh thu theo thời gian -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div class="chart-title-group">
+                            <h3>Doanh thu phòng khám 6 tháng gần đây</h3>
+                            <p>Xu hướng tăng trưởng và đối soát tài chính</p>
+                        </div>
+                        <div class="badge badge-primary" style="font-size: 11px;">Đơn vị: Triệu VNĐ</div>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="chartRevenue"></canvas>
+                    </div>
+                </div>
+
+                <!-- Biểu đồ lượt khám theo ngày trong tuần -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div class="chart-title-group">
+                            <h3>Lượt tiếp nhận khám bệnh (Tuần này)</h3>
+                            <p>Phân bổ mật độ tiếp nhận bệnh nhân theo ngày</p>
+                        </div>
+                        <div class="badge badge-secondary" style="font-size: 11px;">Theo ngày</div>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="chartVisits"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 PHẦN 3 & PHẦN 4: APPOINTMENTS TABLE & RIGHT PANEL / ALERTS
+                 ========================================== -->
+            <section class="operations-grid">
+
+                <!-- Cột trái: Bảng Lịch hẹn gần đây -->
+                <div class="table-container">
+                    <!-- Header bảng -->
+                    <div
+                        style="padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-light); display: flex; align-items: center; justify-content: space-between;">
+                        <div style="display: flex; align-items: center; gap: var(--space-2);">
+                            <h3
+                                style="font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary);">
+                                Lịch hẹn khám gần đây</h3>
+                            <span class="badge badge-primary" id="appointmentsCountBadge">Đang tải...</span>
+                        </div>
+                        <a href="appointments.html"
+                            style="font-size: var(--font-size-xs); color: var(--primary); font-weight: 500;">Xem tất cả
+                            lịch hẹn →</a>
+                    </div>
+
+                    <!-- Toolbar Lọc & Tìm kiếm -->
+                    <div class="table-filter-bar">
+                        <!-- Filter Tabs -->
+                        <div class="table-filter-tabs">
+                            <button type="button" class="filter-tab-btn active" data-status="all">Tất cả</button>
+                            <button type="button" class="filter-tab-btn" data-status="pending">Chờ xác nhận</button>
+                            <button type="button" class="filter-tab-btn" data-status="confirmed">Đã xác nhận</button>
+                            <button type="button" class="filter-tab-btn" data-status="completed">Hoàn thành</button>
+                        </div>
+
+                        <!-- Realtime Search Box -->
+                        <div class="table-search-box">
+                            <i data-lucide="search"></i>
+                            <input type="text" id="appointmentSearchInput" placeholder="Tìm theo tên BN, mã lịch, BS..."
+                                aria-label="Tìm kiếm lịch hẹn">
+                        </div>
+                    </div>
+
+                    <!-- Table Body -->
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã lịch</th>
+                                    <th>Bệnh nhân</th>
+                                    <th>Bác sĩ phụ trách</th>
+                                    <th>Chuyên khoa</th>
+                                    <th>Giờ khám</th>
+                                    <th>Trạng thái</th>
+                                    <th style="text-align: right; padding-right: var(--space-5);">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="appointmentsTableBody">
+                                <!-- Dynamic rows rendered by admin-dashboard.js -->
+                                <tr>
+                                    <td colspan="7" class="text-center" style="padding: 32px 16px;">
+                                        <span class="loading-spinner" style="width: 24px; height: 24px;"></span>
+                                        <div style="margin-top: 8px; font-size: 13px; color: var(--text-muted);">Đang
+                                            tải danh sách lịch hẹn...</div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div id="tablePagination"></div>
+                </div>
+
+                <!-- Cột phải: Cảnh báo quan trọng & Hoạt động gần đây -->
+                <div style="display: flex; flex-direction: column; gap: var(--space-6);">
+
+                    <!-- Alert Panel -->
+                    <div class="card" style="padding: var(--space-5);">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4);">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <i data-lucide="bell-ring" style="width: 18px; height: 18px; color: var(--danger);"></i>
+                                <h3
+                                    style="font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--text-primary);">
+                                    Cảnh báo quan trọng</h3>
+                            </div>
+                            <span class="badge badge-danger" style="font-size: 11px;">Cần xử lý</span>
+                        </div>
+                        <div id="alertsContainer">
+                            <!-- Dynamic Alerts -->
+                            <div style="text-align: center; padding: 16px;">
+                                <span class="loading-spinner" style="width: 20px; height: 20px;"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity Feed -->
+                    <div class="card" style="padding: var(--space-5); flex: 1;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4);">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <i data-lucide="activity" style="width: 18px; height: 18px; color: var(--primary);"></i>
+                                <h3
+                                    style="font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--text-primary);">
+                                    Hoạt động gần đây</h3>
+                            </div>
+                            <span style="font-size: 11px; color: var(--text-muted);">Thời gian thực</span>
+                        </div>
+                        <div id="recentActivityFeed">
+                            <!-- Dynamic Activities -->
+                            <div style="text-align: center; padding: 16px;">
+                                <span class="loading-spinner" style="width: 20px; height: 20px;"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ==========================================
+         D. MODALS (Tạo lịch khám, Chi tiết)
+         ========================================== -->
+
+    <!-- Modal 1: Tạo lịch khám mới -->
+    <div class="modal modal-lg" id="createApptModal">
+        <div class="modal-header">
+            <h3 class="modal-title">Tạo lịch khám bệnh mới</h3>
+            <button type="button" class="modal-close" data-dismiss="modal" aria-label="Đóng">&times;</button>
+        </div>
+        <form id="createApptForm">
+            <div class="modal-body">
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="newPatientName">Họ tên bệnh nhân <span class="required">*</span></label>
+                        <input type="text" id="newPatientName" class="form-input" placeholder="Ví dụ: Nguyễn Văn An"
+                            required>
+                    </div>
+                    <div class="form-group">
+                        <label for="newSpecialtySelect">Chuyên khoa khám <span class="required">*</span></label>
+                        <select id="newSpecialtySelect" class="form-select" required>
+                            <option value="Nội tổng quát">Nội tổng quát</option>
+                            <option value="Tim mạch">Tim mạch</option>
+                            <option value="Da liễu">Da liễu</option>
+                            <option value="Tai Mũi Họng">Tai Mũi Họng</option>
+                            <option value="Nhi khoa">Nhi khoa</option>
+                            <option value="Sản phụ khoa">Sản phụ khoa</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="newDoctorSelect">Bác sĩ phụ trách <span class="required">*</span></label>
+                        <select id="newDoctorSelect" class="form-select" required>
+                            <option value="PGS.TS Nguyễn Văn Minh">PGS.TS Nguyễn Văn Minh (Nội tổng quát)</option>
+                            <option value="TS.BS Trần Thị Lan">TS.BS Trần Thị Lan (Tim mạch)</option>
+                            <option value="BS.CKI Phạm Đức Anh">BS.CKI Phạm Đức Anh (Da liễu)</option>
+                            <option value="ThS.BS Lê Thị Hương">ThS.BS Lê Thị Hương (Nhi khoa)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="newApptDate">Ngày khám <span class="required">*</span></label>
+                        <input type="date" id="newApptDate" class="form-input" value="2024-11-15" required>
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="newApptTime">Giờ khám <span class="required">*</span></label>
+                        <input type="time" id="newApptTime" class="form-input" value="09:00" required>
+                    </div>
+                    <div></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="newApptReason">Lý do khám / Triệu chứng ban đầu</label>
+                    <textarea id="newApptReason" class="form-textarea" rows="3"
+                        placeholder="Nhập triệu chứng, tiền sử bệnh nếu có..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-dismiss="modal">Hủy bỏ</button>
+                <button type="submit" class="btn btn-primary">Xác nhận tạo lịch</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Modal 2: Xem chi tiết lịch khám -->
+    <div class="modal modal-md" id="viewApptModal">
+        <div class="modal-header">
+            <h3 class="modal-title">Chi tiết lịch hẹn khám</h3>
+            <button type="button" class="modal-close" data-dismiss="modal" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="modal-body" id="viewApptModalBody">
+            <!-- Dynamic Content -->
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-dismiss="modal">Đóng</button>
+        </div>
+    </div>
+
+    <!-- Backdrop & Toast Container -->
+    <div class="modal-backdrop"></div>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Entry Point: ES Module Script -->
+    <script type="module" src="../../js/pages/admin-dashboard.js"></script>
+
+</body>
+
+</html>

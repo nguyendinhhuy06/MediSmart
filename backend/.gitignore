@@ -1,0 +1,26 @@
+
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Build
+dist/
+build/
+
+# System files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Temporary files
+tmp/
+temp/

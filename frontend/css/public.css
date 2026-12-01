@@ -1,0 +1,2000 @@
+/* ============================================================
+   MediSmart – Public / Clinic Website Styles
+   Modern Private Healthcare Website (Patient & Client Facing)
+   ============================================================ */
+
+/* ============================================================
+   GLOBAL CONTAINER & BASE TYPOGRAPHY
+   ============================================================ */
+.public-page {
+  background-color: var(--bg, #F8FAFC);
+  color: var(--text-primary, #172B4D);
+  font-family: var(--font-family, 'Inter', -apple-system, sans-serif);
+  line-height: var(--line-height-normal, 1.5);
+  overflow-x: hidden;
+  padding-bottom: 70px; /* Tránh thanh Floating bar trên mobile che footer */
+}
+
+@media (min-width: 769px) {
+  .public-page {
+    padding-bottom: 0;
+  }
+}
+
+.public-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: var(--space-6, 24px);
+  box-sizing: border-box;
+}
+
+.public-section {
+  padding: clamp(64px, 7vw, 92px) 0;
+  position: relative;
+}
+
+/* Reusable Section Header */
+.section-header {
+  text-align: center;
+  max-width: 660px;
+  margin: 0 auto clamp(36px, 5vw, 54px);
+}
+
+.section-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background-color: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-full, 9999px);
+  margin-bottom: 12px;
+  letter-spacing: 0.02em;
+}
+
+.section-badge.badge-emergency {
+  background-color: #FEE2E2;
+  color: #DC2626;
+}
+
+.section-badge.badge-teal {
+  background-color: #CCFBF1;
+  color: #0F766E;
+}
+
+.section-badge.badge-green {
+  background-color: #DCFCE7;
+  color: #16A34A;
+}
+
+.section-header h2 {
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 700;
+  color: var(--text-primary, #172B4D);
+  line-height: 1.25;
+  margin-bottom: 14px;
+  letter-spacing: -0.02em;
+}
+
+.section-header p {
+  font-size: clamp(14.5px, 1.5vw, 16px);
+  color: var(--text-secondary, #64748B);
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ============================================================
+   SECTION 01: HEADER / NAVIGATION
+   ============================================================ */
+.public-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  transition: all 0.25s ease;
+  height: 74px;
+  display: flex;
+  align-items: center;
+}
+
+.public-header.scrolled {
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  border-bottom-color: var(--border, #E2E8F0);
+  height: 68px;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+/* Logo */
+.header-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--primary, #2563EB);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.header-logo-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--primary, #2563EB) 0%, var(--primary-dark, #1E40AF) 100%);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+  flex-shrink: 0;
+}
+
+.header-logo-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Menu */
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-link {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary, #64748B);
+  text-decoration: none;
+  position: relative;
+  padding: 6px 2px;
+  transition: color 0.15s ease;
+  white-space: nowrap;
+}
+
+.nav-link:hover {
+  color: var(--primary, #2563EB);
+}
+
+.nav-link.active {
+  color: var(--primary, #2563EB);
+  font-weight: 600;
+}
+
+.nav-link.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--primary, #2563EB);
+  border-radius: 2px;
+}
+
+/* Header Actions */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-actions .btn {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+/* Mobile Hamburger Toggle */
+.mobile-toggle-btn {
+  display: none;
+  background: none;
+  border: none;
+  padding: 8px;
+  color: var(--text-primary, #172B4D);
+  cursor: pointer;
+  border-radius: 8px;
+  font-size: 20px;
+}
+
+.mobile-toggle-btn:hover {
+  background-color: var(--border-light, #F1F5F9);
+}
+
+/* Mobile Off-canvas Drawer */
+.mobile-drawer {
+  position: fixed;
+  top: 0;
+  right: -100%;
+  width: min(320px, 85vw);
+  height: 100vh;
+  height: 100dvh;
+  background-color: #FFFFFF;
+  z-index: 1050;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  padding: 24px 20px;
+  box-sizing: border-box;
+  transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-y: auto;
+}
+
+.mobile-drawer.open {
+  right: 0;
+}
+
+.mobile-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-light, #F1F5F9);
+}
+
+.mobile-drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mobile-drawer-nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary, #172B4D);
+  text-decoration: none;
+  border-radius: 10px;
+  transition: all 0.15s ease;
+}
+
+.mobile-drawer-nav a:hover,
+.mobile-drawer-nav a.active {
+  background-color: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  font-weight: 600;
+}
+
+.mobile-drawer-actions {
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 1040;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.25s ease;
+}
+
+.mobile-drawer-backdrop.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* ============================================================
+   SECTION 02: HERO / GIỚI THIỆU CHÍNH
+   ============================================================ */
+.hero-section {
+  padding-top: calc(74px + clamp(44px, 5.5vw, 76px));
+  padding-bottom: clamp(60px, 7vw, 90px);
+  background: radial-gradient(circle at 85% 15%, rgba(219, 234, 254, 0.6) 0%, rgba(248, 250, 252, 0) 60%),
+              linear-gradient(180deg, #F0F6FF 0%, #F8FAFC 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  gap: clamp(32px, 5vw, 60px);
+  align-items: center;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary, #2563EB);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  margin-bottom: 20px;
+}
+
+.hero-badge svg {
+  width: 15px;
+  height: 15px;
+}
+
+.hero-title {
+  font-size: clamp(32px, 3.8vw, 46px);
+  font-weight: 800;
+  color: var(--text-primary, #172B4D);
+  line-height: 1.2;
+  margin-bottom: 18px;
+  letter-spacing: -0.025em;
+}
+
+.hero-title .highlight {
+  color: var(--primary, #2563EB);
+  position: relative;
+}
+
+.hero-desc {
+  font-size: clamp(15px, 1.5vw, 17px);
+  color: var(--text-secondary, #64748B);
+  line-height: 1.65;
+  margin-bottom: 32px;
+  max-width: 530px;
+}
+
+.hero-cta-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 36px;
+  flex-wrap: wrap;
+}
+
+.hero-cta-group .btn {
+  height: 48px;
+  padding: 0 24px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-cta-group .btn-outline {
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  color: var(--text-primary, #172B4D);
+}
+
+.hero-cta-group .btn-outline:hover {
+  border-color: var(--primary, #2563EB);
+  color: var(--primary, #2563EB);
+  background: var(--primary-50, #EFF6FF);
+}
+
+/* Hero Quick Highlight Items */
+.hero-highlights {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border, #E2E8F0);
+  flex-wrap: wrap;
+}
+
+.hero-highlight-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary, #64748B);
+}
+
+.hero-highlight-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--success, #16A34A);
+  flex-shrink: 0;
+}
+
+/* Hero Right Visual Side */
+.hero-visual-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-visual-frame {
+  width: 100%;
+  max-width: 470px;
+  aspect-ratio: 1.05 / 1;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #FFFFFF 0%, #EFF6FF 100%);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 20px 40px -15px rgba(37, 99, 235, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 24px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Floating Cards on Hero */
+.floating-card-1 {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 14px;
+  padding: 12px 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 2;
+  animation: floatSoft 4s ease-in-out infinite alternate;
+}
+
+.floating-icon-green {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: #DCFCE7;
+  color: #16A34A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.floating-card-1 h5 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 2px 0;
+  color: var(--text-primary, #172B4D);
+}
+
+.floating-card-1 p {
+  font-size: 11.5px;
+  color: var(--text-secondary, #64748B);
+  margin: 0;
+}
+
+.floating-card-2 {
+  position: absolute;
+  bottom: -14px;
+  left: -12px;
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 14px;
+  padding: 12px 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 2;
+  animation: floatSoft 4.5s ease-in-out 1s infinite alternate-reverse;
+}
+
+.floating-icon-blue {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.floating-card-2 h5 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 2px 0;
+  color: var(--text-primary, #172B4D);
+}
+
+.floating-card-2 p {
+  font-size: 11.5px;
+  color: var(--text-secondary, #64748B);
+  margin: 0;
+}
+
+.floating-card-3 {
+  position: absolute;
+  bottom: 36px;
+  right: -16px;
+  background: #FFFFFF;
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  border-radius: 9999px;
+  padding: 7px 14px;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary, #2563EB);
+}
+
+.pulse-green-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #16A34A;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+  animation: pulseAnim 2s infinite;
+}
+
+@keyframes floatSoft {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-8px); }
+}
+
+@keyframes pulseAnim {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+
+/* ============================================================
+   SECTION 03: GIỚI THIỆU PHÒNG KHÁM
+   ============================================================ */
+.about-section {
+  background-color: #FFFFFF;
+}
+
+.about-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(36px, 5vw, 64px);
+  align-items: center;
+}
+
+.about-visual-card {
+  background: var(--bg, #F8FAFC);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.03);
+}
+
+.about-feature-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.about-feature-box {
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-light, #F1F5F9);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.about-feature-box h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #172B4D);
+  margin: 0 0 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.about-feature-box p {
+  font-size: 12.5px;
+  color: var(--text-secondary, #64748B);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.about-content h2 {
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 700;
+  color: var(--text-primary, #172B4D);
+  line-height: 1.25;
+  margin-bottom: 16px;
+  letter-spacing: -0.02em;
+}
+
+.about-lead {
+  font-size: 15.5px;
+  color: var(--text-secondary, #64748B);
+  line-height: 1.65;
+  margin-bottom: 24px;
+}
+
+.about-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 32px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.about-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.about-check-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.about-check-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.about-check-text h4 {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-primary, #172B4D);
+  margin: 0 0 2px 0;
+}
+
+.about-check-text p {
+  font-size: 13.5px;
+  color: var(--text-secondary, #64748B);
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* ============================================================
+   SECTION 04: CHUYÊN KHOA
+   ============================================================ */
+.specialties-section {
+  background-color: var(--bg, #F8FAFC);
+}
+
+.specialties-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.specialty-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 18px;
+  padding: 26px 22px;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.specialty-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--primary, #2563EB);
+  box-shadow: 0 14px 28px rgba(37, 99, 235, 0.08);
+}
+
+.specialty-icon-box {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.specialty-icon-box.red { background: #FEE2E2; color: #DC2626; }
+.specialty-icon-box.blue { background: #DBEAFE; color: #2563EB; }
+.specialty-icon-box.amber { background: #FEF3C7; color: #D97706; }
+.specialty-icon-box.purple { background: #EDE9FE; color: #7C3AED; }
+.specialty-icon-box.teal { background: #CCFBF1; color: #0D9488; }
+.specialty-icon-box.indigo { background: #E0E7FF; color: #4F46E5; }
+
+.specialty-icon-box svg {
+  width: 24px;
+  height: 24px;
+}
+
+.specialty-card h3 {
+  font-size: 17.5px;
+  font-weight: 700;
+  color: var(--text-primary, #172B4D);
+  margin-bottom: 8px;
+}
+
+.specialty-card p {
+  font-size: 13.5px;
+  color: var(--text-secondary, #64748B);
+  line-height: 1.55;
+  margin: 0 0 18px 0;
+  flex: 1;
+}
+
+.specialty-action-btn {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary, #2563EB);
+  background: none;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: gap 0.15s ease;
+}
+
+.specialty-card:hover .specialty-action-btn {
+  gap: 10px;
+}
+
+/* ============================================================
+   SECTION 05: ĐỘI NGŨ BÁC SĨ
+   ============================================================ */
+.doctors-section {
+  background-color: #FFFFFF;
+}
+
+.doctors-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  margin-bottom: 36px;
+}
+
+.doctor-card {
+  background: var(--bg, #F8FAFC);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 18px;
+  padding: 24px 18px;
+  text-align: center;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.doctor-card:hover {
+  transform: translateY(-4px);
+  background: #FFFFFF;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.06);
+  border-color: var(--primary-light, #DBEAFE);
+}
+
+.doctor-avatar-circle {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary, #2563EB) 0%, var(--primary-dark, #1E40AF) 100%);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.2);
+}
+
+.doctor-avatar-circle.teal {
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  box-shadow: 0 6px 14px rgba(13, 148, 136, 0.2);
+}
+
+.doctor-avatar-circle.purple {
+  background: linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%);
+  box-shadow: 0 6px 14px rgba(124, 58, 237, 0.2);
+}
+
+.doctor-avatar-circle.rose {
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
+  box-shadow: 0 6px 14px rgba(225, 29, 72, 0.2);
+}
+
+.doctor-card h3 {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text-primary, #172B4D);
+  margin-bottom: 6px;
+  line-height: 1.35;
+}
+
+.doctor-specialty-tag {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--primary, #2563EB);
+  background-color: var(--primary-light, #DBEAFE);
+  padding: 3px 10px;
+  border-radius: 9999px;
+  margin-bottom: 12px;
+}
+
+.doctor-card p {
+  font-size: 12.5px;
+  color: var(--text-secondary, #64748B);
+  margin: 0 0 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.doctor-card p svg {
+  width: 14px;
+  height: 14px;
+  color: #F59E0B;
+}
+
+.doctor-card .btn {
+  width: 100%;
+  height: 38px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 10px;
+  margin-top: auto;
+}
+
+.doctors-footer-action {
+  text-align: center;
+}
+
+/* ============================================================
+   SECTION 06: DỊCH VỤ KHÁM CHỮA BỆNH
+   ============================================================ */
+.services-section {
+  background-color: var(--bg, #F8FAFC);
+}
+
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.service-item-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 16px;
+  padding: 26px 22px;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.service-item-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.05);
+  border-color: var(--primary-light, #DBEAFE);
+}
+
+.service-item-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background-color: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.service-item-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.service-item-card h3 {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary, #172B4D);
+  margin-bottom: 8px;
+}
+
+.service-item-card p {
+  font-size: 13.5px;
+  color: var(--text-secondary, #64748B);
+  line-height: 1.55;
+  margin: 0 0 18px 0;
+  flex: 1;
+}
+
+.service-item-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary, #2563EB);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.service-item-link:hover {
+  text-decoration: underline;
+}
+
+/* ============================================================
+   SECTION 07: QUY TRÌNH ĐẶT LỊCH KHÁM
+   ============================================================ */
+.process-section {
+  background-color: #FFFFFF;
+}
+
+.process-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  margin-bottom: 36px;
+  position: relative;
+}
+
+.process-step-card {
+  background: var(--bg, #F8FAFC);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 16px;
+  padding: 24px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.step-num-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--primary, #2563EB);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+}
+
+.process-step-card h4 {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary, #172B4D);
+  margin-bottom: 6px;
+}
+
+.process-step-card p {
+  font-size: 12.5px;
+  color: var(--text-secondary, #64748B);
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* ============================================================
+   SECTION 08: AI HEALTH ASSISTANT (Trợ lý sức khỏe thông minh)
+   ============================================================ */
+.ai-section {
+  background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%);
+  color: #FFFFFF;
+}
+
+.ai-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: clamp(32px, 5vw, 60px);
+  align-items: center;
+}
+
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(37, 99, 235, 0.2);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #93C5FD;
+  margin-bottom: 16px;
+}
+
+.ai-content h2 {
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: #FFFFFF;
+  margin-bottom: 14px;
+  letter-spacing: -0.02em;
+}
+
+.ai-content p.ai-lead {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #CBD5E1;
+  margin-bottom: 24px;
+}
+
+.ai-feature-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ai-feature-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ai-feature-icon svg {
+  width: 13px;
+  height: 13px;
+  color: #60A5FA;
+}
+
+.ai-feature-text h4 {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #FFFFFF;
+  margin: 0 0 2px 0;
+}
+
+.ai-feature-text p {
+  font-size: 12.5px;
+  color: #94A3B8;
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* MANDATORY SAFETY DISCLAIMER */
+.ai-safety-alert {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: #FCA5A5;
+  line-height: 1.5;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ai-safety-alert svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #EF4444;
+}
+
+/* AI Chat Preview Box */
+.ai-chat-preview {
+  background: #1E293B;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-chat-topbar {
+  background: #0F172A;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ai-chat-doctor-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-avatar-online {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--primary, #2563EB);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+}
+
+.ai-avatar-online svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ai-chat-doctor-info h5 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFFFFF;
+  margin: 0;
+}
+
+.ai-chat-doctor-info span {
+  font-size: 11px;
+  color: #10B981;
+}
+
+.ai-chat-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 220px;
+  max-height: 270px;
+  overflow-y: auto;
+}
+
+.chat-bubble {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.chat-bubble.bot {
+  background: rgba(255, 255, 255, 0.08);
+  color: #F1F5F9;
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+
+.chat-bubble.user {
+  background: var(--primary, #2563EB);
+  color: #FFFFFF;
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+
+.ai-quick-prompts {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(15, 23, 42, 0.4);
+  overflow-x: auto;
+}
+
+.prompt-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  color: #CBD5E1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.prompt-chip:hover {
+  background: rgba(37, 99, 235, 0.3);
+  color: #93C5FD;
+}
+
+.ai-chat-input-bar {
+  padding: 10px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0F172A;
+  display: flex;
+  gap: 8px;
+}
+
+.ai-chat-input-bar input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 7px 12px;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.ai-chat-input-bar button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--primary, #2563EB);
+  border: none;
+  color: #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================================
+   SECTION 09: ĐÁNH GIÁ / CẢM NHẬN
+   ============================================================ */
+.testimonials-section {
+  background-color: #FFFFFF;
+}
+
+.testimonials-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.testimonial-card {
+  background: var(--bg, #F8FAFC);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 18px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.testimonial-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.05);
+  background: #FFFFFF;
+  border-color: var(--primary-light, #DBEAFE);
+}
+
+.testimonial-rating {
+  color: #F59E0B;
+  display: flex;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+
+.testimonial-rating svg {
+  width: 16px;
+  height: 16px;
+  fill: #F59E0B;
+}
+
+.testimonial-text {
+  font-size: 13.5px;
+  color: var(--text-secondary, #64748B);
+  line-height: 1.6;
+  margin: 0 0 18px 0;
+  flex: 1;
+}
+
+.testimonial-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border-light, #F1F5F9);
+  padding-top: 14px;
+}
+
+.user-avatar-initials {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.testimonial-user h5 {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary, #172B4D);
+  margin: 0 0 2px 0;
+}
+
+.testimonial-user span {
+  font-size: 12px;
+  color: var(--text-muted, #94A3B8);
+}
+
+/* ============================================================
+   SECTION 10: HỖ TRỢ KHẨN CẤP (SOS)
+   ============================================================ */
+.sos-section {
+  background-color: #FEF2F2;
+  border-top: 1px solid #FEE2E2;
+  border-bottom: 1px solid #FEE2E2;
+  padding: 48px 0;
+}
+
+.sos-container-box {
+  background: #FFFFFF;
+  border: 1px solid #FCA5A5;
+  border-radius: 16px;
+  padding: 28px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.06);
+}
+
+.sos-content-left {
+  max-width: 620px;
+}
+
+.sos-content-left h3 {
+  font-size: 19px;
+  font-weight: 700;
+  color: #991B1B;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.sos-content-left h3 svg {
+  color: #DC2626;
+  width: 22px;
+  height: 22px;
+}
+
+.sos-content-left p {
+  font-size: 13.5px;
+  color: #4B5563;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.sos-buttons-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.sos-btn-115 {
+  background: #DC2626;
+  color: #FFFFFF;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14.5px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
+  transition: all 0.15s;
+}
+
+.sos-btn-115:hover {
+  background: #B91C1C;
+  transform: translateY(-1px);
+}
+
+.sos-btn-clinic {
+  background: #FFFFFF;
+  color: #172B4D;
+  border: 1px solid var(--border, #E2E8F0);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13.5px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+}
+
+.sos-btn-clinic:hover {
+  border-color: var(--primary, #2563EB);
+  color: var(--primary, #2563EB);
+}
+
+/* ============================================================
+   SECTION 11: LIÊN HỆ VÀ BẢN ĐỒ
+   ============================================================ */
+.contact-section {
+  background-color: var(--bg, #F8FAFC);
+}
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 5vw, 54px);
+}
+
+.contact-info-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 18px;
+  padding: 32px 28px;
+}
+
+.contact-item-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.contact-icon-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.contact-icon-circle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.contact-text-col h5 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #172B4D);
+  margin: 0 0 3px 0;
+}
+
+.contact-text-col p {
+  font-size: 13px;
+  color: var(--text-secondary, #64748B);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.contact-map-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 18px;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+}
+
+.contact-form-group {
+  margin-bottom: 14px;
+}
+
+.contact-form-group label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #172B4D);
+  margin-bottom: 6px;
+}
+
+.contact-form-group input,
+.contact-form-group textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 10px;
+  font-size: 13.5px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.contact-form-group input:focus,
+.contact-form-group textarea:focus {
+  border-color: var(--primary, #2563EB);
+}
+
+/* ============================================================
+   SECTION 12: FOOTER
+   ============================================================ */
+.public-footer {
+  background-color: #0F172A;
+  color: #94A3B8;
+  padding-top: clamp(48px, 6vw, 70px);
+  padding-bottom: 30px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr 0.9fr 1.1fr;
+  gap: clamp(28px, 4vw, 48px);
+  margin-bottom: 44px;
+}
+
+.footer-col h4 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin-bottom: 16px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.footer-about p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 14px 0 16px 0;
+  color: #94A3B8;
+}
+
+.footer-links {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.footer-links a {
+  font-size: 13px;
+  color: #94A3B8;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  display: inline-block;
+}
+
+.footer-links a:hover {
+  color: #FFFFFF;
+  transform: translateX(3px);
+}
+
+.footer-contact {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.footer-contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #94A3B8;
+}
+
+.footer-contact-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--primary, #2563EB);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.footer-bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #64748B;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.footer-bottom-links {
+  display: flex;
+  gap: 18px;
+}
+
+.footer-bottom-links a {
+  color: #64748B;
+  text-decoration: none;
+}
+
+.footer-bottom-links a:hover {
+  color: #94A3B8;
+}
+
+/* ============================================================
+   FLOATING CONTACT ACTIONS (ZALO – HOTLINE – ĐẶT LỊCH)
+   ============================================================ */
+.floating-contact-bar {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.floating-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 18px 0 6px;
+  border-radius: 9999px;
+  color: #FFFFFF;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  border: none;
+}
+
+.floating-pill-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+.pill-icon-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pill-icon-circle svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Nút 1: Zalo (Xanh dương Zalo) */
+.floating-pill-zalo {
+  background: linear-gradient(135deg, #0068FF 0%, #0054D1 100%);
+}
+
+.floating-pill-zalo .pill-icon-circle {
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+/* Nút 2: Hotline (Cam nổi bật) */
+.floating-pill-hotline {
+  background: linear-gradient(135deg, #F97316 0%, #EA580C 100%);
+}
+
+.floating-pill-hotline .pill-icon-circle {
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+/* Nút 3: Đặt lịch (Xanh lá thân thiện) */
+.floating-pill-booking {
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+}
+
+.floating-pill-booking .pill-icon-circle {
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+/* Back to top floating button (Đặt bên trái hoặc phía trên không chồng lấn) */
+.btn-floating-top {
+  position: fixed;
+  bottom: 84px;
+  right: 24px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1px solid var(--border, #E2E8F0);
+  color: var(--text-primary, #172B4D);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.25s ease;
+  z-index: 998;
+}
+
+.btn-floating-top.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.btn-floating-top:hover {
+  background: var(--primary-light, #DBEAFE);
+  color: var(--primary, #2563EB);
+  border-color: var(--primary, #2563EB);
+}
+
+/* ============================================================
+   RESPONSIVE DESIGN (All Breakpoints)
+   ============================================================ */
+
+/* Large Tablets & Small Laptops (<= 1024px) */
+@media (max-width: 1024px) {
+  .header-nav {
+    display: none;
+  }
+
+  .mobile-toggle-btn {
+    display: flex;
+  }
+
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    text-align: center;
+  }
+
+  .hero-desc {
+    margin-inline: auto;
+  }
+
+  .hero-cta-group {
+    justify-content: center;
+  }
+
+  .hero-highlights {
+    justify-content: center;
+  }
+
+  .hero-visual-wrapper {
+    max-width: 440px;
+    margin-inline: auto;
+  }
+
+  .about-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .specialties-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .doctors-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .services-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .process-steps-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .ai-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .testimonials-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .sos-container-box {
+    flex-direction: column;
+    text-align: center;
+    gap: 18px;
+  }
+
+  .sos-content-left h3 {
+    justify-content: center;
+  }
+}
+
+/* Tablets (<= 768px) */
+@media (max-width: 768px) {
+  .header-actions {
+    display: none;
+  }
+
+  .hero-section {
+    padding-top: calc(74px + 28px);
+  }
+
+  .process-steps-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .testimonials-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .specialties-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .services-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .floating-card-1 {
+    right: 0;
+    top: -6px;
+  }
+
+  .floating-card-2 {
+    left: 0;
+    bottom: -6px;
+  }
+
+  .floating-card-3 {
+    display: none;
+  }
+
+  /* MOBILE FLOATING CONTACT BAR: Fixed Bottom Bar */
+  .floating-contact-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    background: #FFFFFF;
+    border-top: 1px solid var(--border, #E2E8F0);
+    padding: 8px 12px;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+    gap: 8px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .floating-pill-btn {
+    flex: 1;
+    height: 42px;
+    padding: 0 8px 0 4px;
+    font-size: 11.5px;
+    border-radius: 8px;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .pill-icon-circle {
+    width: 28px;
+    height: 28px;
+  }
+
+  .pill-icon-circle svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .btn-floating-top {
+    bottom: 66px;
+    right: 14px;
+  }
+}
+
+/* Small Phones (<= 480px / 390px / 375px) */
+@media (max-width: 480px) {
+  .hero-cta-group {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .hero-cta-group .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .hero-highlights {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .doctors-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .about-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .floating-card-1,
+  .floating-card-2 {
+    position: static;
+    margin-top: 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .hero-visual-frame {
+    aspect-ratio: auto;
+    padding: 16px;
+  }
+
+  .sos-buttons-right {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .sos-btn-115,
+  .sos-btn-clinic {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    text-align: center;
+  }
+}

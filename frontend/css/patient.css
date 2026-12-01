@@ -1,0 +1,984 @@
+/* ============================================================
+   MediSmart – Patient Portal Stylesheet
+   Thiết kế giao diện cổng thông tin bệnh nhân
+   Kế thừa: variables.css, components.css, forms.css, modals.css
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   Layout & Container Bệnh Nhân
+   ------------------------------------------------------------ */
+.patient-app {
+  min-height: 100vh;
+  background-color: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.patient-main {
+  flex: 1;
+  padding-top: var(--header-height);
+  padding-bottom: var(--space-8);
+  transition: margin-left var(--transition-normal);
+}
+
+/* Sidebar chỉ hiện trên màn hình Desktop >= 1024px */
+@media (min-width: 1024px) {
+  .patient-main {
+    margin-left: var(--sidebar-width);
+  }
+  body.sidebar-collapsed .patient-main {
+    margin-left: var(--sidebar-collapsed-width);
+  }
+}
+
+/* Khoảng trống bù dưới đáy cho Bottom Navigation trên Mobile */
+@media (max-width: 768px) {
+  .patient-main {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 16px));
+  }
+}
+
+.patient-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-6);
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .patient-container {
+    padding: var(--space-4);
+  }
+}
+
+/* ------------------------------------------------------------
+   Patient Header Nâng Cao
+   ------------------------------------------------------------ */
+.patient-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--header-height);
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-6);
+  z-index: var(--z-sticky);
+  transition: left var(--transition-normal);
+}
+
+@media (min-width: 1024px) {
+  .patient-header {
+    left: var(--sidebar-width);
+  }
+  body.sidebar-collapsed .patient-header {
+    left: var(--sidebar-collapsed-width);
+  }
+}
+
+@media (max-width: 640px) {
+  .patient-header {
+    padding: 0 var(--space-3);
+  }
+}
+
+.patient-header__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.patient-header__brand-mobile {
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+  text-decoration: none;
+}
+
+@media (max-width: 1023px) {
+  .patient-header__brand-mobile {
+    display: flex;
+  }
+}
+
+.patient-header__brand-mobile img {
+  width: 32px;
+  height: 32px;
+}
+
+.patient-header__brand-title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--primary);
+  line-height: 1.2;
+}
+
+.patient-header__brand-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.patient-header__greeting-desktop {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 1023px) {
+  .patient-header__greeting-desktop {
+    display: none;
+  }
+}
+
+.patient-header__salute {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.patient-header__code-tag {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.patient-header__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Nút SOS khẩn cấp trong Header */
+.btn-emergency-sos {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 14px;
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
+  color: #FFFFFF !important;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  border-radius: var(--radius-full);
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.btn-emergency-sos:hover {
+  background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.45);
+}
+
+.btn-emergency-sos .pulse-dot {
+  width: 8px;
+  height: 8px;
+  background-color: #FFFFFF;
+  border-radius: 50%;
+  animation: pulse-ring 1.5s infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); opacity: 1; }
+  50% { transform: scale(1.4); opacity: 0.6; }
+  100% { transform: scale(0.95); opacity: 1; }
+}
+
+@media (max-width: 480px) {
+  .btn-emergency-sos span.btn-sos-text {
+    display: none;
+  }
+  .btn-emergency-sos {
+    padding: 7px 10px;
+  }
+}
+
+/* ------------------------------------------------------------
+   Bottom Navigation Bar Cho Mobile (5 Tabs)
+   ------------------------------------------------------------ */
+.patient-bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+  z-index: var(--z-sticky);
+}
+
+@media (max-width: 768px) {
+  .patient-bottom-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+  }
+}
+
+.patient-bottom-nav__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: var(--font-weight-medium);
+  transition: color var(--transition-fast);
+  position: relative;
+  touch-action: manipulation;
+}
+
+.patient-bottom-nav__item i {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.patient-bottom-nav__item.active {
+  color: var(--primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.patient-bottom-nav__item.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 25%;
+  right: 25%;
+  height: 3px;
+  background-color: var(--primary);
+  border-radius: 0 0 3px 3px;
+}
+
+.patient-bottom-nav__item--center {
+  position: relative;
+}
+
+.patient-bottom-nav__item--center .nav-center-btn {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #FFFFFF;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -16px;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
+  transition: transform var(--transition-fast);
+}
+
+.patient-bottom-nav__item--center:active .nav-center-btn {
+  transform: scale(0.92);
+}
+
+/* ------------------------------------------------------------
+   Banner Chào Mừng Bệnh Nhân (Welcome Card)
+   ------------------------------------------------------------ */
+.patient-welcome-card {
+  background: linear-gradient(135deg, #1E40AF 0%, #2563EB 60%, #0D9488 100%);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-6) var(--space-7);
+  color: #FFFFFF;
+  box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.25);
+  margin-bottom: var(--space-6);
+  position: relative;
+  overflow: hidden;
+}
+
+.patient-welcome-card::after {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.patient-welcome-card__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.patient-welcome-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.patient-welcome-card__title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: #FFFFFF;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.patient-welcome-card__meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.patient-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  color: #FFFFFF;
+  font-weight: var(--font-weight-medium);
+  backdrop-filter: blur(4px);
+}
+
+.patient-welcome-card__message {
+  font-size: var(--font-size-base);
+  color: rgba(255, 255, 255, 0.9);
+  max-width: 680px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .patient-welcome-card {
+    padding: var(--space-5);
+  }
+  .patient-welcome-card__title {
+    font-size: var(--font-size-xl);
+  }
+}
+
+/* ------------------------------------------------------------
+   Lịch Hẹn Sắp Tới Nổi Bật (Next Appointment Highlight)
+   ------------------------------------------------------------ */
+.appointment-highlight-card {
+  background-color: var(--surface);
+  border-radius: var(--radius-2xl);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-6);
+  overflow: hidden;
+  position: relative;
+  border-left: 6px solid var(--primary);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.appointment-highlight-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.appointment-highlight__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-6);
+  background-color: var(--border-light);
+  border-bottom: 1px solid var(--border);
+}
+
+.appointment-highlight__badge-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.appointment-highlight__countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--primary);
+  background-color: var(--primary-light);
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+}
+
+.appointment-highlight__body {
+  padding: var(--space-6);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-6);
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .appointment-highlight__body {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+}
+
+/* Khối Lịch Ngày To Rõ */
+.appointment-calendar-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 90px;
+  min-height: 90px;
+  background-color: var(--primary-50);
+  border: 2px solid var(--primary-light);
+  border-radius: var(--radius-xl);
+  padding: var(--space-2);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.appointment-calendar-badge__month {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.appointment-calendar-badge__day {
+  font-size: 28px;
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  line-height: 1.1;
+  margin: 2px 0;
+}
+
+.appointment-calendar-badge__weekday {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+/* Thông tin bác sĩ & chuyên khoa */
+.appointment-highlight__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.appointment-highlight__time-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--primary);
+}
+
+.appointment-highlight__doctor-name {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.appointment-highlight__specialty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+
+.appointment-highlight__reason {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  font-style: italic;
+  margin-top: var(--space-1);
+}
+
+/* Nhóm nút hành động */
+.appointment-highlight__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 170px;
+}
+
+@media (max-width: 900px) {
+  .appointment-highlight__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Empty State: Khi chưa có lịch */
+.appointment-empty-card {
+  background-color: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+  margin-bottom: var(--space-6);
+}
+
+.appointment-empty-card__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: var(--primary-50);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  margin-bottom: var(--space-3);
+}
+
+.appointment-empty-card__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.appointment-empty-card__desc {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  max-width: 450px;
+  margin: 0 auto var(--space-4);
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------
+   4 Quick Actions Cards (Lưới hành động nhanh)
+   ------------------------------------------------------------ */
+.patient-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+@media (max-width: 1023px) {
+  .patient-quick-actions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .patient-quick-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quick-action-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  text-decoration: none;
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-fast);
+  cursor: pointer;
+}
+
+.quick-action-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--primary-light);
+}
+
+.quick-action-card__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.quick-action-card:hover .quick-action-card__icon {
+  transform: scale(1.08);
+}
+
+.quick-action-card__icon--blue {
+  background-color: var(--primary-50);
+  color: var(--primary);
+}
+
+.quick-action-card__icon--teal {
+  background-color: var(--secondary-light);
+  color: var(--secondary);
+}
+
+.quick-action-card__icon--amber {
+  background-color: var(--warning-light);
+  color: #B45309;
+}
+
+.quick-action-card__icon--indigo {
+  background-color: #EEF2FF;
+  color: #4F46E5;
+}
+
+.quick-action-card__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-action-card__title {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.quick-action-card__subtitle {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-action-card__arrow {
+  color: var(--text-muted);
+  font-size: 16px;
+  transition: transform var(--transition-fast), color var(--transition-fast);
+}
+
+.quick-action-card:hover .quick-action-card__arrow {
+  transform: translateX(4px);
+  color: var(--primary);
+}
+
+/* ------------------------------------------------------------
+   Lưới Thống Kê Nhanh Của Bệnh Nhân (Patient Stats)
+   ------------------------------------------------------------ */
+.patient-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+@media (max-width: 900px) {
+  .patient-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.patient-stat-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+
+.patient-stat-card__icon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.patient-stat-card__number {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.patient-stat-card__label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* ------------------------------------------------------------
+   Khối 2 Cột: Đợt Khám Gần Nhất & Lời Khuyên Sức Khỏe
+   ------------------------------------------------------------ */
+.patient-dashboard-grid-2 {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+@media (max-width: 960px) {
+  .patient-dashboard-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Card Lịch Sử Khám Gần Nhất */
+.recent-record-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+.recent-record-card__header {
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recent-record-card__body {
+  padding: var(--space-5) var(--space-6);
+  flex: 1;
+}
+
+.recent-record-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.recent-record-item__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.recent-record-item__diagnosis {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+}
+
+.recent-record-item__date {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.recent-record-item__doctor {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recent-record-item__notes {
+  background-color: var(--bg);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: 1.5;
+  border-left: 3px solid var(--secondary);
+}
+
+.recent-record-card__footer {
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--border-light);
+  background-color: var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Card Lời Khuyên Sức Khỏe & Nhắc Thuốc */
+.health-tips-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+.health-tip-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.health-tip-item:last-child {
+  border-bottom: none;
+}
+
+.health-tip-item__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--secondary-light);
+  color: var(--secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.health-tip-item__content h4 {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  margin: 0 0 2px 0;
+}
+
+.health-tip-item__content p {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* ------------------------------------------------------------
+   Modal SOS Cấp Cứu Khẩn Cấp (#sosModal)
+   ------------------------------------------------------------ */
+.sos-modal-header {
+  background: linear-gradient(135deg, #DC2626 0%, #991B1B 100%);
+  color: #FFFFFF;
+  padding: var(--space-5) var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+}
+
+.sos-modal-header h3 {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.sos-modal-body {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sos-call-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 600px) {
+  .sos-call-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sos-call-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  text-decoration: none;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  color: #FFFFFF;
+}
+
+.sos-call-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.sos-call-btn--115 {
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
+  border: 2px solid #EF4444;
+}
+
+.sos-call-btn--clinic {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+}
+
+.sos-call-btn--relative {
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  grid-column: span 2;
+}
+
+@media (max-width: 600px) {
+  .sos-call-btn--relative {
+    grid-column: span 1;
+  }
+}
+
+.sos-call-btn__icon {
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.sos-call-btn__title {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  opacity: 0.9;
+}
+
+.sos-call-btn__number {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+/* Hướng dẫn sơ cứu ban đầu */
+.sos-advice-box {
+  background-color: var(--warning-light);
+  border: 1px solid #FDE68A;
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  color: #92400E;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.sos-advice-box strong {
+  font-size: var(--font-size-sm);
+  display: block;
+  margin-bottom: 4px;
+  color: #78350F;
+}

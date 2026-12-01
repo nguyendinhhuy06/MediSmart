@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác minh tài khoản – MediSmart Clinic Management</title>
+
+    <!-- CSS Design System -->
+    <link rel="stylesheet" href="../../css/reset.css">
+    <link rel="stylesheet" href="../../css/variables.css">
+    <link rel="stylesheet" href="../../css/global.css">
+    <link rel="stylesheet" href="../../css/components.css">
+    <link rel="stylesheet" href="../../css/forms.css">
+    <link rel="stylesheet" href="../../css/auth.css">
+    <link rel="stylesheet" href="../../css/modals.css">
+    <link rel="stylesheet" href="../../css/responsive.css">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+    <div class="auth-page">
+        <!-- Left Panel: Security Branding -->
+        <div class="auth-panel-left">
+            <div class="auth-brand-top">
+                <a href="../../index.html">
+                    <div class="auth-brand-icon-box">
+                        <i data-lucide="heart-pulse"></i>
+                    </div>
+                    <span class="auth-brand-name">MediSmart</span>
+                </a>
+                <span class="auth-brand-badge">Xác thực 2 lớp</span>
+            </div>
+
+            <div class="auth-left-body">
+                <h2>Bảo vệ hồ sơ sức khỏe bằng xác minh tài khoản</h2>
+                <p class="auth-lead">
+                    MediSmart áp dụng quy trình xác minh qua mã OTP dùng một lần để đảm bảo chính chủ truy cập và ngăn chặn các tài khoản ảo.
+                </p>
+
+                <ul class="auth-feature-list">
+                    <li class="auth-feature-item">
+                        <div class="auth-feature-icon">
+                            <i data-lucide="shield-alert"></i>
+                        </div>
+                        <div class="auth-feature-text">
+                            <h4>Chống mạo danh & đánh cắp định danh</h4>
+                            <p>Mã xác minh chỉ gửi tới email hoặc số điện thoại bạn đã đăng ký.</p>
+                        </div>
+                    </li>
+                    <li class="auth-feature-item">
+                        <div class="auth-feature-icon">
+                            <i data-lucide="clock"></i>
+                        </div>
+                        <div class="auth-feature-text">
+                            <h4>Hiệu lực giới hạn</h4>
+                            <p>Mã OTP sẽ tự động hết hạn sau 5 phút nhằm đảm bảo tính bảo mật.</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="auth-left-footer">
+                <span class="auth-security-tag">
+                    <i data-lucide="lock"></i> Bảo mật đa lớp tiêu chuẩn y khoa
+                </span>
+            </div>
+        </div>
+
+        <!-- Right Panel: Form Area -->
+        <div class="auth-panel-right">
+            <div class="auth-form-container">
+                <!-- Mobile Logo Header -->
+                <div class="auth-mobile-header">
+                    <a href="../../index.html" class="auth-mobile-logo">
+                        <i data-lucide="heart-pulse"></i>
+                        <span>MediSmart</span>
+                    </a>
+                    <a href="login.html" class="auth-back-link" style="margin-bottom: 0;">
+                        <i data-lucide="arrow-left"></i>
+                        <span>Đăng nhập</span>
+                    </a>
+                </div>
+
+                <!-- Back link (Desktop) -->
+                <a href="register.html" class="auth-back-link">
+                    <i data-lucide="arrow-left"></i>
+                    <span>Quay lại trang Đăng ký</span>
+                </a>
+
+                <!-- Form Header -->
+                <div class="auth-form-header">
+                    <h1>Xác minh tài khoản</h1>
+                    <p>
+                        Chúng tôi đã gửi mã xác minh gồm 6 chữ số đến:
+                        <strong id="targetAccountDisplay" style="color: var(--text-primary); display: block; margin-top: 4px;">đang tải...</strong>
+                    </p>
+                </div>
+
+                <!-- OTP Input Form -->
+                <form id="verifyForm" class="auth-form" novalidate>
+                    <div class="otp-container">
+                        <div class="otp-inputs-wrapper" id="otpGroup">
+                            <input type="text" maxlength="1" inputmode="numeric" class="otp-box" id="otp1" autocomplete="one-time-code" autofocus>
+                            <input type="text" maxlength="1" inputmode="numeric" class="otp-box" id="otp2">
+                            <input type="text" maxlength="1" inputmode="numeric" class="otp-box" id="otp3">
+                            <input type="text" maxlength="1" inputmode="numeric" class="otp-box" id="otp4">
+                            <input type="text" maxlength="1" inputmode="numeric" class="otp-box" id="otp5">
+                            <input type="text" maxlength="1" inputmode="numeric" class="otp-box" id="otp6">
+                        </div>
+                        <span class="auth-field-error" id="otpError" style="justify-content: center; margin-top: 10px;"></span>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" class="auth-submit-btn" id="verifyBtn">
+                        <span class="btn-text">Xác minh tài khoản</span>
+                    </button>
+
+                    <!-- Resend Section with Countdown -->
+                    <div class="resend-row">
+                        <span>Chưa nhận được mã? </span>
+                        <button type="button" class="resend-action-btn" id="resendBtn" disabled>
+                            Gửi lại mã (<span id="countdownTimer">60</span>s)
+                        </button>
+                    </div>
+
+                    <!-- Demo OTP Guide Hint -->
+                    <div style="background-color: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; margin-top: 24px; text-align: left; font-size: 12px;">
+                        <div style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--primary); margin-bottom: 4px;">
+                            <i data-lucide="info" style="width: 14px; height: 14px;"></i>
+                            <span>Chế độ Demo Thử nghiệm</span>
+                        </div>
+                        <p style="color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                            Do chưa kết nối dịch vụ SMS/Email Gateway thực tế, bạn có thể nhập mã OTP mẫu: <code style="font-weight: 700; color: var(--primary-dark); font-size: 13px;">123456</code> hoặc click <a href="#" id="quickFillOtp" style="color: var(--primary); font-weight: 600; text-decoration: underline;">Điền nhanh 123456</a>.
+                        </p>
+                    </div>
+                </form>
+
+                <!-- Footer Navigation -->
+                <div class="auth-form-footer">
+                    Đã xác minh tài khoản? <a href="login.html">Đăng nhập tại đây</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ES Module Script -->
+    <script type="module" src="../../js/pages/verify-account.js"></script>
+</body>
+
+</html>
