@@ -2,6 +2,7 @@
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
+import router from './routers/authRouter.js';
 
 const app = express();
 
@@ -24,5 +25,7 @@ app.get('/api/health', (req, res) => {
         message: 'MediSmart Backend is running'
     });
 });
+
+app.use('/api/auth', router);
 
 export default app;
