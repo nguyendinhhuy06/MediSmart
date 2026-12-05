@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cổng Bệnh Nhân – MediSmart Clinic</title>
+    <link rel="icon" type="image/png" href="../../assets/icons/medismart-logo.png">
 
     <!-- Design System CSS -->
     <link rel="stylesheet" href="../../css/reset.css">
@@ -31,9 +32,7 @@
         <!-- Logo thương hiệu -->
         <div class="sidebar-logo">
             <a href="dashboard.html" style="display: flex; align-items: center; gap: var(--space-3); text-decoration: none;">
-                <div style="width: 36px; height: 36px; border-radius: var(--radius-md); background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);">
-                    <i data-lucide="heart-pulse" style="width: 22px; height: 22px;"></i>
-                </div>
+                <img src="../../assets/icons/medismart-logo.png" alt="MediSmart" style="border-radius: 9px;">
                 <span>MediSmart</span>
             </a>
         </div>
@@ -107,9 +106,7 @@
 
             <!-- Brand nhận diện trên Mobile -->
             <a href="dashboard.html" class="patient-header__brand-mobile">
-                <div style="width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--primary); display: flex; align-items: center; justify-content: center; color: white;">
-                    <i data-lucide="heart-pulse" style="width: 18px; height: 18px;"></i>
-                </div>
+                <img src="../../assets/icons/medismart-logo.png" alt="MediSmart" style="border-radius: 8px; flex-shrink: 0;">
                 <div>
                     <div class="patient-header__brand-title">MediSmart</div>
                     <div class="patient-header__brand-sub">Cổng Bệnh Nhân</div>
@@ -298,172 +295,148 @@
     <!-- ==========================================
          E. MODAL CẤP CỨU KHẨN CẤP (#sosEmergencyModal)
          ========================================== -->
-    <div class="modal-backdrop" id="sosEmergencyModal">
-        <div class="modal" style="max-width: 520px; padding: 0; overflow: hidden;">
-            <div class="sos-modal-header">
-                <h3>
-                    <i data-lucide="alert-octagon"></i>
-                    HỖ TRỢ Y TẾ KHẨN CẤP (SOS)
-                </h3>
-                <button type="button" class="modal-close" style="color: white; background: transparent; border: none; font-size: 20px; cursor: pointer;" onclick="document.getElementById('sosEmergencyModal').classList.remove('show')">
-                    <i data-lucide="x"></i>
-                </button>
+    <div class="modal" id="sosEmergencyModal" style="max-width: 520px; padding: 0; overflow: hidden;">
+        <div class="sos-modal-header">
+            <h3>
+                <i data-lucide="alert-octagon"></i>
+                HỖ TRỢ Y TẾ KHẨN CẤP (SOS)
+            </h3>
+            <button type="button" class="modal-close" data-dismiss="modal" aria-label="Đóng" style="color: white; background: transparent; border: none; font-size: 20px; cursor: pointer;">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+
+        <div class="sos-modal-body">
+            <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">
+                Nếu bạn hoặc người thân đang gặp tình trạng nguy hiểm tính mạng, vui lòng bấm gọi ngay bên dưới:
+            </p>
+
+            <!-- Lưới Các Số Khẩn Cấp -->
+            <div class="sos-call-grid">
+                <!-- Nút 1: Cấp cứu 115 (Trực tiếp mở trình quay số điện thoại) -->
+                <a href="tel:115" class="sos-call-btn sos-call-btn--115" id="call115Btn">
+                    <div class="sos-call-btn__icon">
+                        <i data-lucide="phone-forwarded"></i>
+                    </div>
+                    <div>
+                        <div class="sos-call-btn__title">CẤP CỨU QUỐC GIA</div>
+                        <div class="sos-call-btn__number">115</div>
+                    </div>
+                </a>
+
+                <!-- Nút 2: Hotline phòng khám MediSmart -->
+                <a href="tel:19001234" class="sos-call-btn sos-call-btn--clinic">
+                    <div class="sos-call-btn__icon">
+                        <i data-lucide="phone-call"></i>
+                    </div>
+                    <div>
+                        <div class="sos-call-btn__title">HOTLINE MEDISMART</div>
+                        <div class="sos-call-btn__number">1900 1234</div>
+                    </div>
+                </a>
+
+                <!-- Nút 3: Số điện thoại người thân -->
+                <a href="tel:0988776655" class="sos-call-btn sos-call-btn--relative" id="sosRelativeContact">
+                    <div class="sos-call-btn__icon">
+                        <i data-lucide="user-heart"></i>
+                    </div>
+                    <div>
+                        <div class="sos-call-btn__title">Người thân khẩn cấp (Chồng)</div>
+                        <div class="sos-call-btn__number">Nguyễn Văn Nam – 0988 776 655</div>
+                    </div>
+                </a>
             </div>
 
-            <div class="sos-modal-body">
-                <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">
-                    Nếu bạn hoặc người thân đang gặp tình trạng nguy hiểm tính mạng, vui lòng bấm gọi ngay bên dưới:
-                </p>
-
-                <!-- Lưới Các Số Khẩn Cấp -->
-                <div class="sos-call-grid">
-                    <!-- Nút 1: Cấp cứu 115 (Trực tiếp mở trình quay số điện thoại) -->
-                    <a href="tel:115" class="sos-call-btn sos-call-btn--115" id="call115Btn">
-                        <div class="sos-call-btn__icon">
-                            <i data-lucide="phone-forwarded"></i>
-                        </div>
-                        <div>
-                            <div class="sos-call-btn__title">CẤP CỨU QUỐC GIA</div>
-                            <div class="sos-call-btn__number">115</div>
-                        </div>
-                    </a>
-
-                    <!-- Nút 2: Hotline phòng khám MediSmart -->
-                    <a href="tel:19001234" class="sos-call-btn sos-call-btn--clinic">
-                        <div class="sos-call-btn__icon">
-                            <i data-lucide="phone-call"></i>
-                        </div>
-                        <div>
-                            <div class="sos-call-btn__title">HOTLINE MEDISMART</div>
-                            <div class="sos-call-btn__number">1900 1234</div>
-                        </div>
-                    </a>
-
-                    <!-- Nút 3: Số điện thoại người thân -->
-                    <a href="tel:0988776655" class="sos-call-btn sos-call-btn--relative" id="sosRelativeContact">
-                        <div class="sos-call-btn__icon">
-                            <i data-lucide="user-heart"></i>
-                        </div>
-                        <div>
-                            <div class="sos-call-btn__title">Người thân khẩn cấp (Chồng)</div>
-                            <div class="sos-call-btn__number">Nguyễn Văn Nam – 0988 776 655</div>
-                        </div>
-                    </a>
-                </div>
-
-                <!-- Hướng Dẫn Sơ Cứu Nhanh -->
-                <div class="sos-advice-box">
-                    <strong><i data-lucide="alert-triangle" style="width: 14px; height: 14px; vertical-align: middle;"></i> Cảnh báo dấu hiệu nguy hiểm (Cần gọi 115 ngay):</strong>
-                    <ul style="margin: 4px 0 0 16px; padding: 0;">
-                        <li>Đau thắt ngực dữ dội, khó thở cấp tính hoặc tím tái.</li>
-                        <li>Dấu hiệu đột quỵ (FAST): Méo miệng, tê yếu tay chân một bên, nói đớ khó phát âm.</li>
-                        <li>Chấn thương nặng mất máu, co giật hoặc bất tỉnh không phản ứng.</li>
-                    </ul>
-                </div>
+            <!-- Hướng Dẫn Sơ Cứu Nhanh -->
+            <div class="sos-advice-box">
+                <strong><i data-lucide="alert-triangle" style="width: 14px; height: 14px; vertical-align: middle;"></i> Cảnh báo dấu hiệu nguy hiểm (Cần gọi 115 ngay):</strong>
+                <ul style="margin: 4px 0 0 16px; padding: 0;">
+                    <li>Đau thắt ngực dữ dội, khó thở cấp tính hoặc tím tái.</li>
+                    <li>Dấu hiệu đột quỵ (FAST): Méo miệng, tê yếu tay chân một bên, nói đớ khó phát âm.</li>
+                    <li>Chấn thương nặng mất máu, co giật hoặc bất tỉnh không phản ứng.</li>
+                </ul>
             </div>
+        </div>
 
-            <div style="padding: 12px 24px; background-color: var(--border-light); border-top: 1px solid var(--border); display: flex; justify-content: flex-end;">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('sosEmergencyModal').classList.remove('show')">
-                    Đóng cửa sổ
-                </button>
-            </div>
+        <div style="padding: 12px 24px; background-color: var(--border-light); border-top: 1px solid var(--border); display: flex; justify-content: flex-end;">
+            <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">
+                Đóng cửa sổ
+            </button>
         </div>
     </div>
 
     <!-- ==========================================
          F. MODAL CHI TIẾT LỊCH KHÁM (#appointmentDetailModal)
          ========================================== -->
-    <div class="modal-backdrop" id="appointmentDetailModal">
-        <div class="modal" style="max-width: 520px;">
-            <div class="modal-header">
-                <h3 class="modal-title">
-                    <i data-lucide="calendar-check" style="color: var(--primary);"></i>
-                    Chi Tiết Lịch Hẹn Khám
-                </h3>
-                <button type="button" class="modal-close" onclick="document.getElementById('appointmentDetailModal').classList.remove('show')">
-                    <i data-lucide="x"></i>
-                </button>
-            </div>
-            <div class="modal-body" id="appointmentDetailModalBody">
-                <!-- Nội dung động được render bởi patient-dashboard.js -->
-            </div>
+    <div class="modal" id="appointmentDetailModal" style="max-width: 520px;">
+        <div class="modal-header">
+            <h3 class="modal-title">
+                <i data-lucide="calendar-check" style="color: var(--primary);"></i>
+                Chi Tiết Lịch Hẹn Khám
+            </h3>
+            <button type="button" class="modal-close" data-dismiss="modal" aria-label="Đóng">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="modal-body" id="appointmentDetailModalBody">
+            <!-- Nội dung động được render bởi patient-dashboard.js -->
         </div>
     </div>
 
     <!-- ==========================================
          G. MODAL CHỌN ĐỒNG BỘ LỊCH (#calendarExportModal)
          ========================================== -->
-    <div class="modal-backdrop" id="calendarExportModal">
-        <div class="modal" style="max-width: 440px;">
-            <div class="modal-header">
-                <h3 class="modal-title">Thêm Lời Nhắc Vào Lịch</h3>
-                <button type="button" class="modal-close" onclick="document.getElementById('calendarExportModal').classList.remove('show')">
-                    <i data-lucide="x"></i>
-                </button>
-            </div>
-            <div class="modal-body" id="calendarExportModalBody">
-                <!-- Nội dung động được render bởi patient-dashboard.js -->
-            </div>
+    <div class="modal" id="calendarExportModal" style="max-width: 440px;">
+        <div class="modal-header">
+            <h3 class="modal-title">Thêm Lời Nhắc Vào Lịch</h3>
+            <button type="button" class="modal-close" data-dismiss="modal" aria-label="Đóng">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="modal-body" id="calendarExportModalBody">
+            <!-- Nội dung động được render bởi patient-dashboard.js -->
         </div>
     </div>
 
     <!-- ==========================================
          H. MODAL TRỢ LÝ AI SỨC KHỎE (#aiAssistantModal)
          ========================================== -->
-    <div class="modal-backdrop" id="aiAssistantModal">
-        <div class="modal" style="max-width: 480px; text-align: center;">
-            <div class="modal-header" style="justify-content: flex-end; border: none; padding-bottom: 0;">
-                <button type="button" class="modal-close" onclick="document.getElementById('aiAssistantModal').classList.remove('show')">
-                    <i data-lucide="x"></i>
-                </button>
+    <div class="modal" id="aiAssistantModal" style="max-width: 480px; text-align: center;">
+        <div class="modal-header" style="justify-content: flex-end; border: none; padding-bottom: 0;">
+            <button type="button" class="modal-close" data-dismiss="modal" aria-label="Đóng">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="modal-body" style="padding-top: 0;">
+            <div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);">
+                <i data-lucide="bot"></i>
             </div>
-            <div class="modal-body" style="padding-top: 0;">
-                <div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);">
-                    <i data-lucide="bot"></i>
-                </div>
-                <h3 style="font-size: 18px; font-weight: 700; color: var(--text-primary); margin: 0 0 8px 0;">Trợ Lý AI MediSmart</h3>
-                <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0 0 20px 0;">
-                    Trợ lý AI sẵn sàng hỗ trợ giải đáp các thắc mắc sức khỏe cơ bản, sàng lọc triệu chứng ban đầu và gợi ý chuyên khoa phù hợp với bạn 24/7.
-                </p>
-                <div style="background-color: var(--primary-50); border: 1px solid var(--primary-light); border-radius: var(--radius-md); padding: 12px; font-size: 12px; color: var(--primary-dark); text-align: left; margin-bottom: 20px;">
-                    <i data-lucide="info" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i>
-                    Lưu ý: Mọi phân tích của AI chỉ mang tính chất tham khảo định hướng, không thay thế chẩn đoán chuyên môn của bác sĩ.
-                </div>
-                <div style="display: flex; gap: 12px; justify-content: center;">
-                    <button type="button" class="btn btn-outline btn-md" onclick="document.getElementById('aiAssistantModal').classList.remove('show')">
-                        Để sau
-                    </button>
-                    <a href="../ai/chat.html" class="btn btn-primary btn-md">
-                        <i data-lucide="message-square"></i>
-                        Bắt đầu trò chuyện AI
-                    </a>
-                </div>
+            <h3 style="font-size: 18px; font-weight: 700; color: var(--text-primary); margin: 0 0 8px 0;">Trợ Lý AI MediSmart</h3>
+            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0 0 20px 0;">
+                Trợ lý AI sẵn sàng hỗ trợ giải đáp các thắc mắc sức khỏe cơ bản, sàng lọc triệu chứng ban đầu và gợi ý chuyên khoa phù hợp với bạn 24/7.
+            </p>
+            <div style="background-color: var(--primary-50); border: 1px solid var(--primary-light); border-radius: var(--radius-md); padding: 12px; font-size: 12px; color: var(--primary-dark); text-align: left; margin-bottom: 20px;">
+                <i data-lucide="info" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i>
+                Lưu ý: Mọi phân tích của AI chỉ mang tính chất tham khảo định hướng, không thay thế chẩn đoán chuyên môn của bác sĩ.
+            </div>
+            <div style="display: flex; gap: 12px; justify-content: center;">
+                <button type="button" class="btn btn-outline btn-md" data-dismiss="modal">
+                    Để sau
+                </button>
+                <a href="../ai/chat.html" class="btn btn-primary btn-md">
+                    <i data-lucide="message-square"></i>
+                    Bắt đầu trò chuyện AI
+                </a>
             </div>
         </div>
     </div>
 
+    <!-- Backdrop & Toast Container -->
+    <div class="modal-backdrop"></div>
+    <div class="toast-container" id="toastContainer"></div>
+
     <!-- Script điều khiển chính -->
     <script type="module" src="../../js/pages/patient-dashboard.js"></script>
-
-    <script>
-        // Gắn sự kiện nhanh cho trợ lý AI modal
-        document.addEventListener('DOMContentLoaded', () => {
-            const openAiModal = () => {
-                const modal = document.getElementById('aiAssistantModal');
-                if (modal) {
-                    modal.classList.add('show');
-                    if (window.lucide?.createIcons) window.lucide.createIcons();
-                }
-            };
-            document.getElementById('sidebarAiBtn')?.addEventListener('click', (e) => {
-                e.preventDefault();
-                openAiModal();
-            });
-            document.getElementById('btnQuickAi')?.addEventListener('click', () => {
-                openAiModal();
-            });
-        });
-    </script>
 </body>
 
 </html>

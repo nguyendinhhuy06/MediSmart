@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng ký tài khoản Bệnh nhân – MediSmart</title>
+    <link rel="icon" type="image/png" href="../../assets/icons/medismart-logo.png">
 
     <!-- CSS Design System -->
     <link rel="stylesheet" href="../../css/reset.css">
@@ -26,8 +27,8 @@
         <div class="auth-panel-left">
             <div class="auth-brand-top">
                 <a href="../../index.html">
-                    <div class="auth-brand-icon-box">
-                        <i data-lucide="heart-pulse"></i>
+                    <div class="auth-brand-icon-box auth-brand-icon-box--logo">
+                        <img src="../../assets/icons/medismart-logo.png" alt="MediSmart" class="auth-brand-logo-img">
                     </div>
                     <span class="auth-brand-name">MediSmart</span>
                 </a>
@@ -88,7 +89,7 @@
                 <!-- Mobile Logo Header -->
                 <div class="auth-mobile-header">
                     <a href="../../index.html" class="auth-mobile-logo">
-                        <i data-lucide="heart-pulse"></i>
+                        <img src="../../assets/icons/medismart-logo.png" alt="MediSmart" class="auth-mobile-logo-img">
                         <span>MediSmart</span>
                     </a>
                     <a href="login.html" class="auth-back-link" style="margin-bottom: 0;">
@@ -105,28 +106,70 @@
 
                 <!-- Register Form -->
                 <form id="registerForm" class="auth-form" novalidate>
-                    <!-- Họ và tên -->
-                    <div class="form-group">
-                        <label for="fullName" class="form-label">Họ và tên <span class="required">*</span></label>
-                        <input type="text" id="fullName" name="fullName" class="form-input"
-                            placeholder="Ví dụ: Nguyễn Văn An" autocomplete="name" required>
-                        <span class="auth-field-error" id="fullNameError"></span>
+                    <div class="form-grid-2">
+                        <!-- Họ và tên -->
+                        <div class="form-group">
+                            <label for="fullName" class="form-label">Họ và tên <span class="required">*</span></label>
+                            <input type="text" id="fullName" name="fullName" class="form-input"
+                                placeholder="Ví dụ: Nguyễn Văn An" autocomplete="name" required>
+                            <span class="auth-field-error" id="fullNameError"></span>
+                        </div>
+
+                        <!-- Username -->
+                        <div class="form-group">
+                            <label for="username" class="form-label">Username <span class="required">*</span></label>
+                            <input type="text" id="username" name="username" class="form-input"
+                                placeholder="Từ 4–50 ký tự, viết liền" autocomplete="username" required>
+                            <span class="auth-field-error" id="usernameError"></span>
+                        </div>
                     </div>
 
-                    <!-- Email -->
-                    <div class="form-group">
-                        <label for="email" class="form-label">Địa chỉ Email <span class="required">*</span></label>
-                        <input type="email" id="email" name="email" class="form-input"
-                            placeholder="name@example.com" autocomplete="email" required>
-                        <span class="auth-field-error" id="emailError"></span>
+                    <div class="form-grid-2">
+                        <!-- Ngày sinh -->
+                        <div class="form-group">
+                            <label for="dateOfBirth" class="form-label">Ngày sinh <span class="required">*</span></label>
+                            <input type="date" id="dateOfBirth" name="dateOfBirth" class="form-input"
+                                autocomplete="bday" required>
+                            <span class="auth-field-error" id="dateOfBirthError"></span>
+                        </div>
+
+                        <!-- Giới tính -->
+                        <div class="form-group">
+                            <label for="gender" class="form-label">Giới tính <span class="required">*</span></label>
+                            <select id="gender" name="gender" class="form-select" required>
+                                <option value="">-- Chọn giới tính --</option>
+                                <option value="male">Nam</option>
+                                <option value="female">Nữ</option>
+                                <option value="other">Khác</option>
+                            </select>
+                            <span class="auth-field-error" id="genderError"></span>
+                        </div>
                     </div>
 
-                    <!-- Số điện thoại -->
+                    <div class="form-grid-2">
+                        <!-- Email -->
+                        <div class="form-group">
+                            <label for="email" class="form-label">Địa chỉ Email</label>
+                            <input type="email" id="email" name="email" class="form-input"
+                                placeholder="name@example.com" autocomplete="email">
+                            <span class="auth-field-error" id="emailError"></span>
+                        </div>
+
+                        <!-- Số điện thoại -->
+                        <div class="form-group">
+                            <label for="phone" class="form-label">Số điện thoại</label>
+                            <input type="tel" id="phone" name="phone" class="form-input"
+                                placeholder="0912345678" autocomplete="tel">
+                            <span class="auth-field-error" id="phoneError"></span>
+                        </div>
+                    </div>
+
+                    <!-- Địa chỉ -->
                     <div class="form-group">
-                        <label for="phone" class="form-label">Số điện thoại <span class="required">*</span></label>
-                        <input type="tel" id="phone" name="phone" class="form-input"
-                            placeholder="0912345678" autocomplete="tel" required>
-                        <span class="auth-field-error" id="phoneError"></span>
+                        <label for="address" class="form-label">Địa chỉ liên hệ</label>
+                        <input type="text" id="address" name="address" class="form-input"
+                            placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" autocomplete="street-address">
+                        <span class="auth-field-error" id="addressError"></span>
                     </div>
 
                     <!-- Mật khẩu -->

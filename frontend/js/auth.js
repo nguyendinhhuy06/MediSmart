@@ -1,18 +1,26 @@
 /**
  * MediSmart - Auth Module (ES Module)
  * Quản lý phiên đăng nhập, thông tin người dùng và phân quyền hiển thị (Role-based UI)
- * 
- * NGUYÊN TẮC BẢO MẬT:
- * 1. Dữ liệu trong localStorage (user, token) chỉ dùng để điều phối hiển thị phía Frontend.
- * 2. Mọi yêu cầu truy xuất dữ liệu nhạy cảm BẮT BUỘC phải gửi JWT Bearer Token lên
- *    Backend Node.js/Express.js để xác thực và ủy quyền ở từng API endpoint.
- * 3. Tuyệt đối không coi localStorage là cơ chế bảo mật thay thế cho Backend.
+ * Đồng bộ hợp đồng dữ liệu với Backend Express (/api/auth/*)
  */
 
 import { api } from './api.js';
 
 const TOKEN_KEY = 'medismart_token';
 const USER_KEY  = 'medismart_user';
+
+/**
+ * Chuẩn hóa đối tượng user từ Backend (full_name -> name)
+ */
+function normalizeUser(user) {
+    if (!user || typeof user !== 'object') return null;
+    const displayName = user.full_name || user.name || user.username || 'Người dùng';
+    return {
+        ...user,
+        full_name: user.full_name || displayName,
+        name: displayName
+    };
+}
 
 /**
  * Lấy Token từ LocalStorage
@@ -29,7 +37,7 @@ export function getUser() {
     if (typeof localStorage === 'undefined') return null;
     try {
         const raw = localStorage.getItem(USER_KEY);
-        return raw ? JSON.parse(raw) : null;
+        return raw ? normalizeUser(JSON.parse(raw)) : null;
     } catch (e) {
         console.error('[Auth] Lỗi đọc dữ liệu người dùng:', e);
         return null;
@@ -49,20 +57,18 @@ export function isLoggedIn() {
 export function setSession(token, user) {
     if (!token || !user || typeof localStorage === 'undefined') return;
     localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    localStorage.setItem(USER_KEY, JSON.stringify(normalizeUser(user)));
 }
 
 /**
- * Đăng nhập qua API (hỗ trợ Email hoặc Số điện thoại)
+ * Đăng nhập qua API (hỗ trợ Username hoặc Email theo hợp đồng Backend)
  */
 export async function login(account, password) {
     try {
-        const payload = { account: account.trim(), password };
-        if (account.includes('@')) {
-            payload.email = account.trim();
-        } else {
-            payload.phone = account.trim();
-        }
+        const trimmed = String(account || '').trim();
+        const payload = trimmed.includes('@')
+            ? { email: trimmed.toLowerCase(), password }
+            : { username: trimmed, password };
 
         const response = await api.post('/auth/login', payload);
         if (response.success && response.data) {
@@ -77,17 +83,19 @@ export async function login(account, password) {
 }
 
 /**
- * Đăng ký tài khoản bệnh nhân qua API
- * (Frontend chỉ cho phép đăng ký role = patient, không có trường chọn role)
+ * Đăng ký tài khoản bệnh nhân qua API (POST /api/auth/register)
  */
-export async function register(patientData) {
+export async function register(patientData = {}) {
     try {
         const payload = {
-            fullName: patientData.fullName ? patientData.fullName.trim() : '',
-            email: patientData.email ? patientData.email.trim() : '',
-            phone: patientData.phone ? patientData.phone.trim() : '',
-            password: patientData.password,
-            role: 'patient' // Bắt buộc
+            username: patientData.username ? patientData.username.trim() : '',
+            full_name: patientData.full_name ? patientData.full_name.trim() : '',
+            date_of_birth: patientData.date_of_birth || '',
+            gender: patientData.gender || '',
+            email: patientData.email ? patientData.email.trim().toLowerCase() : null,
+            phone: patientData.phone ? patientData.phone.trim() : null,
+            address: patientData.address ? patientData.address.trim() : null,
+            password: patientData.password || ''
         };
 
         const response = await api.post('/auth/register', payload);
@@ -102,14 +110,39 @@ export async function register(patientData) {
 }
 
 /**
- * Gửi yêu cầu khôi phục mật khẩu (Email hoặc Số điện thoại)
+ * Lấy thông tin người dùng hiện tại từ Backend (GET /api/auth/me)
  */
-export async function forgotPassword(account) {
+export async function fetchCurrentUser() {
+    const response = await api.get('/auth/me');
+    if (response.success && response.data) {
+        const token = getToken();
+        if (token) {
+            setSession(token, response.data);
+        }
+        return normalizeUser(response.data);
+    }
+    return null;
+}
+
+/**
+ * Đổi mật khẩu khi đang đăng nhập (PATCH /api/auth/change-password)
+ */
+export async function changePassword({ oldPassword, newPassword, confirmPassword }) {
+    return api.patch('/auth/change-password', {
+        oldPassword,
+        newPassword,
+        confirmPassword
+    });
+}
+
+/**
+ * Gửi yêu cầu khôi phục mật khẩu bằng Email (POST /api/auth/forgot-password)
+ */
+export async function forgotPassword(email) {
     try {
-        const response = await api.post('/auth/forgot-password', {
-            account: account ? account.trim() : ''
+        return await api.post('/auth/forgot-password', {
+            email: email ? email.trim().toLowerCase() : ''
         });
-        return response;
     } catch (error) {
         console.error('[Auth] Lỗi yêu cầu khôi phục mật khẩu:', error);
         throw error;
@@ -117,48 +150,43 @@ export async function forgotPassword(account) {
 }
 
 /**
- * Đặt lại mật khẩu mới bằng Token khôi phục
+ * Xác minh mã OTP khôi phục mật khẩu (POST /api/auth/verify-otp)
  */
-export async function resetPassword(token, newPassword) {
+export async function verifyOTP(email, otp) {
     try {
-        const response = await api.post('/auth/reset-password', {
-            token,
-            newPassword
-        });
-        return response;
-    } catch (error) {
-        console.error('[Auth] Lỗi đặt lại mật khẩu:', error);
-        throw error;
-    }
-}
-
-/**
- * Xác minh tài khoản bằng mã OTP
- */
-export async function verifyAccount(email, otp) {
-    try {
-        const response = await api.post('/auth/verify-account', {
-            email: email ? email.trim() : '',
+        return await api.post('/auth/verify-otp', {
+            email: email ? email.trim().toLowerCase() : '',
             otp: otp ? String(otp).trim() : ''
         });
-        return response;
     } catch (error) {
-        console.error('[Auth] Lỗi xác minh tài khoản:', error);
+        console.error('[Auth] Lỗi xác minh OTP:', error);
         throw error;
     }
 }
 
+// Giữ alias tương thích ngược
+export const verifyAccount = verifyOTP;
+
 /**
- * Gửi lại mã xác minh OTP
+ * Gửi lại mã OTP qua email (gọi lại /auth/forgot-password để sinh OTP mới và xóa OTP cũ)
  */
 export async function resendOtp(email) {
+    return forgotPassword(email);
+}
+
+/**
+ * Đặt lại mật khẩu mới bằng Email + OTP (POST /api/auth/reset-password)
+ */
+export async function resetPassword({ email, otp, newPassword, confirmPassword }) {
     try {
-        const response = await api.post('/auth/resend-otp', {
-            email: email ? email.trim() : ''
+        return await api.post('/auth/reset-password', {
+            email: email ? email.trim().toLowerCase() : '',
+            otp: otp ? String(otp).trim() : '',
+            newPassword,
+            confirmPassword
         });
-        return response;
     } catch (error) {
-        console.error('[Auth] Lỗi gửi lại mã OTP:', error);
+        console.error('[Auth] Lỗi đặt lại mật khẩu:', error);
         throw error;
     }
 }
@@ -167,8 +195,10 @@ export async function resendOtp(email) {
  * Đăng xuất: Xóa session và điều hướng về trang Login
  */
 export function logout() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+    }
     const isInsidePages = window.location.pathname.includes('/pages/');
     window.location.href = isInsidePages ? '../auth/login.html' : 'pages/auth/login.html';
 }
@@ -207,9 +237,6 @@ export const ROLE_DASHBOARDS = {
 
 /**
  * Route Guard phía Frontend (UI Level)
- * - Nếu chưa đăng nhập: Điều hướng về Login
- * - Nếu đã đăng nhập nhưng không đủ quyền: KHÔNG ĐƯỢC tự động logout!
- *   Điều hướng về Dashboard phù hợp của vai trò người dùng đó.
  */
 export function requireAuth(allowedRoles = null) {
     if (!isLoggedIn()) {
@@ -221,8 +248,7 @@ export function requireAuth(allowedRoles = null) {
     if (allowedRoles && !hasRole(allowedRoles)) {
         const currentRole = getRole();
         console.warn(`[Auth Guard] Vai trò '${currentRole}' không có quyền truy cập trang này.`);
-        
-        // Điều hướng thông minh về trang của vai trò người dùng thay vì xóa phiên đăng nhập
+
         const targetDashboard = ROLE_DASHBOARDS[currentRole] || '../auth/login.html';
         alert(`Tài khoản của bạn (${currentRole}) không có quyền truy cập khu vực này. Hệ thống sẽ chuyển hướng về trang làm việc phù hợp.`);
         window.location.href = targetDashboard;
@@ -258,8 +284,7 @@ export function getUserDisplay() {
         patient:      'Bệnh nhân'
     };
 
-    // Tạo avatar initials từ tên tiếng Việt
-    const nameStr = user.name ? user.name.trim() : 'User';
+    const nameStr = (user.full_name || user.name || user.username || 'User').trim();
     const words = nameStr.split(/\s+/);
     let initials = 'U';
     if (words.length >= 2) {
@@ -272,7 +297,7 @@ export function getUserDisplay() {
         id: user.id || 1,
         name: nameStr,
         email: user.email || '',
-        role: user.role || 'admin',
+        role: user.role || 'patient',
         roleName: roleNameMap[user.role] || user.role,
         avatar: user.avatar || null,
         initials
@@ -286,10 +311,13 @@ export const auth = {
     setSession,
     login,
     register,
+    fetchCurrentUser,
+    changePassword,
     forgotPassword,
-    resetPassword,
+    verifyOTP,
     verifyAccount,
     resendOtp,
+    resetPassword,
     logout,
     getRole,
     hasRole,

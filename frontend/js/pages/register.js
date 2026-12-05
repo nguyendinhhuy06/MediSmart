@@ -1,6 +1,6 @@
 /**
  * MediSmart - Register Page Controller (ES Module)
- * Xử lý đăng ký tài khoản bệnh nhân, kiểm tra độ mạnh mật khẩu và chuyển hướng xác minh
+ * Xử lý đăng ký tài khoản bệnh nhân theo hợp đồng dữ liệu Backend (/api/auth/register)
  */
 
 import { register } from '../auth.js';
@@ -9,8 +9,12 @@ import { Toast } from '../components/toast.js';
 export function initRegister() {
     const registerForm = document.getElementById('registerForm');
     const fullNameInput = document.getElementById('fullName');
+    const usernameInput = document.getElementById('username');
+    const dateOfBirthInput = document.getElementById('dateOfBirth');
+    const genderInput = document.getElementById('gender');
     const emailInput = document.getElementById('email');
     const phoneInput = document.getElementById('phone');
+    const addressInput = document.getElementById('address');
     const passwordInput = document.getElementById('password');
     const confirmPasswordInput = document.getElementById('confirmPassword');
     const agreeTermsInput = document.getElementById('agreeTerms');
@@ -18,8 +22,12 @@ export function initRegister() {
 
     // Error elements
     const fullNameError = document.getElementById('fullNameError');
+    const usernameError = document.getElementById('usernameError');
+    const dateOfBirthError = document.getElementById('dateOfBirthError');
+    const genderError = document.getElementById('genderError');
     const emailError = document.getElementById('emailError');
     const phoneError = document.getElementById('phoneError');
+    const addressError = document.getElementById('addressError');
     const passwordError = document.getElementById('passwordError');
     const confirmPasswordError = document.getElementById('confirmPasswordError');
     const agreeTermsError = document.getElementById('agreeTermsError');
@@ -41,7 +49,12 @@ export function initRegister() {
 
     if (!registerForm) return;
 
-    // Toggle Hiện / Ẩn Mật khẩu
+    // Giới hạn ngày sinh tối đa là ngày hôm nay
+    if (dateOfBirthInput) {
+        const todayStr = new Date().toISOString().split('T')[0];
+        dateOfBirthInput.max = todayStr;
+    }
+
     function setupPasswordToggle(button, input) {
         if (!button || !input) return;
         button.addEventListener('click', () => {
@@ -58,7 +71,6 @@ export function initRegister() {
     setupPasswordToggle(togglePasswordBtn, passwordInput);
     setupPasswordToggle(toggleConfirmPasswordBtn, confirmPasswordInput);
 
-    // Helpers hiển thị lỗi
     function clearFieldError(input, errorEl) {
         if (input) input.classList.remove('error');
         if (errorEl) errorEl.innerHTML = '';
@@ -72,14 +84,16 @@ export function initRegister() {
         }
     }
 
-    // Gắn sự kiện xóa lỗi khi nhập
     if (fullNameInput) fullNameInput.addEventListener('input', () => clearFieldError(fullNameInput, fullNameError));
+    if (usernameInput) usernameInput.addEventListener('input', () => clearFieldError(usernameInput, usernameError));
+    if (dateOfBirthInput) dateOfBirthInput.addEventListener('change', () => clearFieldError(dateOfBirthInput, dateOfBirthError));
+    if (genderInput) genderInput.addEventListener('change', () => clearFieldError(genderInput, genderError));
     if (emailInput) emailInput.addEventListener('input', () => clearFieldError(emailInput, emailError));
     if (phoneInput) phoneInput.addEventListener('input', () => clearFieldError(phoneInput, phoneError));
+    if (addressInput) addressInput.addEventListener('input', () => clearFieldError(addressInput, addressError));
     if (confirmPasswordInput) confirmPasswordInput.addEventListener('input', () => clearFieldError(confirmPasswordInput, confirmPasswordError));
     if (agreeTermsInput) agreeTermsInput.addEventListener('change', () => clearFieldError(agreeTermsInput, agreeTermsError));
 
-    // Đánh giá độ mạnh mật khẩu (Password Strength Calculator)
     function evaluatePassword(pwd) {
         const hasLength = pwd.length >= 8;
         const hasUpper = /[A-Z]/.test(pwd);
@@ -87,7 +101,6 @@ export function initRegister() {
         const hasNum = /[0-9]/.test(pwd);
         const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
 
-        // Cập nhật Checklist UI
         updateReqItem(reqLength, hasLength);
         updateReqItem(reqUppercase, hasUpper);
         updateReqItem(reqLowercase, hasLower);
@@ -123,9 +136,7 @@ export function initRegister() {
 
     function resetStrengthBar() {
         [step1, step2, step3, step4].forEach(s => {
-            if (s) {
-                s.className = 'strength-step';
-            }
+            if (s) s.className = 'strength-step';
         });
         if (strengthValueText) {
             strengthValueText.textContent = 'Chưa nhập';
@@ -162,7 +173,6 @@ export function initRegister() {
         passwordInput.addEventListener('input', () => {
             clearFieldError(passwordInput, passwordError);
             evaluatePassword(passwordInput.value);
-            // Kiểm tra lại xác nhận mật khẩu nếu đã nhập
             if (confirmPasswordInput && confirmPasswordInput.value) {
                 if (passwordInput.value !== confirmPasswordInput.value) {
                     showFieldError(confirmPasswordInput, confirmPasswordError, 'Mật khẩu xác nhận không khớp.');
@@ -182,79 +192,97 @@ export function initRegister() {
         });
     }
 
-    // Xử lý Submit Form Đăng ký
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         clearFieldError(fullNameInput, fullNameError);
+        clearFieldError(usernameInput, usernameError);
+        clearFieldError(dateOfBirthInput, dateOfBirthError);
+        clearFieldError(genderInput, genderError);
         clearFieldError(emailInput, emailError);
         clearFieldError(phoneInput, phoneError);
+        clearFieldError(addressInput, addressError);
         clearFieldError(passwordInput, passwordError);
         clearFieldError(confirmPasswordInput, confirmPasswordError);
         clearFieldError(agreeTermsInput, agreeTermsError);
 
-        const fullName = fullNameInput.value.trim();
-        const email = emailInput.value.trim();
-        const phone = phoneInput.value.trim();
-        const password = passwordInput.value;
-        const confirmPassword = confirmPasswordInput.value;
-        const agreeTerms = agreeTermsInput.checked;
+        const full_name = fullNameInput ? fullNameInput.value.trim() : '';
+        const username = usernameInput ? usernameInput.value.trim() : '';
+        const date_of_birth = dateOfBirthInput ? dateOfBirthInput.value : '';
+        const gender = genderInput ? genderInput.value : '';
+        const email = emailInput ? emailInput.value.trim() : '';
+        const rawPhone = phoneInput ? phoneInput.value.trim() : '';
+        const cleanPhone = rawPhone.replace(/[\s.-]/g, '');
+        const address = addressInput ? addressInput.value.trim() : '';
+        const password = passwordInput ? passwordInput.value : '';
+        const confirmPassword = confirmPasswordInput ? confirmPasswordInput.value : '';
+        const agreeTerms = agreeTermsInput ? agreeTermsInput.checked : false;
 
         let isValid = true;
 
-        // 1. Kiểm tra Họ và tên
-        if (!fullName) {
-            showFieldError(fullNameInput, fullNameError, 'Vui lòng nhập họ và tên của bạn.');
+        if (!full_name) {
+            showFieldError(fullNameInput, fullNameError, 'Họ tên không được để trống.');
             isValid = false;
-        } else if (fullName.length < 2) {
-            showFieldError(fullNameInput, fullNameError, 'Họ và tên quá ngắn (tối thiểu 2 ký tự).');
+        } else if (full_name.length > 120) {
+            showFieldError(fullNameInput, fullNameError, 'Họ tên không vượt quá 120 ký tự.');
             isValid = false;
         }
 
-        // 2. Kiểm tra Email
+        if (!username || username.length < 4 || username.length > 50) {
+            showFieldError(usernameInput, usernameError, 'Username phải có từ 4 đến 50 ký tự.');
+            isValid = false;
+        } else if (/\s/.test(username)) {
+            showFieldError(usernameInput, usernameError, 'Username không được chứa khoảng trắng.');
+            isValid = false;
+        }
+
+        if (!date_of_birth || !/^\d{4}-\d{2}-\d{2}$/.test(date_of_birth)) {
+            showFieldError(dateOfBirthInput, dateOfBirthError, 'Vui lòng chọn ngày sinh hợp lệ.');
+            isValid = false;
+        } else {
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (date_of_birth > todayStr) {
+                showFieldError(dateOfBirthInput, dateOfBirthError, 'Ngày sinh không được vượt quá ngày hiện tại.');
+                isValid = false;
+            }
+        }
+
+        if (!['male', 'female', 'other'].includes(gender)) {
+            showFieldError(genderInput, genderError, 'Vui lòng chọn giới tính.');
+            isValid = false;
+        }
+
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!email) {
-            showFieldError(emailInput, emailError, 'Vui lòng nhập địa chỉ email.');
-            isValid = false;
-        } else if (!emailRegex.test(email)) {
-            showFieldError(emailInput, emailError, 'Địa chỉ email không đúng định dạng.');
+        if (email && !emailRegex.test(email)) {
+            showFieldError(emailInput, emailError, 'Địa chỉ email không hợp lệ.');
             isValid = false;
         }
 
-        // 3. Kiểm tra Số điện thoại (Việt Nam: 10 chữ số)
-        const cleanPhone = phone.replace(/[\s.-]/g, '');
-        const phoneRegex = /^(03|05|07|08|09)\d{8}$/;
-        if (!phone) {
-            showFieldError(phoneInput, phoneError, 'Vui lòng nhập số điện thoại.');
-            isValid = false;
-        } else if (!phoneRegex.test(cleanPhone)) {
-            showFieldError(phoneInput, phoneError, 'Số điện thoại phải gồm 10 chữ số (đầu số 03, 05, 07, 08, 09).');
+        const phoneRegex = /^[0-9+]{9,15}$/;
+        if (cleanPhone && !phoneRegex.test(cleanPhone)) {
+            showFieldError(phoneInput, phoneError, 'Số điện thoại không hợp lệ (9–15 chữ số).');
             isValid = false;
         }
 
-        // 4. Kiểm tra Mật khẩu & Độ mạnh
-        const strength = evaluatePassword(password);
-        if (!password) {
-            showFieldError(passwordInput, passwordError, 'Vui lòng nhập mật khẩu.');
-            isValid = false;
-        } else if (password.length < 8) {
-            showFieldError(passwordInput, passwordError, 'Mật khẩu phải có tối thiểu 8 ký tự.');
-            isValid = false;
-        } else if (strength < 2) {
-            showFieldError(passwordInput, passwordError, 'Mật khẩu quá yếu. Vui lòng kết hợp chữ hoa, chữ thường và chữ số.');
+        if (address && address.length > 255) {
+            showFieldError(addressInput, addressError, 'Địa chỉ tối đa 255 ký tự.');
             isValid = false;
         }
 
-        // 5. Kiểm tra Xác nhận mật khẩu
+        evaluatePassword(password);
+        if (!password || password.length < 8) {
+            showFieldError(passwordInput, passwordError, 'Mật khẩu phải có ít nhất 8 ký tự.');
+            isValid = false;
+        }
+
         if (!confirmPassword) {
             showFieldError(confirmPasswordInput, confirmPasswordError, 'Vui lòng xác nhận lại mật khẩu.');
             isValid = false;
         } else if (password !== confirmPassword) {
-            showFieldError(confirmPasswordInput, confirmPasswordError, 'Mật khẩu xác nhận không trùng khớp.');
+            showFieldError(confirmPasswordInput, confirmPasswordError, 'Mật khẩu xác nhận không khớp.');
             isValid = false;
         }
 
-        // 6. Kiểm tra Đồng ý điều khoản
         if (!agreeTerms) {
             showFieldError(agreeTermsInput, agreeTermsError, 'Bạn cần đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.');
             isValid = false;
@@ -262,7 +290,6 @@ export function initRegister() {
 
         if (!isValid) return;
 
-        // Trạng thái Loading trên nút Đăng ký
         const btnText = registerBtn.querySelector('.btn-text') || registerBtn;
         const originalText = btnText.innerHTML;
         registerBtn.disabled = true;
@@ -273,28 +300,37 @@ export function initRegister() {
 
         try {
             const response = await register({
-                fullName,
-                email,
-                phone: cleanPhone,
+                username,
+                full_name,
+                date_of_birth,
+                gender,
+                email: email || null,
+                phone: cleanPhone || null,
+                address: address || null,
                 password
             });
 
+            const codeNote = response.data && response.data.patientCode
+                ? ` (Mã BN: ${response.data.patientCode})`
+                : '';
+
             if (Toast) {
-                Toast.success('Đăng ký tài khoản thành công! Đang chuyển đến bước xác minh...', 'Hoàn tất');
+                Toast.success(`Đăng ký thành công${codeNote}! Đang chuyển đến trang đăng nhập...`, 'Hoàn tất');
             }
 
-            // Chuyển sang trang xác minh tài khoản OTP
             setTimeout(() => {
-                const targetUrl = `verify-account.html?email=${encodeURIComponent(email)}&phone=${encodeURIComponent(cleanPhone)}`;
-                window.location.href = targetUrl;
-            }, 800);
-
+                window.location.href = `login.html?username=${encodeURIComponent(username)}`;
+            }, 900);
         } catch (err) {
             registerBtn.disabled = false;
             btnText.innerHTML = originalText;
 
             const errMsg = err.message || 'Đăng ký tài khoản thất bại. Vui lòng thử lại.';
-            showFieldError(emailInput, emailError, errMsg);
+            if (errMsg.toLowerCase().includes('email') && emailInput) {
+                showFieldError(emailInput, emailError, errMsg);
+            } else {
+                showFieldError(usernameInput, usernameError, errMsg);
+            }
 
             if (Toast) {
                 Toast.error(errMsg, 'Đăng ký thất bại');

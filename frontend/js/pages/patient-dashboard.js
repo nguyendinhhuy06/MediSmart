@@ -701,30 +701,31 @@ function downloadIcsFile(appt) {
 /**
  * Xác nhận và Hủy lịch hẹn
  */
-function confirmCancelAppointment(appt) {
-    confirmDialog({
+async function confirmCancelAppointment(appt) {
+    const confirmed = await confirmDialog({
         title: 'Hủy lịch hẹn khám?',
         message: `Bạn có chắc chắn muốn hủy lịch hẹn <strong>${escapeHtml(appt.code)}</strong> lúc <strong>${escapeHtml(appt.time)} - ${formatDate(appt.date)}</strong>? Hành động này không thể hoàn tác.`,
         confirmText: 'Xác nhận hủy lịch',
         cancelText: 'Giữ lại lịch',
-        type: 'danger',
-        onConfirm: async () => {
-            try {
-                const res = await api.post(`/patient/appointments/${appt.id}/cancel`, {
-                    reason: 'Bệnh nhân chủ động yêu cầu hủy'
-                });
-                if (res.success) {
-                    Toast.success('Đã hủy lịch hẹn khám thành công.');
-                    await loadOverviewData();
-                } else {
-                    throw new Error(res.message);
-                }
-            } catch (err) {
-                console.error('[Cancel Appt Error]', err);
-                Toast.error('Không thể hủy lịch. Vui lòng liên hệ tổng đài 1900 1234.');
-            }
-        }
+        type: 'danger'
     });
+
+    if (!confirmed) return;
+
+    try {
+        const res = await api.post(`/patient/appointments/${appt.id}/cancel`, {
+            reason: 'Bệnh nhân chủ động yêu cầu hủy'
+        });
+        if (res.success) {
+            Toast.success('Đã hủy lịch hẹn khám thành công.');
+            await loadOverviewData();
+        } else {
+            throw new Error(res.message);
+        }
+    } catch (err) {
+        console.error('[Cancel Appt Error]', err);
+        Toast.error('Không thể hủy lịch. Vui lòng liên hệ tổng đài 1900 1234.');
+    }
 }
 
 /**
@@ -794,20 +795,30 @@ function setupEventListeners() {
 
     // 4. Nút Đăng xuất
     document.querySelectorAll('.btn-patient-logout').forEach(btn => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', async (e) => {
             e.preventDefault();
-            confirmDialog({
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            const confirmed = await confirmDialog({
                 title: 'Đăng xuất tài khoản',
                 message: 'Bạn có chắc chắn muốn đăng xuất khỏi Cổng thông tin bệnh nhân?',
                 confirmText: 'Đăng xuất',
                 cancelText: 'Ở lại',
-                type: 'primary',
-                onConfirm: () => {
-                    logout();
-                }
+                type: 'danger'
             });
+            if (confirmed) {
+                logout();
+            }
         });
     });
+
+    // 5. Nút mở Trợ lý AI Y Tế
+    const openAiModal = (e) => {
+        if (e) e.preventDefault();
+        openModal('aiAssistantModal');
+        refreshIcons();
+    };
+    document.getElementById('sidebarAiBtn')?.addEventListener('click', openAiModal);
+    document.getElementById('btnQuickAi')?.addEventListener('click', openAiModal);
 }
 
 /**
