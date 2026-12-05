@@ -1,6 +1,6 @@
 /**
  * MediSmart - Forgot Password Page Controller (ES Module)
- * Xử lý yêu cầu khôi phục mật khẩu, bảo mật chống rà quét tài khoản (User Enumeration Protection)
+ * Xử lý yêu cầu gửi mã OTP khôi phục mật khẩu qua email (POST /api/auth/forgot-password)
  */
 
 import { forgotPassword } from '../auth.js';
@@ -13,7 +13,7 @@ export function initForgotPassword() {
     const forgotBtn = document.getElementById('forgotBtn');
     const forgotFormContainer = document.getElementById('forgotFormContainer');
     const forgotResultContainer = document.getElementById('forgotResultContainer');
-    const demoResetLink = document.getElementById('demoResetLink');
+    const verifyOtpLink = document.getElementById('verifyOtpLink');
 
     if (!forgotForm) return;
 
@@ -38,62 +38,53 @@ export function initForgotPassword() {
         e.preventDefault();
         clearFieldError(accountInput, accountError);
 
-        const account = accountInput.value.trim();
-        let isValid = true;
+        const email = accountInput.value.trim().toLowerCase();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        if (!account) {
-            showFieldError(accountInput, accountError, 'Vui lòng nhập Email hoặc Số điện thoại của bạn.');
-            isValid = false;
-        } else if (account.includes('@')) {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailRegex.test(account)) {
-                showFieldError(accountInput, accountError, 'Địa chỉ email không đúng định dạng.');
-                isValid = false;
-            }
-        } else {
-            const cleanPhone = account.replace(/\s+/g, '');
-            const phoneRegex = /^(03|05|07|08|09)\d{8}$/;
-            if (!phoneRegex.test(cleanPhone)) {
-                showFieldError(accountInput, accountError, 'Số điện thoại phải gồm 10 chữ số (đầu số 03, 05, 07, 08, 09).');
-                isValid = false;
-            }
+        if (!email) {
+            showFieldError(accountInput, accountError, 'Vui lòng nhập địa chỉ email của bạn.');
+            return;
         }
-
-        if (!isValid) return;
+        if (!emailRegex.test(email)) {
+            showFieldError(accountInput, accountError, 'Địa chỉ email không đúng định dạng.');
+            return;
+        }
 
         const btnText = forgotBtn.querySelector('.btn-text') || forgotBtn;
         const origText = btnText.innerHTML;
         forgotBtn.disabled = true;
         btnText.innerHTML = `
             <span class="loading-spinner" style="width: 16px; height: 16px; border-width: 2px; display: inline-block; vertical-align: middle; margin-right: 6px;"></span>
-            Đang xử lý yêu cầu...
+            Đang gửi mã OTP...
         `;
 
         try {
-            const response = await forgotPassword(account);
+            await forgotPassword(email);
 
             if (Toast) {
-                Toast.success('Yêu cầu khôi phục đã được tiếp nhận.', 'Thông báo');
+                Toast.success('Đã gửi mã OTP 6 chữ số đến email của bạn!', 'Thành công');
             }
 
-            // Chuyển sang màn hình kết quả an toàn
+            const targetVerifyUrl = `verify-account.html?email=${encodeURIComponent(email)}`;
+            if (verifyOtpLink) {
+                verifyOtpLink.href = targetVerifyUrl;
+            }
+
             if (forgotFormContainer && forgotResultContainer) {
                 forgotFormContainer.style.display = 'none';
                 forgotResultContainer.style.display = 'block';
-
-                const demoToken = (response.data && response.data.demoToken) || 'demo_token_' + Date.now();
-                if (demoResetLink) {
-                    demoResetLink.href = `reset-password.html?token=${encodeURIComponent(demoToken)}&account=${encodeURIComponent(account)}`;
-                }
-
                 if (window.lucide) window.lucide.createIcons();
             }
 
+            // Chuyển tự động sau 1.2s để thuận tiện thao tác
+            setTimeout(() => {
+                window.location.href = targetVerifyUrl;
+            }, 1200);
         } catch (err) {
             forgotBtn.disabled = false;
             btnText.innerHTML = origText;
 
-            const errMsg = err.message || 'Không thể gửi yêu cầu lúc này. Vui lòng thử lại sau.';
+            const errMsg = err.message || 'Không thể gửi mã OTP lúc này. Vui lòng thử lại sau.';
             showFieldError(accountInput, accountError, errMsg);
             if (Toast) Toast.error(errMsg, 'Lỗi');
         }

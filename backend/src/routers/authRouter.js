@@ -1,10 +1,19 @@
+
 import express from 'express';
-import {register, login, me, changePassword} from '../controllers/authController.js';
-import {authenToken} from '../middlewares/authMiddleware.js';
+import * as authController from '../controllers/authController.js';
+import { authenToken } from '../middlewares/authMiddleware.js';
+
 const router = express.Router();
 
-router.post('/register', register);
-router.post('/login', login);
-router.get('/me', authenToken, me);
-router.patch('/change-password', authenToken, changePassword);
+// Các chức năng không yêu cầu đăng nhập
+router.post('/register', authController.register);
+router.post('/login', authController.login);
+router.post('/forgot-password', authController.forgotPassword);
+router.post('/verify-otp', authController.verifyOTP);
+router.post('/reset-password', authController.resetPassword);
+
+// Các chức năng yêu cầu đăng nhập
+router.get('/me', authenToken, authController.me);
+router.patch('/change-password', authenToken, authController.changePassword);
+
 export default router;

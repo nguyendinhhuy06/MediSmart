@@ -1,127 +1,160 @@
 import * as authServices from '../services/authServices.js';
-import { validateRegister } from '../validators/authValidators.js';
+import * as validate from '../validators/authValidators.js';
 
-export const register = async (req, res) => {
-    try{
-        //ktra du lieu dau vao
-        const errors = validateRegister(req.body);
+export const register = async (req, res, next) => {
+    try {
+        const errors = validate.validateRegister(req.body);
         if (errors.length > 0) {
             return res.status(400).json({
                 success: false,
+                message: errors[0],
                 errors
             });
         }
+
         const user = await authServices.register(req.body);
         return res.status(201).json({
             success: true,
-            message: 'Đăng ký thành công',
+            message: 'Đăng ký tài khoản bệnh nhân thành công',
             data: user
         });
-
-    }   
-    catch (error) {
-        console.error(error);
-
-        return res.status(error.statusCode || 500).json({
-            success: false,
-            message: error.statusCode
-                ? error.message
-                : 'Lỗi máy chủ'
-        });
+    } catch (error) {
+        next(error);
     }
-}
+};
 
-export const login = async (req, res) => {
-    try{
-        const {username, email, password} = req.body;
-        const identifier = username?.trim() || email?.trim();
-        if ( typeof identifier !== 'string' ||
-            !identifier ||
-            typeof password !== 'string' ||
-            !password
-            ) {
+export const login = async (req, res, next) => {
+    try {
+        const errors = validate.validateLogin(req.body);
+        if (errors.length > 0) {
             return res.status(400).json({
                 success: false,
-                message: 'Vui lòng nhập tài khoản và mật khẩu'
+                message: errors[0],
+                errors
             });
         }
-       const user = await authServices.login(
-        {
-            identifier,
-            password,
-        },
-        {
-            ip: req.ip,
-            userAgent: req.get('User-Agent') || null
-        }
-       ); 
-       return res.status(200).json({
+
+        const { username, email, password } = req.body;
+        const identifier = typeof username === 'string' && username.trim()
+            ? username.trim()
+            : email.trim().toLowerCase();
+
+        const data = await authServices.login(
+            { identifier, password },
+            {
+                ip: req.ip,
+                userAgent: req.get('User-Agent') || null
+            }
+        );
+
+        return res.status(200).json({
             success: true,
             message: 'Đăng nhập thành công',
-            data: user
+            data
         });
-
+    } catch (error) {
+        next(error);
     }
-    catch (error) {
-        console.error(error);
-        return res.status(error.statusCode || 500).json({
-            success: false,
-            message: error.statusCode
-                ? error.message
-                : 'Lỗi máy chủ'
-        });
-    }
-}
+};
 
 export const me = async (req, res, next) => {
-    try{
+    try {
         const user = await authServices.getUserById(req.user.id);
         if (!user) {
             return res.status(404).json({
                 success: false,
-                message: 'Người dùng không tồn tại'
+                message: 'Người dùng không tồn tại hoặc đã bị vô hiệu hóa'
             });
         }
+
         return res.status(200).json({
             success: true,
             data: user
         });
-    }
-    catch (error) {
+    } catch (error) {
         next(error);
-
     }
+};
 
-
-}
 export const changePassword = async (req, res, next) => {
     try {
-        const { oldPassword, newPassword, confirmPassword } = req.body;
-        if (!oldPassword || !newPassword || !confirmPassword) {
+        const errors = validate.validatePassword(req.body);
+        if (errors.length > 0) {
             return res.status(400).json({
                 success: false,
-                message: 'Vui lòng điền đầy đủ thông tin'
+                message: errors[0],
+                errors
             });
         }
-        if (newPassword !== confirmPassword) {
-            return res.status(400).json({
-                success: false,
-                message: 'Mật khẩu mới và xác nhận mật khẩu không khớp'
-            });
-        }
-        if (newPassword.length < 8) {
-            return res.status(400).json({
-                success: false,
-                message: 'Mật khẩu mới phải có ít nhất 8 ký tự'
-            });
-        }
+
+        const { oldPassword, newPassword } = req.body;
         const result = await authServices.changePassword(req.user.id, oldPassword, newPassword);
         return res.status(200).json({
             success: true,
             message: result.message
         });
-    }
-    catch (error) {
+    } catch (error) {
         next(error);
     }
-}
+};
+
+export const forgotPassword = async (req, res, next) => {
+    try {
+        const errors = validate.validateForgotPassword(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: errors[0],
+                errors
+            });
+        }
+
+        const { email } = req.body;
+        const result = await authServices.forgotPassword(email.trim().toLowerCase());
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const verifyOTP = async (req, res, next) => {
+    try {
+        const errors = validate.authOTP(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: errors[0],
+                errors
+            });
+        }
+
+        const { email, otp } = req.body;
+        const result = await authServices.verifyOTP(email.trim().toLowerCase(), otp.trim());
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const resetPassword = async (req, res, next) => {
+    try {
+        const errors = validate.validateResetPassword(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: errors[0],
+                errors
+            });
+        }
+
+        const { email, otp, newPassword } = req.body;
+        const result = await authServices.resetPassword(
+            email.trim().toLowerCase(),
+            otp.trim(),
+            newPassword
+        );
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};

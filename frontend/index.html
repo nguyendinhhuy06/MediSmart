@@ -5,7 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Phòng khám Đa khoa Quốc tế MediSmart – Chăm sóc sức khỏe toàn diện & Đặt lịch trực tuyến</title>
-    <meta name="description" content="Website chính thức của Phòng khám Đa khoa Quốc tế MediSmart. Đặt lịch khám trực tuyến thuận tiện, tìm hiểu đội ngũ bác sĩ chuyên khoa và tư vấn sức khỏe tận tâm.">
+    <meta name="description"
+        content="Website chính thức của Phòng khám Đa khoa Quốc tế MediSmart. Đặt lịch khám trực tuyến thuận tiện, tìm hiểu đội ngũ bác sĩ chuyên khoa và tư vấn sức khỏe tận tâm.">
+    <link rel="icon" type="image/png" href="assets/icons/medismart-logo.png">
 
     <!-- CSS Design System -->
     <link rel="stylesheet" href="css/reset.css">
@@ -35,9 +37,7 @@
             <div class="header-inner">
                 <!-- Brand Logo -->
                 <a href="#hero" class="header-logo" aria-label="Phòng khám MediSmart">
-                    <div class="header-logo-icon">
-                        <i data-lucide="heart-pulse"></i>
-                    </div>
+                    <img src="assets/icons/medismart-logo.png" alt="MediSmart" class="header-logo-img">
                     <span>MediSmart</span>
                 </a>
 
@@ -70,12 +70,12 @@
     <div class="mobile-drawer" id="mobileDrawer" aria-label="Menu di động">
         <div class="mobile-drawer-header">
             <a href="#hero" class="header-logo" style="font-size: 19px;">
-                <div class="header-logo-icon" style="width: 32px; height: 32px;">
-                    <i data-lucide="heart-pulse" style="width: 18px; height: 18px;"></i>
-                </div>
+                <img src="assets/icons/medismart-logo.png" alt="MediSmart" class="header-logo-img"
+                    style="width: 32px; height: 32px; border-radius: 8px;">
                 <span>MediSmart</span>
             </a>
-            <button type="button" class="btn btn-ghost" id="mobileMenuCloseBtn" aria-label="Đóng menu" style="padding: 6px;">
+            <button type="button" class="btn btn-ghost" id="mobileMenuCloseBtn" aria-label="Đóng menu"
+                style="padding: 6px;">
                 <i data-lucide="x"></i>
             </button>
         </div>
@@ -95,7 +95,8 @@
 
         <div class="mobile-drawer-actions" id="mobileDrawerActions">
             <a href="pages/auth/login.html" class="btn btn-outline" style="width: 100%; height: 44px;">Đăng nhập</a>
-            <a href="pages/auth/register.html" class="btn btn-primary" style="width: 100%; height: 44px;">Đăng ký bệnh nhân</a>
+            <a href="pages/auth/register.html" class="btn btn-primary" style="width: 100%; height: 44px;">Đăng ký bệnh
+                nhân</a>
         </div>
     </div>
     <div class="mobile-drawer-backdrop" id="mobileDrawerBackdrop"></div>
@@ -119,7 +120,8 @@
                         </h1>
 
                         <p class="hero-desc">
-                            Chúng tôi mang đến dịch vụ chăm sóc sức khỏe chuyên nghiệp, đội ngũ bác sĩ tận tâm và quy trình đặt lịch khám thuận tiện, giúp bạn và gia đình an tâm gửi trọn niềm tin.
+                            Chúng tôi mang đến dịch vụ chăm sóc sức khỏe chuyên nghiệp, đội ngũ bác sĩ tận tâm và quy
+                            trình đặt lịch khám thuận tiện, giúp bạn và gia đình an tâm gửi trọn niềm tin.
                         </p>
 
                         <div class="hero-cta-group">
@@ -164,23 +166,29 @@
 
                         <!-- Central Frame Graphic (Doctor & Patient Care Motif) -->
                         <div class="hero-visual-frame">
-                            <svg viewBox="0 0 420 380" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: 100%;">
+                            <svg viewBox="0 0 420 380" fill="none" xmlns="http://www.w3.org/2000/svg"
+                                style="width: 100%; height: 100%;">
                                 <!-- Ambient soft background rings -->
                                 <circle cx="210" cy="190" r="145" fill="#DBEAFE" opacity="0.4" />
                                 <circle cx="210" cy="190" r="110" fill="#BFDBFE" opacity="0.25" />
 
                                 <!-- Healthcare Shield Symbol -->
-                                <path d="M210 50 L275 80 V175 C275 220 210 260 210 260 C210 260 145 220 145 175 V80 L210 50 Z" fill="#FFFFFF" stroke="#2563EB" stroke-width="3" stroke-linejoin="round" />
+                                <path
+                                    d="M210 50 L275 80 V175 C275 220 210 260 210 260 C210 260 145 220 145 175 V80 L210 50 Z"
+                                    fill="#FFFFFF" stroke="#2563EB" stroke-width="3" stroke-linejoin="round" />
 
                                 <!-- Heart Pulse ECG inside shield -->
-                                <path d="M165 160 H185 L195 135 L208 190 L220 145 L228 165 L236 155 H255" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M165 160 H185 L195 135 L208 190 L220 145 L228 165 L236 155 H255"
+                                    stroke="#2563EB" stroke-width="3.5" stroke-linecap="round"
+                                    stroke-linejoin="round" />
 
                                 <!-- Medical Cross Accent -->
                                 <rect x="204" y="90" width="12" height="32" rx="3" fill="#0D9488" />
                                 <rect x="194" y="100" width="32" height="12" rx="3" fill="#0D9488" />
 
                                 <!-- Stethoscope Motif -->
-                                <path d="M120 210 C120 270 170 300 210 300 C250 300 300 270 300 210" stroke="#0D9488" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.8" />
+                                <path d="M120 210 C120 270 170 300 210 300 C250 300 300 270 300 210" stroke="#0D9488"
+                                    stroke-width="3" stroke-linecap="round" fill="none" opacity="0.8" />
                                 <circle cx="210" cy="315" r="12" fill="#FFFFFF" stroke="#0D9488" stroke-width="3" />
                                 <circle cx="210" cy="315" r="5" fill="#0D9488" />
 
@@ -224,27 +232,37 @@
                             <div class="header-logo-icon" style="width: 32px; height: 32px;">
                                 <i data-lucide="building" style="width: 18px; height: 18px;"></i>
                             </div>
-                            <span style="font-weight: 700; font-size: 16px; color: var(--text-primary);">Môi trường Y tế Chuẩn mực</span>
+                            <span style="font-weight: 700; font-size: 16px; color: var(--text-primary);">Môi trường Y tế
+                                Chuẩn mực</span>
                         </div>
                         <p style="font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; margin: 0;">
-                            Phòng khám MediSmart được xây dựng với tiêu chuẩn hiện đại, sạch khuẩn và tiện nghi, mang đến không gian thăm khám thoải mái, an toàn cho cả trẻ em và người lớn tuổi.
+                            Phòng khám MediSmart được xây dựng với tiêu chuẩn hiện đại, sạch khuẩn và tiện nghi, mang
+                            đến không gian thăm khám thoải mái, an toàn cho cả trẻ em và người lớn tuổi.
                         </p>
 
                         <div class="about-feature-grid">
                             <div class="about-feature-box">
-                                <h4><i data-lucide="check" style="width: 15px; height: 15px; color: var(--success);"></i> Bác sĩ chuyên môn cao</h4>
+                                <h4><i data-lucide="check"
+                                        style="width: 15px; height: 15px; color: var(--success);"></i> Bác sĩ chuyên môn
+                                    cao</h4>
                                 <p>Thăm khám kỹ lưỡng, lắng nghe người bệnh.</p>
                             </div>
                             <div class="about-feature-box">
-                                <h4><i data-lucide="check" style="width: 15px; height: 15px; color: var(--success);"></i> Không gian vô trùng</h4>
+                                <h4><i data-lucide="check"
+                                        style="width: 15px; height: 15px; color: var(--success);"></i> Không gian vô
+                                    trùng</h4>
                                 <p>Kiểm soát nhiễm khuẩn nghiêm ngặt theo chuẩn y khoa.</p>
                             </div>
                             <div class="about-feature-box">
-                                <h4><i data-lucide="check" style="width: 15px; height: 15px; color: var(--success);"></i> Đặt hẹn không chờ lâu</h4>
+                                <h4><i data-lucide="check"
+                                        style="width: 15px; height: 15px; color: var(--success);"></i> Đặt hẹn không chờ
+                                    lâu</h4>
                                 <p>Ưu tiên khám đúng giờ hẹn đã xác nhận.</p>
                             </div>
                             <div class="about-feature-box">
-                                <h4><i data-lucide="check" style="width: 15px; height: 15px; color: var(--success);"></i> Chi phí minh bạch</h4>
+                                <h4><i data-lucide="check"
+                                        style="width: 15px; height: 15px; color: var(--success);"></i> Chi phí minh bạch
+                                </h4>
                                 <p>Bảng giá niêm yết rõ ràng, tư vấn trước khi thực hiện.</p>
                             </div>
                         </div>
@@ -255,7 +273,9 @@
                         <div class="section-badge">Về phòng khám</div>
                         <h2>Nơi sức khỏe của bạn được nâng niu và chăm sóc</h2>
                         <p class="about-lead">
-                            Với phương châm <em>"Y đức vẹn tròn – Tận tâm chăm sóc"</em>, Phòng khám Đa khoa MediSmart là địa chỉ y tế uy tín cho cá nhân và gia đình, kết hợp giữa tay nghề chuyên môn của các bác sĩ đầu ngành và dịch vụ chăm sóc ân cần.
+                            Với phương châm <em>"Y đức vẹn tròn – Tận tâm chăm sóc"</em>, Phòng khám Đa khoa MediSmart
+                            là địa chỉ y tế uy tín cho cá nhân và gia đình, kết hợp giữa tay nghề chuyên môn của các bác
+                            sĩ đầu ngành và dịch vụ chăm sóc ân cần.
                         </p>
 
                         <ul class="about-check-list">
@@ -265,7 +285,8 @@
                                 </div>
                                 <div class="about-check-text">
                                     <h4>Định hướng chăm sóc sức khỏe lấy người bệnh làm trung tâm</h4>
-                                    <p>Mỗi bệnh nhân đều được theo dõi sức khỏe liên tục, tư vấn phác đồ điều trị phù hợp với thể trạng cá nhân.</p>
+                                    <p>Mỗi bệnh nhân đều được theo dõi sức khỏe liên tục, tư vấn phác đồ điều trị phù
+                                        hợp với thể trạng cá nhân.</p>
                                 </div>
                             </li>
                             <li class="about-check-item">
@@ -274,7 +295,8 @@
                                 </div>
                                 <div class="about-check-text">
                                     <h4>Môi trường khám chữa bệnh tiện nghi và thân thiện</h4>
-                                    <p>Không gian yên tĩnh, cơ sở vật chất khang trang giúp giảm bớt căng thẳng, âu lo khi đi khám bệnh.</p>
+                                    <p>Không gian yên tĩnh, cơ sở vật chất khang trang giúp giảm bớt căng thẳng, âu lo
+                                        khi đi khám bệnh.</p>
                                 </div>
                             </li>
                             <li class="about-check-item">
@@ -283,12 +305,14 @@
                                 </div>
                                 <div class="about-check-text">
                                     <h4>Cam kết minh bạch và đồng hành dài lâu</h4>
-                                    <p>Giải thích kết quả xét nghiệm cặn kẽ, hướng dẫn chế độ sinh hoạt và nhắc lịch tái khám chu đáo.</p>
+                                    <p>Giải thích kết quả xét nghiệm cặn kẽ, hướng dẫn chế độ sinh hoạt và nhắc lịch tái
+                                        khám chu đáo.</p>
                                 </div>
                             </li>
                         </ul>
 
-                        <a href="#specialties" class="btn btn-outline" style="height: 44px; padding: 0 20px; font-weight: 600;">
+                        <a href="#specialties" class="btn btn-outline"
+                            style="height: 44px; padding: 0 20px; font-weight: 600;">
                             <span>Khám phá các chuyên khoa</span>
                             <i data-lucide="arrow-right" style="width: 15px; height: 15px;"></i>
                         </a>
@@ -305,7 +329,8 @@
                 <div class="section-header">
                     <div class="section-badge">Chuyên khoa</div>
                     <h2>Các chuyên khoa thăm khám</h2>
-                    <p>Đội ngũ bác sĩ giàu kinh nghiệm phụ trách từng chuyên khoa, đảm bảo chẩn đoán chính xác và điều trị hiệu quả.</p>
+                    <p>Đội ngũ bác sĩ giàu kinh nghiệm phụ trách từng chuyên khoa, đảm bảo chẩn đoán chính xác và điều
+                        trị hiệu quả.</p>
                 </div>
 
                 <div class="specialties-grid">
@@ -315,7 +340,8 @@
                             <i data-lucide="heart-pulse"></i>
                         </div>
                         <h3>Tim mạch</h3>
-                        <p>Thăm khám, đo điện tâm đồ (ECG), siêu âm tim và theo dõi điều trị các bệnh lý mạch vành, tăng huyết áp, rối loạn nhịp tim.</p>
+                        <p>Thăm khám, đo điện tâm đồ (ECG), siêu âm tim và theo dõi điều trị các bệnh lý mạch vành, tăng
+                            huyết áp, rối loạn nhịp tim.</p>
                         <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Tim mạch">
                             <span>Đặt lịch chuyên khoa</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -328,8 +354,10 @@
                             <i data-lucide="stethoscope"></i>
                         </div>
                         <h3>Nội tổng quát</h3>
-                        <p>Khám sức khỏe tổng quát định kỳ, tầm soát bệnh mạn tính (tiểu đường, gan mật, mỡ máu) và chẩn đoán điều trị các bệnh nội khoa.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Nội tổng quát">
+                        <p>Khám sức khỏe tổng quát định kỳ, tầm soát bệnh mạn tính (tiểu đường, gan mật, mỡ máu) và chẩn
+                            đoán điều trị các bệnh nội khoa.</p>
+                        <button type="button" class="specialty-action-btn" data-open-booking
+                            data-specialty="Nội tổng quát">
                             <span>Đặt lịch chuyên khoa</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
                         </button>
@@ -341,7 +369,8 @@
                             <i data-lucide="baby"></i>
                         </div>
                         <h3>Nhi khoa</h3>
-                        <p>Chăm sóc sức khỏe toàn diện cho trẻ sơ sinh và trẻ nhỏ, điều trị bệnh hô hấp, tiêu hóa, tư vấn phát triển thể chất và dinh dưỡng.</p>
+                        <p>Chăm sóc sức khỏe toàn diện cho trẻ sơ sinh và trẻ nhỏ, điều trị bệnh hô hấp, tiêu hóa, tư
+                            vấn phát triển thể chất và dinh dưỡng.</p>
                         <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Nhi khoa">
                             <span>Đặt lịch chuyên khoa</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -354,7 +383,8 @@
                             <i data-lucide="sparkles"></i>
                         </div>
                         <h3>Da liễu</h3>
-                        <p>Khám và điều trị chuyên sâu các bệnh lý ngoài da, dị ứng, viêm da cơ địa, mụn trứng cá và tư vấn phục hồi da an toàn y khoa.</p>
+                        <p>Khám và điều trị chuyên sâu các bệnh lý ngoài da, dị ứng, viêm da cơ địa, mụn trứng cá và tư
+                            vấn phục hồi da an toàn y khoa.</p>
                         <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Da liễu">
                             <span>Đặt lịch chuyên khoa</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -367,8 +397,10 @@
                             <i data-lucide="activity"></i>
                         </div>
                         <h3>Tai Mũi Họng</h3>
-                        <p>Nội soi chẩn đoán chính xác các bệnh lý viêm xoang, viêm họng, viêm amidan, viêm tai giữa bằng thiết bị nội soi độ nét cao.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Tai Mũi Họng">
+                        <p>Nội soi chẩn đoán chính xác các bệnh lý viêm xoang, viêm họng, viêm amidan, viêm tai giữa
+                            bằng thiết bị nội soi độ nét cao.</p>
+                        <button type="button" class="specialty-action-btn" data-open-booking
+                            data-specialty="Tai Mũi Họng">
                             <span>Đặt lịch chuyên khoa</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
                         </button>
@@ -380,8 +412,10 @@
                             <i data-lucide="shield-check"></i>
                         </div>
                         <h3>Cơ xương khớp</h3>
-                        <p>Chẩn đoán và điều trị đau nhức khớp, thoái hóa cột sống, thoát vị đĩa đệm, loãng xương và hướng dẫn phục hồi chức năng vận động.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Cơ xương khớp">
+                        <p>Chẩn đoán và điều trị đau nhức khớp, thoái hóa cột sống, thoát vị đĩa đệm, loãng xương và
+                            hướng dẫn phục hồi chức năng vận động.</p>
+                        <button type="button" class="specialty-action-btn" data-open-booking
+                            data-specialty="Cơ xương khớp">
                             <span>Đặt lịch chuyên khoa</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
                         </button>
@@ -389,7 +423,8 @@
                 </div>
 
                 <div style="text-align: center; margin-top: 36px;">
-                    <button type="button" class="btn btn-outline" data-open-booking style="height: 44px; padding: 0 24px; font-weight: 600;">
+                    <button type="button" class="btn btn-outline" data-open-booking
+                        style="height: 44px; padding: 0 24px; font-weight: 600;">
                         <span>Xem tất cả chuyên khoa & Đặt lịch hẹn</span>
                         <i data-lucide="calendar" style="width: 16px; height: 16px;"></i>
                     </button>
@@ -405,7 +440,8 @@
                 <div class="section-header">
                     <div class="section-badge">Đội ngũ y tế</div>
                     <h2>Đội ngũ bác sĩ chuyên khoa</h2>
-                    <p>Các bác sĩ MediSmart là những người thầy thuốc tận tâm, giàu kinh nghiệm thực tế tại các bệnh viện lớn và luôn lắng nghe người bệnh.</p>
+                    <p>Các bác sĩ MediSmart là những người thầy thuốc tận tâm, giàu kinh nghiệm thực tế tại các bệnh
+                        viện lớn và luôn lắng nghe người bệnh.</p>
                 </div>
 
                 <div class="doctors-grid">
@@ -417,7 +453,8 @@
                         <h3>PGS.TS Nguyễn Văn Minh</h3>
                         <span class="doctor-specialty-tag">Nội tổng quát</span>
                         <p><i data-lucide="award"></i> 15 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking data-doctor="PGS.TS Nguyễn Văn Minh" data-specialty="Nội tổng quát">
+                        <button type="button" class="btn btn-outline" data-open-booking
+                            data-doctor="PGS.TS Nguyễn Văn Minh" data-specialty="Nội tổng quát">
                             <span>Đặt lịch khám</span>
                         </button>
                     </div>
@@ -428,9 +465,12 @@
                             <span>TTL</span>
                         </div>
                         <h3>TS.BS Trần Thị Lan</h3>
-                        <span class="doctor-specialty-tag" style="background-color: var(--secondary-light); color: var(--secondary-dark);">Tim mạch</span>
+                        <span class="doctor-specialty-tag"
+                            style="background-color: var(--secondary-light); color: var(--secondary-dark);">Tim
+                            mạch</span>
                         <p><i data-lucide="award"></i> 12 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking data-doctor="TS.BS Trần Thị Lan" data-specialty="Tim mạch">
+                        <button type="button" class="btn btn-outline" data-open-booking data-doctor="TS.BS Trần Thị Lan"
+                            data-specialty="Tim mạch">
                             <span>Đặt lịch khám</span>
                         </button>
                     </div>
@@ -441,9 +481,11 @@
                             <span>PĐA</span>
                         </div>
                         <h3>BS.CKI Phạm Đức Anh</h3>
-                        <span class="doctor-specialty-tag" style="background-color: #EDE9FE; color: #7C3AED;">Da liễu</span>
+                        <span class="doctor-specialty-tag" style="background-color: #EDE9FE; color: #7C3AED;">Da
+                            liễu</span>
                         <p><i data-lucide="award"></i> 10 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking data-doctor="BS.CKI Phạm Đức Anh" data-specialty="Da liễu">
+                        <button type="button" class="btn btn-outline" data-open-booking
+                            data-doctor="BS.CKI Phạm Đức Anh" data-specialty="Da liễu">
                             <span>Đặt lịch khám</span>
                         </button>
                     </div>
@@ -454,9 +496,11 @@
                             <span>LTH</span>
                         </div>
                         <h3>ThS.BS Lê Thị Hương</h3>
-                        <span class="doctor-specialty-tag" style="background-color: #FFE4E6; color: #E11D48;">Nhi khoa</span>
+                        <span class="doctor-specialty-tag" style="background-color: #FFE4E6; color: #E11D48;">Nhi
+                            khoa</span>
                         <p><i data-lucide="award"></i> 8 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking data-doctor="ThS.BS Lê Thị Hương" data-specialty="Nhi khoa">
+                        <button type="button" class="btn btn-outline" data-open-booking
+                            data-doctor="ThS.BS Lê Thị Hương" data-specialty="Nhi khoa">
                             <span>Đặt lịch khám</span>
                         </button>
                     </div>
@@ -466,7 +510,8 @@
                     <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">
                         * Thông tin bác sĩ trên website là dữ liệu mẫu minh họa cho hoạt động của phòng khám.
                     </p>
-                    <button type="button" class="btn btn-outline" data-open-booking style="height: 44px; padding: 0 24px; font-weight: 600;">
+                    <button type="button" class="btn btn-outline" data-open-booking
+                        style="height: 44px; padding: 0 24px; font-weight: 600;">
                         <span>Xem tất cả bác sĩ & Đặt lịch hẹn</span>
                         <i data-lucide="arrow-right" style="width: 16px; height: 16px;"></i>
                     </button>
@@ -482,7 +527,8 @@
                 <div class="section-header">
                     <div class="section-badge">Dịch vụ y tế</div>
                     <h2>Dịch vụ chăm sóc sức khỏe toàn diện</h2>
-                    <p>Cung cấp các gói dịch vụ thăm khám, xét nghiệm và tầm soát sức khỏe phù hợp với mọi lứa tuổi trong gia đình.</p>
+                    <p>Cung cấp các gói dịch vụ thăm khám, xét nghiệm và tầm soát sức khỏe phù hợp với mọi lứa tuổi
+                        trong gia đình.</p>
                 </div>
 
                 <div class="services-grid">
@@ -492,7 +538,8 @@
                             <i data-lucide="clipboard-check"></i>
                         </div>
                         <h3>Khám sức khỏe tổng quát</h3>
-                        <p>Các gói khám sức khỏe tổng quát định kỳ cho cá nhân và gia đình, giúp tầm soát sớm các nguy cơ tiềm ẩn.</p>
+                        <p>Các gói khám sức khỏe tổng quát định kỳ cho cá nhân và gia đình, giúp tầm soát sớm các nguy
+                            cơ tiềm ẩn.</p>
                         <a href="#" class="service-item-link" data-open-booking>
                             <span>Tìm hiểu & Đặt hẹn</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -505,7 +552,8 @@
                             <i data-lucide="stethoscope"></i>
                         </div>
                         <h3>Khám chuyên khoa chuyên sâu</h3>
-                        <p>Thăm khám trực tiếp cùng bác sĩ chuyên môn trong các lĩnh vực Tim mạch, Nội khoa, Nhi khoa, Da liễu, Tai Mũi Họng.</p>
+                        <p>Thăm khám trực tiếp cùng bác sĩ chuyên môn trong các lĩnh vực Tim mạch, Nội khoa, Nhi khoa,
+                            Da liễu, Tai Mũi Họng.</p>
                         <a href="#" class="service-item-link" data-open-booking>
                             <span>Tìm hiểu & Đặt hẹn</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -518,7 +566,8 @@
                             <i data-lucide="flask-conical"></i>
                         </div>
                         <h3>Xét nghiệm y khoa chuẩn xác</h3>
-                        <p>Thực hiện các xét nghiệm máu, sinh hóa, miễn dịch bằng hệ thống máy tự động, trả kết quả nhanh chóng và bảo mật.</p>
+                        <p>Thực hiện các xét nghiệm máu, sinh hóa, miễn dịch bằng hệ thống máy tự động, trả kết quả
+                            nhanh chóng và bảo mật.</p>
                         <a href="#" class="service-item-link" data-open-booking>
                             <span>Tìm hiểu & Đặt hẹn</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -531,7 +580,8 @@
                             <i data-lucide="scan"></i>
                         </div>
                         <h3>Chẩn đoán hình ảnh kỹ thuật số</h3>
-                        <p>Siêu âm màu 4D tổng quát và tim mạch, nội soi tai mũi họng độ nét cao hỗ trợ chẩn đoán chính xác tình trạng bệnh.</p>
+                        <p>Siêu âm màu 4D tổng quát và tim mạch, nội soi tai mũi họng độ nét cao hỗ trợ chẩn đoán chính
+                            xác tình trạng bệnh.</p>
                         <a href="#" class="service-item-link" data-open-booking>
                             <span>Tìm hiểu & Đặt hẹn</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -544,7 +594,8 @@
                             <i data-lucide="heart-handshake"></i>
                         </div>
                         <h3>Quản lý bệnh mạn tính gia đình</h3>
-                        <p>Chương trình theo dõi định kỳ cho bệnh nhân huyết áp, tiểu đường, tim mạch với hồ sơ sức khỏe điện tử đồng bộ.</p>
+                        <p>Chương trình theo dõi định kỳ cho bệnh nhân huyết áp, tiểu đường, tim mạch với hồ sơ sức khỏe
+                            điện tử đồng bộ.</p>
                         <a href="#" class="service-item-link" data-open-booking>
                             <span>Tìm hiểu & Đặt hẹn</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -557,7 +608,8 @@
                             <i data-lucide="syringes"></i>
                         </div>
                         <h3>Tư vấn dinh dưỡng & Tiêm chủng</h3>
-                        <p>Tư vấn phác đồ dinh dưỡng phục hồi sau ốm, chế độ ăn khoa học và kiểm tra lịch tiêm chủng an toàn cho trẻ.</p>
+                        <p>Tư vấn phác đồ dinh dưỡng phục hồi sau ốm, chế độ ăn khoa học và kiểm tra lịch tiêm chủng an
+                            toàn cho trẻ.</p>
                         <a href="#" class="service-item-link" data-open-booking>
                             <span>Tìm hiểu & Đặt hẹn</span>
                             <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
@@ -575,7 +627,8 @@
                 <div class="section-header">
                     <div class="section-badge">Đặt lịch dễ dàng</div>
                     <h2>Quy trình đặt lịch khám trực tuyến</h2>
-                    <p>Chỉ với 5 bước đơn giản, bạn có thể chủ động sắp xếp lịch khám mà không phải xếp hàng lấy số chờ đợi.</p>
+                    <p>Chỉ với 5 bước đơn giản, bạn có thể chủ động sắp xếp lịch khám mà không phải xếp hàng lấy số chờ
+                        đợi.</p>
                 </div>
 
                 <div class="process-steps-grid">
@@ -611,7 +664,8 @@
                 </div>
 
                 <div style="text-align: center;">
-                    <button type="button" class="btn btn-primary" data-open-booking style="height: 48px; padding: 0 28px; font-size: 15px; font-weight: 700;">
+                    <button type="button" class="btn btn-primary" data-open-booking
+                        style="height: 48px; padding: 0 28px; font-size: 15px; font-weight: 700;">
                         <i data-lucide="calendar-plus"></i>
                         <span>Đặt lịch khám ngay bây giờ</span>
                     </button>
@@ -635,7 +689,8 @@
                         <h2>Trợ lý sức khỏe thông minh</h2>
 
                         <p class="ai-lead">
-                            Giúp bạn tiếp cận thông tin sức khỏe phổ thông và tìm hiểu các chuyên khoa phù hợp một cách thuận tiện, nhanh chóng 24/7 trước khi đến khám trực tiếp.
+                            Giúp bạn tiếp cận thông tin sức khỏe phổ thông và tìm hiểu các chuyên khoa phù hợp một cách
+                            thuận tiện, nhanh chóng 24/7 trước khi đến khám trực tiếp.
                         </p>
 
                         <ul class="ai-feature-list">
@@ -681,11 +736,15 @@
                         <div class="ai-safety-alert">
                             <i data-lucide="alert-triangle"></i>
                             <div>
-                                <strong>Lưu ý quan trọng:</strong> Trợ lý AI chỉ cung cấp thông tin tham khảo phổ thông, không có khả năng chẩn đoán bệnh, không thay thế ý kiến chuyên môn của bác sĩ và không kê đơn hay đề xuất liều thuốc. Khi có dấu hiệu nguy hiểm, vui lòng gọi cấp cứu 115 hoặc đến cơ sở y tế gần nhất.
+                                <strong>Lưu ý quan trọng:</strong> Trợ lý AI chỉ cung cấp thông tin tham khảo phổ thông,
+                                không có khả năng chẩn đoán bệnh, không thay thế ý kiến chuyên môn của bác sĩ và không
+                                kê đơn hay đề xuất liều thuốc. Khi có dấu hiệu nguy hiểm, vui lòng gọi cấp cứu 115 hoặc
+                                đến cơ sở y tế gần nhất.
                             </div>
                         </div>
 
-                        <button type="button" class="btn btn-primary" data-open-booking style="height: 44px; padding: 0 20px;">
+                        <button type="button" class="btn btn-primary" data-open-booking
+                            style="height: 44px; padding: 0 20px;">
                             <i data-lucide="calendar"></i>
                             <span>Đặt lịch khám trực tiếp với Bác sĩ</span>
                         </button>
@@ -709,20 +768,27 @@
                         <!-- Chat Message Body -->
                         <div class="ai-chat-body" id="aiChatBody">
                             <div class="chat-bubble bot">
-                                Xin chào! Tôi là Trợ lý sức khỏe thông minh của MediSmart. Tôi có thể hỗ trợ bạn tìm hiểu giờ làm việc, chuyên khoa khám hoặc giải đáp thắc mắc sức khỏe phổ thông. Bạn cần hỗ trợ gì hôm nay?
+                                Xin chào! Tôi là Trợ lý sức khỏe thông minh của MediSmart. Tôi có thể hỗ trợ bạn tìm
+                                hiểu giờ làm việc, chuyên khoa khám hoặc giải đáp thắc mắc sức khỏe phổ thông. Bạn cần
+                                hỗ trợ gì hôm nay?
                             </div>
                         </div>
 
                         <!-- Prompt Suggestions -->
                         <div class="ai-quick-prompts">
-                            <span class="prompt-chip" data-prompt="Khi nào tôi nên đi khám chuyên khoa Tim mạch?">Khám tim mạch khi nào?</span>
-                            <span class="prompt-chip" data-prompt="Phòng khám làm việc những giờ nào trong tuần?">Giờ làm việc phòng khám?</span>
-                            <span class="prompt-chip" data-prompt="Tôi bị đau đầu kéo dài và chóng mặt thì nên làm gì?">Đau đầu chóng mặt</span>
+                            <span class="prompt-chip" data-prompt="Khi nào tôi nên đi khám chuyên khoa Tim mạch?">Khám
+                                tim mạch khi nào?</span>
+                            <span class="prompt-chip" data-prompt="Phòng khám làm việc những giờ nào trong tuần?">Giờ
+                                làm việc phòng khám?</span>
+                            <span class="prompt-chip"
+                                data-prompt="Tôi bị đau đầu kéo dài và chóng mặt thì nên làm gì?">Đau đầu chóng
+                                mặt</span>
                         </div>
 
                         <!-- Input Bar -->
                         <div class="ai-chat-input-bar">
-                            <input type="text" id="aiChatInput" placeholder="Nhập câu hỏi để thử nghiệm..." autocomplete="off">
+                            <input type="text" id="aiChatInput" placeholder="Nhập câu hỏi để thử nghiệm..."
+                                autocomplete="off">
                             <button type="button" id="aiChatSendBtn" aria-label="Gửi câu hỏi">
                                 <i data-lucide="send" style="width: 15px; height: 15px;"></i>
                             </button>
@@ -740,17 +806,21 @@
                 <div class="section-header">
                     <div class="section-badge">Cảm nhận người bệnh</div>
                     <h2>Người bệnh nói gì về chúng tôi?</h2>
-                    <p>Sự hài lòng và an tâm của người bệnh là thước đo chính xác nhất cho chất lượng dịch vụ của phòng khám.</p>
+                    <p>Sự hài lòng và an tâm của người bệnh là thước đo chính xác nhất cho chất lượng dịch vụ của phòng
+                        khám.</p>
                 </div>
 
                 <div class="testimonials-grid">
                     <!-- Testimonial 1 -->
                     <div class="testimonial-card">
                         <div class="testimonial-rating">
-                            <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i>
+                            <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i
+                                data-lucide="star"></i><i data-lucide="star"></i>
                         </div>
                         <p class="testimonial-text">
-                            "Tôi khám tim mạch định kỳ ở MediSmart đã hơn 1 năm. Bác sĩ Lan giải thích kết quả rất tận tình, đặt lịch trước qua website đến là vào khám ngay, không phải chen chúc mệt mỏi như ở các bệnh viện đông đúc."
+                            "Tôi khám tim mạch định kỳ ở MediSmart đã hơn 1 năm. Bác sĩ Lan giải thích kết quả rất tận
+                            tình, đặt lịch trước qua website đến là vào khám ngay, không phải chen chúc mệt mỏi như ở
+                            các bệnh viện đông đúc."
                         </p>
                         <div class="testimonial-user">
                             <div class="user-avatar-initials">HVH</div>
@@ -764,10 +834,12 @@
                     <!-- Testimonial 2 -->
                     <div class="testimonial-card">
                         <div class="testimonial-rating">
-                            <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i>
+                            <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i
+                                data-lucide="star"></i><i data-lucide="star"></i>
                         </div>
                         <p class="testimonial-text">
-                            "Đưa bé đi khám Nhi ở đây rất an tâm. Không gian sạch sẽ, phòng khám vô trùng, bác sĩ Hương dỗ dành bé rất khéo và hướng dẫn chăm sóc dinh dưỡng chu đáo, không lạm dụng kháng sinh."
+                            "Đưa bé đi khám Nhi ở đây rất an tâm. Không gian sạch sẽ, phòng khám vô trùng, bác sĩ Hương
+                            dỗ dành bé rất khéo và hướng dẫn chăm sóc dinh dưỡng chu đáo, không lạm dụng kháng sinh."
                         </p>
                         <div class="testimonial-user">
                             <div class="user-avatar-initials" style="background: #FEE2E2; color: #DC2626;">NMA</div>
@@ -781,10 +853,12 @@
                     <!-- Testimonial 3 -->
                     <div class="testimonial-card">
                         <div class="testimonial-rating">
-                            <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i>
+                            <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i
+                                data-lucide="star"></i><i data-lucide="star"></i>
                         </div>
                         <p class="testimonial-text">
-                            "Quy trình đặt hẹn online rất nhanh và chuẩn xác. Bác sĩ khám kỹ, nhân viên lễ tân hướng dẫn lịch sự. Đơn thuốc và kết quả xét nghiệm đều lưu trên điện thoại rất tiện tra cứu."
+                            "Quy trình đặt hẹn online rất nhanh và chuẩn xác. Bác sĩ khám kỹ, nhân viên lễ tân hướng dẫn
+                            lịch sự. Đơn thuốc và kết quả xét nghiệm đều lưu trên điện thoại rất tiện tra cứu."
                         </p>
                         <div class="testimonial-user">
                             <div class="user-avatar-initials" style="background: #CCFBF1; color: #0F766E;">TMT</div>
@@ -798,7 +872,8 @@
 
                 <div style="text-align: center; margin-top: 24px;">
                     <span style="font-size: 12px; color: var(--text-muted);">
-                        * Các đánh giá trên là dữ liệu trải nghiệm mô phỏng của phòng khám trong quá trình vận hành dịch vụ.
+                        * Các đánh giá trên là dữ liệu trải nghiệm mô phỏng của phòng khám trong quá trình vận hành dịch
+                        vụ.
                     </span>
                 </div>
             </div>
@@ -816,10 +891,13 @@
                             <span>Bạn cần hỗ trợ y tế khẩn cấp?</span>
                         </h3>
                         <p>
-                            Khi gặp các triệu chứng nguy kịch đe dọa tính mạng (đau thắt ngực dữ dội, khó thở cấp tính, co giật, ngất xỉu, tai nạn nặng), vui lòng <strong>ngay lập tức gọi đường dây cấp cứu quốc gia 115</strong>.
+                            Khi gặp các triệu chứng nguy kịch đe dọa tính mạng (đau thắt ngực dữ dội, khó thở cấp tính,
+                            co giật, ngất xỉu, tai nạn nặng), vui lòng <strong>ngay lập tức gọi đường dây cấp cứu quốc
+                                gia 115</strong>.
                         </p>
                         <p style="font-size: 12px; color: #B91C1C; margin-top: 6px;">
-                            * Lưu ý: Chức năng đặt lịch hẹn trực tuyến không thay thế cho cuộc gọi cấp cứu 115 trong các tình huống khẩn cấp.
+                            * Lưu ý: Chức năng đặt lịch hẹn trực tuyến không thay thế cho cuộc gọi cấp cứu 115 trong các
+                            tình huống khẩn cấp.
                         </p>
                     </div>
 
@@ -857,7 +935,7 @@
                             </div>
                             <div class="contact-text-col">
                                 <h5>Địa chỉ phòng khám</h5>
-                                <p>123 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</p>
+                                <p>196 đường Tân Triều, phường Thanh Liệt, Thành Phố Hà Nội</p>
                             </div>
                         </div>
 
@@ -891,7 +969,9 @@
                             </div>
                         </div>
 
-                        <a href="https://maps.google.com/?q=123+Nguyen+Hue,+District+1,+Ho+Chi+Minh+City" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="width: 100%; height: 42px; font-weight: 600; text-decoration: none;">
+                        <a href="https://maps.google.com/?q=123+Nguyen+Hue,+District+1,+Ho+Chi+Minh+City"
+                            target="_blank" rel="noopener noreferrer" class="btn btn-outline"
+                            style="width: 100%; height: 42px; font-weight: 600; text-decoration: none;">
                             <i data-lucide="navigation" style="width: 16px; height: 16px; color: var(--primary);"></i>
                             <span>Xem chỉ đường Google Maps</span>
                         </a>
@@ -913,9 +993,11 @@
                             </div>
                             <div class="contact-form-group">
                                 <label for="contactMsg">Nội dung câu hỏi hoặc nhu cầu tư vấn</label>
-                                <textarea id="contactMsg" rows="3" placeholder="Bạn cần tư vấn về chuyên khoa hay dịch vụ nào?"></textarea>
+                                <textarea id="contactMsg" rows="3"
+                                    placeholder="Bạn cần tư vấn về chuyên khoa hay dịch vụ nào?"></textarea>
                             </div>
-                            <button type="submit" class="btn btn-primary" style="width: 100%; height: 44px; font-weight: 600;">
+                            <button type="submit" class="btn btn-primary"
+                                style="width: 100%; height: 44px; font-weight: 600;">
                                 <span>Gửi câu hỏi tư vấn</span>
                                 <i data-lucide="send" style="width: 15px; height: 15px;"></i>
                             </button>
@@ -935,13 +1017,13 @@
                 <!-- Col 1: About Clinic -->
                 <div class="footer-col footer-about">
                     <a href="#hero" class="header-logo" style="color: #FFFFFF; text-decoration: none;">
-                        <div class="header-logo-icon" style="width: 34px; height: 34px;">
-                            <i data-lucide="heart-pulse" style="width: 20px; height: 20px;"></i>
-                        </div>
+                        <img src="assets/icons/medismart-logo.png" alt="MediSmart" class="header-logo-img"
+                            style="width: 34px; height: 34px; border-radius: 9px;">
                         <span style="color: #FFFFFF;">MediSmart</span>
                     </a>
                     <p>
-                        Phòng khám Đa khoa Quốc tế MediSmart cam kết mang đến dịch vụ chăm sóc sức khỏe chất lượng cao, tận tâm, an toàn và đồng hành dài lâu cùng sức khỏe gia đình bạn.
+                        Phòng khám Đa khoa Quốc tế MediSmart cam kết mang đến dịch vụ chăm sóc sức khỏe chất lượng cao,
+                        tận tâm, an toàn và đồng hành dài lâu cùng sức khỏe gia đình bạn.
                     </p>
                     <div style="font-size: 12px; color: #64748B;">
                         Giấy phép hoạt động KCB số: 04512/HCM-GPHĐ
@@ -1016,7 +1098,8 @@
          ============================================================ -->
     <div class="floating-contact-bar" id="floatingContactBar" role="region" aria-label="Liên hệ nhanh">
         <!-- 1. NÚT ZALO (Xanh dương Zalo) -->
-        <a href="https://zalo.me/0901234567" target="_blank" rel="noopener noreferrer" class="floating-pill-btn floating-pill-zalo" title="Tư vấn qua Zalo">
+        <a href="https://zalo.me/0901234567" target="_blank" rel="noopener noreferrer"
+            class="floating-pill-btn floating-pill-zalo" title="Tư vấn qua Zalo">
             <span class="pill-icon-circle">
                 <i data-lucide="message-circle"></i>
             </span>
@@ -1032,7 +1115,8 @@
         </a>
 
         <!-- 3. NÚT ĐẶT LỊCH (Màu xanh lá) -->
-        <button type="button" class="floating-pill-btn floating-pill-booking" data-open-booking title="Đặt lịch khám trực tuyến">
+        <button type="button" class="floating-pill-btn floating-pill-booking" data-open-booking
+            title="Đặt lịch khám trực tuyến">
             <span class="pill-icon-circle">
                 <i data-lucide="calendar"></i>
             </span>
@@ -1041,7 +1125,8 @@
     </div>
 
     <!-- Nút cuộn lên đầu trang (Back to top) -->
-    <button type="button" class="btn-floating-top" id="backToTopBtn" title="Cuộn lên đầu trang" aria-label="Lên đầu trang">
+    <button type="button" class="btn-floating-top" id="backToTopBtn" title="Cuộn lên đầu trang"
+        aria-label="Lên đầu trang">
         <i data-lucide="chevron-up" style="width: 20px; height: 20px;"></i>
     </button>
 
@@ -1051,7 +1136,8 @@
     <div class="modal" id="quickBookingModal" role="dialog" aria-modal="true" aria-labelledby="bookingModalTitle">
         <div class="modal-header">
             <h3 class="modal-title" id="bookingModalTitle">
-                <i data-lucide="calendar-plus" style="width: 20px; height: 20px; color: var(--primary); vertical-align: middle; margin-right: 6px;"></i>
+                <i data-lucide="calendar-plus"
+                    style="width: 20px; height: 20px; color: var(--primary); vertical-align: middle; margin-right: 6px;"></i>
                 Đặt lịch khám trực tuyến
             </h3>
             <button type="button" class="modal-close" id="closeBookingModalBtn" aria-label="Đóng">
@@ -1062,20 +1148,24 @@
         <form id="quickBookingForm" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
             <div class="modal-body">
                 <!-- Họ và tên & Số điện thoại -->
-                <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+                <div class="form-row"
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="bookingName" class="form-label">Họ và tên <span class="required">*</span></label>
-                        <input type="text" id="bookingName" class="form-input" placeholder="Ví dụ: Nguyễn Văn An" required>
+                        <input type="text" id="bookingName" class="form-input" placeholder="Ví dụ: Nguyễn Văn An"
+                            required>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="bookingPhone" class="form-label">Số điện thoại <span class="required">*</span></label>
+                        <label for="bookingPhone" class="form-label">Số điện thoại <span
+                                class="required">*</span></label>
                         <input type="tel" id="bookingPhone" class="form-input" placeholder="0912345678" required>
                     </div>
                 </div>
 
                 <!-- Chuyên khoa -->
                 <div class="form-group" style="margin-bottom: 14px;">
-                    <label for="bookingSpecialty" class="form-label">Chuyên khoa khám <span class="required">*</span></label>
+                    <label for="bookingSpecialty" class="form-label">Chuyên khoa khám <span
+                            class="required">*</span></label>
                     <select id="bookingSpecialty" class="form-select" required>
                         <option value="">-- Chọn chuyên khoa --</option>
                         <option value="Nội tổng quát">Nội tổng quát</option>
@@ -1101,7 +1191,8 @@
                 </div>
 
                 <!-- Ngày khám & Giờ khám -->
-                <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+                <div class="form-row"
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="bookingDate" class="form-label">Ngày khám <span class="required">*</span></label>
                         <input type="date" id="bookingDate" class="form-input" required>
@@ -1123,7 +1214,8 @@
                 <!-- Lý do khám -->
                 <div class="form-group" style="margin-bottom: 0;">
                     <label for="bookingReason" class="form-label">Triệu chứng hoặc lý do khám</label>
-                    <textarea id="bookingReason" class="form-textarea" rows="2" placeholder="Ví dụ: Đau đầu, mệt mỏi, khám sức khỏe định kỳ..."></textarea>
+                    <textarea id="bookingReason" class="form-textarea" rows="2"
+                        placeholder="Ví dụ: Đau đầu, mệt mỏi, khám sức khỏe định kỳ..."></textarea>
                 </div>
             </div>
 

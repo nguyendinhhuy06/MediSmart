@@ -1,10 +1,13 @@
 /**
- * MediSmart - Verify Account Page Controller (ES Module)
- * Xử lý nhập mã OTP 6 số, hỗ trợ tự nhảy ô (auto-focus), dán mã (paste), đếm ngược gửi lại mã
+ * MediSmart - Verify OTP Page Controller (ES Module)
+ * Xử lý nhập mã OTP 6 chữ số (POST /api/auth/verify-otp) và chuyển sang bước Đặt lại mật khẩu
  */
 
-import { verifyAccount, resendOtp } from '../auth.js';
+import { verifyOTP, resendOtp } from '../auth.js';
 import { Toast } from '../components/toast.js';
+import { USE_MOCK } from '../api.js';
+
+const RESET_CTX_KEY = 'medismart_reset_ctx';
 
 export function initVerifyAccount() {
     const verifyForm = document.getElementById('verifyForm');
@@ -12,7 +15,6 @@ export function initVerifyAccount() {
     const otpError = document.getElementById('otpError');
     const verifyBtn = document.getElementById('verifyBtn');
     const resendBtn = document.getElementById('resendBtn');
-    const countdownTimer = document.getElementById('countdownTimer');
     const quickFillOtp = document.getElementById('quickFillOtp');
 
     const otpBoxes = [
@@ -26,19 +28,25 @@ export function initVerifyAccount() {
 
     if (!verifyForm || otpBoxes.length !== 6) return;
 
-    // 1. Đọc Email hoặc SĐT từ URL params
-    const params = new URLSearchParams(window.location.search);
-    const email = params.get('email') || '';
-    const phone = params.get('phone') || '';
-    const displayTarget = email || phone || 'tài khoản của bạn';
-
-    if (targetAccountDisplay) {
-        targetAccountDisplay.textContent = displayTarget;
+    // Ẩn khung gợi ý OTP Demo khi đang kết nối Backend thật
+    if (!USE_MOCK && quickFillOtp) {
+        const demoBox = quickFillOtp.closest('div[style*="background-color"]');
+        if (demoBox) demoBox.style.display = 'none';
     }
 
-    // 2. Logic tự nhảy ô & xử lý bàn phím cho 6 ô OTP
+    const params = new URLSearchParams(window.location.search);
+    const email = (params.get('email') || '').trim().toLowerCase();
+
+    if (!email) {
+        window.location.href = 'forgot-password.html';
+        return;
+    }
+
+    if (targetAccountDisplay) {
+        targetAccountDisplay.textContent = email;
+    }
+
     otpBoxes.forEach((box, index) => {
-        // Chỉ cho phép nhập chữ số
         box.addEventListener('input', (e) => {
             clearOtpError();
             const val = e.target.value.replace(/\D/g, '');
@@ -55,7 +63,6 @@ export function initVerifyAccount() {
             }
         });
 
-        // Xử lý phím Backspace lùi ô
         box.addEventListener('keydown', (e) => {
             if (e.key === 'Backspace' && !box.value && index > 0) {
                 otpBoxes[index - 1].focus();
@@ -64,7 +71,6 @@ export function initVerifyAccount() {
             }
         });
 
-        // Xử lý sự kiện Paste chuỗi 6 ký tự
         box.addEventListener('paste', (e) => {
             e.preventDefault();
             clearOtpError();
@@ -85,7 +91,6 @@ export function initVerifyAccount() {
         });
     });
 
-    // Điền nhanh mã Demo 123456
     if (quickFillOtp) {
         quickFillOtp.addEventListener('click', (e) => {
             e.preventDefault();
@@ -114,7 +119,6 @@ export function initVerifyAccount() {
         otpBoxes.forEach(b => b.classList.add('error'));
     }
 
-    // 3. Đếm ngược gửi lại mã OTP (Countdown 60s)
     let countdown = 60;
     let timerInterval = null;
 
@@ -148,9 +152,9 @@ export function initVerifyAccount() {
             if (resendBtn.disabled) return;
 
             try {
-                await resendOtp(email || phone);
+                await resendOtp(email);
                 if (Toast) {
-                    Toast.success('Mã xác minh mới đã được gửi!', 'Thành công');
+                    Toast.success('Mã OTP mới đã được gửi đến email của bạn!', 'Thành công');
                 }
                 clearOtpError();
                 otpBoxes.forEach(b => {
@@ -167,15 +171,14 @@ export function initVerifyAccount() {
         });
     }
 
-    // 4. Submit Form Xác minh
     verifyForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearOtpError();
 
         const otp = otpBoxes.map(b => b.value.trim()).join('');
 
-        if (otp.length < 6) {
-            showOtpError('Vui lòng nhập đầy đủ 6 chữ số mã xác minh.');
+        if (!/^\d{6}$/.test(otp)) {
+            showOtpError('Vui lòng nhập đầy đủ 6 chữ số mã OTP.');
             const firstEmpty = otpBoxes.find(b => !b.value.trim());
             if (firstEmpty) firstEmpty.focus();
             return;
@@ -190,21 +193,25 @@ export function initVerifyAccount() {
         `;
 
         try {
-            await verifyAccount(email || phone, otp);
+            await verifyOTP(email, otp);
+
+            // Lưu tạm phiên OTP đã xác minh vào sessionStorage để dùng ở bước Đặt lại mật khẩu
+            if (typeof sessionStorage !== 'undefined') {
+                sessionStorage.setItem(RESET_CTX_KEY, JSON.stringify({ email, otp }));
+            }
 
             if (Toast) {
-                Toast.success('Xác minh tài khoản thành công! Đang chuyển đến trang đăng nhập...', 'Hoàn tất');
+                Toast.success('Mã OTP hợp lệ! Đang chuyển đến trang tạo mật khẩu mới...', 'Hoàn tất');
             }
 
             setTimeout(() => {
-                window.location.href = 'login.html';
-            }, 850);
-
+                window.location.href = `reset-password.html?email=${encodeURIComponent(email)}`;
+            }, 650);
         } catch (err) {
             verifyBtn.disabled = false;
             btnText.innerHTML = origText;
 
-            const errMsg = err.message || 'Mã xác minh không chính xác hoặc đã hết hạn.';
+            const errMsg = err.message || 'Mã OTP không chính xác hoặc đã hết hạn.';
             showOtpError(errMsg);
             if (Toast) Toast.error(errMsg, 'Xác minh thất bại');
         }

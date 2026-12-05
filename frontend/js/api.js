@@ -59,8 +59,12 @@ export async function request(endpoint, options = {}) {
             console.warn('[API] Phiên đăng nhập hết hạn hoặc không hợp lệ.');
             localStorage.removeItem('medismart_token');
             localStorage.removeItem('medismart_user');
-            window.location.href = '/frontend/pages/auth/login.html';
-            throw new Error('Unauthorized');
+            const isInsidePages = window.location.pathname.includes('/pages/');
+            if (!window.location.pathname.endsWith('/login.html')) {
+                window.location.href = isInsidePages ? '../auth/login.html' : 'pages/auth/login.html';
+            }
+            const errBody = await response.json().catch(() => ({}));
+            throw new Error(errBody.message || 'Phiên đăng nhập không hợp lệ');
         }
 
         if (response.status === 403) {
@@ -101,116 +105,144 @@ async function mockRequest(endpoint, options = {}) {
 
     const data = mockData || {};
 
-    // 1. Auth Endpoints
+    // 1. Auth Endpoints (Đồng bộ hợp đồng với Backend /api/auth)
     if (path === '/auth/login' && method === 'POST') {
         const body = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
-        const account = (body.account || body.email || '').trim().toLowerCase();
-        let role = 'admin';
-        let name = 'Nguyễn Văn Admin';
-        let email = account || 'admin@medismart.vn';
-        
+        const account = (body.username || body.email || '').trim().toLowerCase();
+        let role = 'patient';
+        let full_name = 'Bệnh nhân MediSmart';
+        let username = body.username ? body.username.trim() : account.split('@')[0] || 'patient01';
+        let email = account.includes('@') ? account : `${username}@medismart.vn`;
+
         if (account.includes('admin')) {
             role = 'admin';
-            name = 'Nguyễn Văn Admin';
+            full_name = 'Nguyễn Văn Admin';
+            username = 'admin';
             email = 'admin@medismart.vn';
         } else if (account.includes('doctor') || account === '0901234567') {
             role = 'doctor';
-            name = 'PGS.TS Nguyễn Văn Minh';
+            full_name = 'PGS.TS Nguyễn Văn Minh';
+            username = 'doctor01';
             email = 'doctor@medismart.vn';
         } else if (account.includes('receptionist') || account === '0902345678') {
             role = 'receptionist';
-            name = 'Lê Thị Hoa';
+            full_name = 'Lê Thị Hoa';
+            username = 'receptionist01';
             email = 'receptionist@medismart.vn';
         } else if (account.includes('patient') || account === '0903456789') {
             role = 'patient';
-            name = 'Trần Thị Mai';
+            full_name = 'Trần Thị Mai';
+            username = 'patient01';
             email = 'patient@medismart.vn';
         } else if (account.includes('pharmacist')) {
             role = 'pharmacist';
-            name = 'Phạm Văn Dược';
+            full_name = 'Phạm Văn Dược';
+            username = 'pharmacist01';
             email = 'pharmacist@medismart.vn';
         } else if (account.includes('cashier')) {
             role = 'cashier';
-            name = 'Nguyễn Thị Thu';
+            full_name = 'Nguyễn Thị Thu';
+            username = 'cashier01';
             email = 'cashier@medismart.vn';
-        } else if (account.includes('@') || /^\d{10}$/.test(account)) {
-            // Trường hợp tài khoản bệnh nhân đăng ký mới đăng nhập bằng email hoặc SĐT
-            role = 'patient';
-            name = 'Bệnh nhân MediSmart';
-            email = account.includes('@') ? account : `${account}@patient.medismart.vn`;
         }
 
         return {
             success: true,
+            message: 'Đăng nhập thành công',
             data: {
                 token: 'mock-jwt-token-' + Date.now(),
-                user: { id: 1, name, email, role, avatar: null }
+                user: {
+                    id: 1,
+                    username,
+                    email,
+                    full_name,
+                    name: full_name,
+                    role,
+                    avatar: null
+                }
             }
         };
     }
 
     if (path === '/auth/register' && method === 'POST') {
         const body = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
-        
-        // Nguyên tắc bảo mật: Không tin tưởng role từ client, chỉ bệnh nhân được tự đăng ký
-        if (body.role && body.role !== 'patient') {
-            throw new Error('Chỉ bệnh nhân mới được phép đăng ký qua cổng này. Tài khoản nhân viên do Quản trị viên phân quyền.');
+
+        if (!body.username || !body.full_name || !body.date_of_birth || !body.gender || !body.password) {
+            throw new Error('Vui lòng điền đầy đủ các trường bắt buộc để đăng ký tài khoản bệnh nhân.');
         }
 
         return {
             success: true,
-            message: 'Đăng ký tài khoản bệnh nhân thành công! Vui lòng xác minh tài khoản.',
+            message: 'Đăng ký tài khoản bệnh nhân thành công',
             data: {
-                id: Date.now(),
-                fullName: body.fullName || 'Bệnh nhân mới',
-                email: body.email,
-                phone: body.phone,
-                role: 'patient',
-                requireVerification: true
+                userId: Date.now(),
+                username: body.username.trim(),
+                email: body.email || null,
+                phone: body.phone || null,
+                full_name: body.full_name.trim(),
+                patientCode: 'BN' + Date.now().toString(36).toUpperCase()
             }
+        };
+    }
+
+    if (path === '/auth/me' && method === 'GET') {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('medismart_user') : null;
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (!parsed) {
+            throw new Error('Người dùng không tồn tại');
+        }
+        return {
+            success: true,
+            data: parsed
+        };
+    }
+
+    if (path === '/auth/change-password' && method === 'PATCH') {
+        const body = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
+        if (!body.oldPassword || !body.newPassword || body.newPassword !== body.confirmPassword) {
+            throw new Error('Thông tin đổi mật khẩu không hợp lệ');
+        }
+        return {
+            success: true,
+            message: 'Đổi mật khẩu thành công'
         };
     }
 
     if (path === '/auth/forgot-password' && method === 'POST') {
         const body = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
-        // Nguyên tắc bảo mật: Không tiết lộ tài khoản có tồn tại hay không
+        if (!body.email || !body.email.includes('@')) {
+            throw new Error('Vui lòng nhập email hợp lệ');
+        }
         return {
             success: true,
-            message: 'Nếu thông tin khớp với tài khoản trong hệ thống, chúng tôi đã gửi hướng dẫn khôi phục mật khẩu đến bạn.',
-            data: {
-                demoToken: 'demo_token_' + Date.now()
-            }
+            message: 'Đã gửi mã OTP đến email của bạn'
+        };
+    }
+
+    if (path === '/auth/verify-otp' && method === 'POST') {
+        const body = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
+        const otp = String(body.otp || '').trim();
+        if (!body.email || !/^\d{6}$/.test(otp)) {
+            throw new Error('Mã OTP phải gồm 6 chữ số hợp lệ.');
+        }
+        return {
+            success: true,
+            message: 'Mã OTP hợp lệ'
         };
     }
 
     if (path === '/auth/reset-password' && method === 'POST') {
         const body = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
-        if (!body.token) {
-            throw new Error('Mã thông báo khôi phục (token) không hợp lệ hoặc đã hết hạn.');
-        }
-        return {
-            success: true,
-            message: 'Đặt lại mật khẩu thành công! Bạn có thể sử dụng mật khẩu mới để đăng nhập.'
-        };
-    }
-
-    if (path === '/auth/verify-account' && method === 'POST') {
-        const body = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
         const otp = String(body.otp || '').trim();
-        // Giả lập kiểm tra mã OTP: chấp nhận 123456 hoặc 6 chữ số bất kỳ trong chế độ Demo
-        if (otp.length !== 6 || (!/^\d{6}$/.test(otp))) {
-            throw new Error('Mã OTP phải là dãy 6 chữ số hợp lệ.');
+        if (!body.email || !/^\d{6}$/.test(otp)) {
+            throw new Error('Không tìm thấy mã OTP hợp lệ hoặc mã đã hết hạn.');
+        }
+        if (!body.newPassword || body.newPassword !== body.confirmPassword) {
+            throw new Error('Mật khẩu mới và xác nhận mật khẩu không khớp.');
         }
         return {
             success: true,
-            message: 'Xác minh tài khoản thành công! Bạn có thể đăng nhập ngay.'
-        };
-    }
-
-    if (path === '/auth/resend-otp' && method === 'POST') {
-        return {
-            success: true,
-            message: 'Mã xác minh mới đã được gửi. Vui lòng kiểm tra tin nhắn hoặc email.'
+            message: 'Đặt lại mật khẩu thành công'
         };
     }
 

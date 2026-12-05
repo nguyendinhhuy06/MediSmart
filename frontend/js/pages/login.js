@@ -20,9 +20,13 @@ export function initLogin() {
 
     if (!loginForm) return;
 
-    // Khôi phục tài khoản đã ghi nhớ (nếu có, không bao giờ lưu mật khẩu)
+    // Điền sẵn username nếu chuyển hướng từ trang Đăng ký, hoặc khôi phục tài khoản đã ghi nhớ
+    const params = new URLSearchParams(window.location.search);
+    const registeredUsername = params.get('username');
     const savedAccount = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
-    if (savedAccount && accountInput) {
+    if (registeredUsername && accountInput) {
+        accountInput.value = registeredUsername;
+    } else if (savedAccount && accountInput) {
         accountInput.value = savedAccount;
         if (rememberCheckbox) rememberCheckbox.checked = true;
     }
@@ -87,25 +91,19 @@ export function initLogin() {
         const password = passwordInput.value.trim();
         let isValid = true;
 
-        // 1. Kiểm tra Email hoặc Số điện thoại
+        // 1. Kiểm tra Username hoặc Email (khớp hợp đồng Backend)
         if (!account) {
-            showFieldError(accountInput, accountError, 'Vui lòng nhập Email hoặc Số điện thoại.');
+            showFieldError(accountInput, accountError, 'Vui lòng nhập Username hoặc Email.');
             isValid = false;
         } else if (account.includes('@')) {
-            // Định dạng Email
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             if (!emailRegex.test(account)) {
                 showFieldError(accountInput, accountError, 'Địa chỉ Email không đúng định dạng.');
                 isValid = false;
             }
-        } else {
-            // Định dạng SĐT (10 số, bắt đầu bằng 03, 05, 07, 08, 09)
-            const cleanPhone = account.replace(/\s+/g, '');
-            const phoneRegex = /^(03|05|07|08|09)\d{8}$/;
-            if (!phoneRegex.test(cleanPhone)) {
-                showFieldError(accountInput, accountError, 'Số điện thoại phải gồm 10 chữ số (đầu số 03, 05, 07, 08, 09).');
-                isValid = false;
-            }
+        } else if (account.length < 4 || account.length > 50 || /\s/.test(account)) {
+            showFieldError(accountInput, accountError, 'Username phải từ 4–50 ký tự và không chứa khoảng trắng.');
+            isValid = false;
         }
 
         // 2. Kiểm tra Mật khẩu
