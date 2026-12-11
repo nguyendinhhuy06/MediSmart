@@ -6,20 +6,31 @@
 export const ROLES = {
     admin:        'Quản trị viên',
     doctor:       'Bác sĩ',
-    receptionist: 'Lễ tân',
+    receptionist: 'Lễ tân / Thu ngân',
     pharmacist:   'Dược sĩ',
-    cashier:      'Thu ngân',
     patient:      'Bệnh nhân'
 };
+
+/**
+ * Chuẩn hóa vai trò cũ (cashier -> receptionist) để giữ tương thích dữ liệu cũ
+ */
+export function normalizeRole(role) {
+    if (!role) return null;
+    const r = String(role).trim().toLowerCase();
+    return r === 'cashier' ? 'receptionist' : r;
+}
 
 export const APPOINTMENT_STATUSES = {
     pending:       { label: 'Chờ xác nhận',  color: 'warning',   badgeClass: 'badge-warning' },
     confirmed:     { label: 'Đã xác nhận',   color: 'primary',   badgeClass: 'badge-primary' },
     'checked-in':  { label: 'Đã check-in',   color: 'info',      badgeClass: 'badge-info' },
+    checked_in:    { label: 'Đã check-in',   color: 'info',      badgeClass: 'badge-info' },
     'in-progress': { label: 'Đang khám',     color: 'secondary', badgeClass: 'badge-secondary' },
+    in_progress:   { label: 'Đang khám',     color: 'secondary', badgeClass: 'badge-secondary' },
     completed:     { label: 'Hoàn thành',     color: 'success',   badgeClass: 'badge-success' },
     cancelled:     { label: 'Đã hủy',        color: 'danger',    badgeClass: 'badge-danger' },
-    'no-show':     { label: 'Vắng mặt',      color: 'secondary', badgeClass: 'badge-secondary' }
+    'no-show':     { label: 'Vắng mặt',      color: 'secondary', badgeClass: 'badge-secondary' },
+    no_show:       { label: 'Vắng mặt',      color: 'secondary', badgeClass: 'badge-secondary' }
 };
 
 export const GENDER_OPTIONS = ['Nam', 'Nữ', 'Khác'];
@@ -88,18 +99,18 @@ export const SIDEBAR_MENU_CONFIG = [
     },
     {
         groupTitle: 'TỔNG QUAN',
-        roles: ['admin', 'doctor', 'receptionist', 'pharmacist', 'cashier'],
+        roles: ['admin'],
         items: [
             {
                 id: 'dashboard',
-                title: 'Dashboard',
+                title: 'Tổng quan',
                 icon: 'layout-dashboard',
                 href: 'dashboard.html',
-                roles: ['admin', 'doctor', 'receptionist', 'pharmacist', 'cashier']
+                roles: ['admin']
             },
             {
                 id: 'reports',
-                title: 'Báo cáo thống kê',
+                title: 'Báo cáo',
                 icon: 'bar-chart-3',
                 href: 'reports.html',
                 roles: ['admin']
@@ -107,26 +118,12 @@ export const SIDEBAR_MENU_CONFIG = [
         ]
     },
     {
-        groupTitle: 'QUẢN LÝ',
-        roles: ['admin', 'doctor', 'receptionist'],
+        groupTitle: 'QUẢN TRỊ PHÒNG KHÁM',
+        roles: ['admin'],
         items: [
             {
-                id: 'patients',
-                title: 'Bệnh nhân',
-                icon: 'users',
-                href: 'patients.html',
-                roles: ['admin', 'doctor', 'receptionist']
-            },
-            {
-                id: 'appointments',
-                title: 'Lịch hẹn',
-                icon: 'calendar',
-                href: 'appointments.html',
-                roles: ['admin', 'doctor', 'receptionist']
-            },
-            {
                 id: 'doctors',
-                title: 'Bác sĩ',
+                title: 'Bác sĩ & Lịch làm việc',
                 icon: 'stethoscope',
                 href: 'doctors.html',
                 roles: ['admin']
@@ -139,56 +136,8 @@ export const SIDEBAR_MENU_CONFIG = [
                 roles: ['admin']
             },
             {
-                id: 'staff',
-                title: 'Nhân viên',
-                icon: 'user-cog',
-                href: 'staff.html',
-                roles: ['admin']
-            }
-        ]
-    },
-    {
-        groupTitle: 'VẬN HÀNH',
-        roles: ['admin', 'doctor', 'receptionist', 'pharmacist', 'cashier'],
-        items: [
-            {
-                id: 'queue',
-                title: 'Tiếp nhận & Hàng đợi',
-                icon: 'list-ordered',
-                href: 'queue.html',
-                roles: ['admin', 'receptionist', 'doctor']
-            },
-            {
-                id: 'medical-records',
-                title: 'Hồ sơ bệnh án',
-                icon: 'file-text',
-                href: 'medical-records.html',
-                roles: ['admin', 'doctor']
-            },
-            {
-                id: 'prescriptions',
-                title: 'Đơn thuốc',
-                icon: 'clipboard-list',
-                href: 'prescriptions.html',
-                roles: ['admin', 'doctor', 'pharmacist']
-            },
-            {
-                id: 'pharmacy',
-                title: 'Quản lý thuốc & Kho',
-                icon: 'pill',
-                href: 'pharmacy.html',
-                roles: ['admin', 'pharmacist']
-            },
-            {
-                id: 'invoices',
-                title: 'Hóa đơn',
-                icon: 'receipt',
-                href: 'invoices.html',
-                roles: ['admin', 'cashier']
-            },
-            {
                 id: 'services',
-                title: 'Dịch vụ khám',
+                title: 'Dịch vụ & Bảng giá',
                 icon: 'activity',
                 href: 'services.html',
                 roles: ['admin']
@@ -200,25 +149,140 @@ export const SIDEBAR_MENU_CONFIG = [
         roles: ['admin'],
         items: [
             {
-                id: 'accounts',
-                title: 'Tài khoản',
+                id: 'users',
+                title: 'Tài khoản & Vai trò',
                 icon: 'circle-user-round',
-                href: 'accounts.html',
-                roles: ['admin']
-            },
-            {
-                id: 'roles',
-                title: 'Phân quyền',
-                icon: 'shield',
-                href: 'roles.html',
+                href: 'users.html',
                 roles: ['admin']
             },
             {
                 id: 'settings',
-                title: 'Cài đặt hệ thống',
+                title: 'Cấu hình hệ thống',
                 icon: 'settings',
                 href: 'settings.html',
                 roles: ['admin']
+            },
+            {
+                id: 'audit-logs',
+                title: 'Nhật ký',
+                icon: 'history',
+                href: 'audit-logs.html',
+                roles: ['admin']
+            }
+        ]
+    },
+    {
+        groupTitle: 'TỔNG QUAN',
+        roles: ['doctor', 'receptionist', 'pharmacist'],
+        items: [
+            {
+                id: 'dashboard',
+                title: 'Tổng quan',
+                icon: 'layout-dashboard',
+                href: 'dashboard.html',
+                roles: ['doctor', 'receptionist', 'pharmacist']
+            }
+        ]
+    },
+    {
+        groupTitle: 'TIẾP ĐÓN & THU PHÍ',
+        roles: ['receptionist'],
+        items: [
+            {
+                id: 'patients',
+                title: 'Bệnh nhân',
+                icon: 'users',
+                href: 'patients.html',
+                roles: ['receptionist']
+            },
+            {
+                id: 'appointments',
+                title: 'Lịch hẹn',
+                icon: 'calendar',
+                href: 'appointments.html',
+                roles: ['receptionist']
+            },
+            {
+                id: 'queue',
+                title: 'Hàng đợi',
+                icon: 'list-ordered',
+                href: 'queue.html',
+                roles: ['receptionist']
+            },
+            {
+                id: 'invoices',
+                title: 'Hóa đơn & Thu phí',
+                icon: 'receipt',
+                href: 'invoices.html',
+                roles: ['receptionist']
+            },
+            {
+                id: 'sos',
+                title: 'Cảnh báo SOS',
+                icon: 'siren',
+                href: 'sos.html',
+                roles: ['receptionist']
+            }
+        ]
+    },
+    {
+        groupTitle: 'KHÁM CHỮA BỆNH',
+        roles: ['doctor'],
+        items: [
+            {
+                id: 'doctor-queue',
+                title: 'Hàng đợi khám',
+                icon: 'list-ordered',
+                href: 'queue.html',
+                roles: ['doctor']
+            },
+            {
+                id: 'doctor-exam',
+                title: 'Khám bệnh',
+                icon: 'stethoscope',
+                href: 'exam.html',
+                roles: ['doctor']
+            },
+            {
+                id: 'doctor-history',
+                title: 'Lịch sử khám',
+                icon: 'history',
+                href: 'history.html',
+                roles: ['doctor']
+            }
+        ]
+    },
+    {
+        groupTitle: 'QUẢN LÝ DƯỢC',
+        roles: ['pharmacist'],
+        items: [
+            {
+                id: 'pharmacy-medicines',
+                title: 'Danh mục thuốc',
+                icon: 'pill',
+                href: 'medicines.html',
+                roles: ['pharmacist']
+            },
+            {
+                id: 'pharmacy-batches',
+                title: 'Lô thuốc & HSD',
+                icon: 'package',
+                href: 'batches.html',
+                roles: ['pharmacist']
+            },
+            {
+                id: 'pharmacy-dispense',
+                title: 'Cấp phát thuốc',
+                icon: 'clipboard-check',
+                href: 'dispense.html',
+                roles: ['pharmacist']
+            },
+            {
+                id: 'pharmacy-alerts',
+                title: 'Cảnh báo kho',
+                icon: 'triangle-alert',
+                href: 'alerts.html',
+                roles: ['pharmacist']
             }
         ]
     }
@@ -226,6 +290,7 @@ export const SIDEBAR_MENU_CONFIG = [
 
 export const Constants = {
     ROLES,
+    normalizeRole,
     APPOINTMENT_STATUSES,
     GENDER_OPTIONS,
     BLOOD_TYPES,

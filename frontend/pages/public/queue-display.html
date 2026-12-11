@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Màn hình Hàng chờ Khám bệnh – MediSmart</title>
+    <link rel="icon" type="image/png" href="../../assets/icons/medismart-logo.png">
+
+    <link rel="stylesheet" href="../../css/reset.css">
+    <link rel="stylesheet" href="../../css/variables.css">
+    <link rel="stylesheet" href="../../css/global.css">
+    <link rel="stylesheet" href="../../css/components.css">
+    <link rel="stylesheet" href="../../css/responsive.css">
+
+    <style>
+        .pub-queue-header {
+            background: var(--surface);
+            border-bottom: 2px solid var(--border);
+            padding: var(--space-4) var(--space-5);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-3);
+        }
+        .pub-queue-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: var(--space-4);
+        }
+        .pub-room-card {
+            background: var(--surface);
+            border: 2px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: var(--space-5);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-3);
+        }
+        .pub-current-box {
+            background: var(--primary-light);
+            border: 2px solid var(--primary);
+            border-radius: var(--radius-lg);
+            padding: var(--space-4);
+            text-align: center;
+        }
+        .pub-current-ticket {
+            font-size: clamp(2rem, 5vw, 3.25rem);
+            font-weight: var(--font-weight-bold);
+            color: #1D4ED8;
+            line-height: 1.1;
+        }
+        .pub-next-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: var(--radius-md);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            font-size: clamp(1rem, 2.2vw, 1.25rem);
+            font-weight: var(--font-weight-semibold);
+        }
+    </style>
+</head>
+
+<body style="background: var(--bg); color: var(--text-primary); min-height: 100vh;">
+    <header class="pub-queue-header">
+        <a href="../../index.html" style="display: inline-flex; align-items: center; gap: var(--space-3); text-decoration: none; color: var(--text-primary); font-weight: var(--font-weight-bold); font-size: var(--font-size-lg);">
+            <img src="../../assets/icons/medismart-logo.png" alt="MediSmart" width="36" height="36" style="border-radius: 9px;">
+            <span>MediSmart Clinic – Bảng gọi số công khai</span>
+        </a>
+        <div style="display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;">
+            <span class="badge badge-info" id="pubQueueUpdatedAt">Đang tải...</span>
+            <label class="admin-checkbox-label" style="font-size: 13px; cursor: pointer;">
+                <input type="checkbox" id="pubQueueSoundToggle">
+                <span>Âm thanh gọi số</span>
+            </label>
+            <button type="button" class="btn btn-outline btn-sm" id="pubQueueFullscreenBtn" style="min-height: 44px;">Toàn màn hình</button>
+        </div>
+    </header>
+
+    <main style="max-width: 1360px; margin: 0 auto; padding: var(--space-5) var(--space-4);">
+        <div id="pubQueueReconnectBanner" role="status" style="display: none; background: var(--warning-light); border: 1px solid var(--warning); color: var(--text-primary); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); margin-bottom: var(--space-4); font-weight: 600;">
+            Đang kết nối lại...
+        </div>
+        <div id="pubQueueBoards" class="pub-queue-grid" aria-live="polite"></div>
+    </main>
+
+    <script type="module" src="../../js/pages/public-queue-display.js"></script>
+</body>
+
+</html>

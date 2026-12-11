@@ -1,0 +1,374 @@
+/**
+ * MediSmart - Patient Portal Shell Controller (ES Module)
+ * Khung dùng chung cho tất cả các trang trong Patient Portal:
+ * - Auth Guard (chỉ cho phép vai trò 'patient')
+ * - Khởi tạo Sidebar, Header, Modal, Lucide Icons
+ * - Tải cấu hình phòng khám (clinic_settings) cho thanh SOS cố định và Footer
+ * - Đánh dấu mục điều hướng đang hoạt động (Desktop + Mobile Bottom Nav 4 mục)
+ */
+
+import { api } from '../api.js';
+import { requireAuth, getUserDisplay, logout } from '../auth.js';
+import { initApp, refreshIcons } from '../app.js';
+import { confirmDialog, openModal } from '../components/modal.js';
+import { escapeHtml } from '../utils/helpers.js';
+
+let shellInitialized = false;
+
+/**
+ * Khởi tạo khung dùng chung của Patient Portal
+ * @param {Object} options
+ * @param {string} options.activePage - 'booking' | 'appointments' | 'records' | 'profile' | 'dashboard'
+ * @returns {Promise<boolean>} true nếu hợp lệ quyền truy cập, false nếu bị chặn
+ */
+export async function initPatientShell({ activePage = '' } = {}) {
+    // 1. Auth Guard: chưa đăng nhập -> login; khác role 'patient' -> chặn & điều hướng
+    if (!requireAuth(['patient'])) {
+        return false;
+    }
+
+    if (shellInitialized) {
+        markActiveNavigation(activePage);
+        return true;
+    }
+    shellInitialized = true;
+
+    // 2. Khởi tạo core app (sidebar toggle, modal backdrop, keyboard Escape)
+    initApp();
+
+    // 3. Hiển thị thông tin bệnh nhân từ phiên đăng nhập
+    renderPatientHeaderUser();
+
+    // 4. Đánh dấu trang hiện tại trên Sidebar & Mobile Bottom Nav
+    markActiveNavigation(activePage);
+
+    // 4b. Bật transition sau khi khung hình đầu tiên đã vẽ xong (tránh animation khi chuyển trang)
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.add('is-ready');
+        });
+    });
+
+    // 5. Gắn chuông thông báo & các sự kiện chung (Dropdown tài khoản, Đăng xuất, Trợ lý AI nếu có)
+    ensureNotificationBell();
+    bindCommonEvents();
+
+    // 6. Tải cấu hình clinic_settings và thông báo qua lớp API tập trung
+    await Promise.all([
+        loadClinicSettings(),
+        refreshPortalNotifications()
+    ]);
+
+    refreshIcons();
+    return true;
+}
+
+export function renderPatientHeaderUser() {
+    const user = getUserDisplay();
+
+    document.querySelectorAll('.patient-name-display, .header-user-name').forEach(el => {
+        el.textContent = user.name;
+    });
+
+    document.querySelectorAll('.patient-avatar-container, .header-avatar-container').forEach(container => {
+        if (user.avatar) {
+            container.innerHTML = `<img src="${escapeHtml(user.avatar)}" alt="${escapeHtml(user.name)}" class="avatar-img" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">`;
+        } else {
+            container.innerHTML = `<span class="user-avatar-initials">${escapeHtml(user.initials || 'BN')}</span>`;
+        }
+    });
+}
+
+function markActiveNavigation(activePage) {
+    if (!activePage) return;
+
+    document.querySelectorAll('.sidebar-nav .nav-item[data-page]').forEach(link => {
+        const isCurrent = link.dataset.page === `patient-${activePage}`;
+        link.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+
+    document.querySelectorAll('.patient-bottom-nav__item[data-nav]').forEach(link => {
+        const isCurrent = link.dataset.nav === activePage;
+        link.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+}
+
+function ensureNotificationBell() {
+    const headerRight = document.querySelector('.patient-header__right');
+    if (!headerRight || document.getElementById('patientNotifBtn')) return;
+
+    const notifWrapper = document.createElement('div');
+    notifWrapper.className = 'dropdown';
+    notifWrapper.style.position = 'relative';
+    notifWrapper.innerHTML = `
+        <button type="button" class="header-notification" id="patientNotifBtn" aria-haspopup="true" aria-expanded="false">
+            <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">Thông báo</span>
+            <i data-lucide="bell" aria-hidden="true"></i>
+            <span class="badge-count" id="patientNotifBadge" style="display: none;">0</span>
+        </button>
+        <div class="dropdown-menu portal-notif-dropdown" id="patientNotifMenu">
+            <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 600; font-size: 13px; color: var(--text-primary);">Thông báo của bạn</span>
+                <button type="button" id="btnMarkAllRead" style="background: none; border: none; padding: 0; font-size: 12px; color: var(--primary); cursor: pointer;">Đánh dấu đã đọc</button>
+            </div>
+            <div id="patientNotificationItems" style="max-height: 290px; overflow-y: auto;"></div>
+        </div>
+    `;
+    headerRight.insertBefore(notifWrapper, headerRight.firstChild);
+    refreshIcons(notifWrapper);
+}
+
+export async function refreshPortalNotifications() {
+    const listContainer = document.getElementById('patientNotificationItems');
+    const badgeEl = document.getElementById('patientNotifBadge') || document.querySelector('.header-notification .badge-count');
+    if (!listContainer && !badgeEl) return;
+
+    try {
+        const res = await api.get('/notifications');
+        if (!res || !res.success) return;
+
+        const notifications = res.data || [];
+        const unreadCount = Number(res.unreadCount ?? notifications.filter(n => !n.isRead).length);
+
+        if (badgeEl) {
+            badgeEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+            badgeEl.style.display = unreadCount > 0 ? 'flex' : 'none';
+        }
+
+        if (!listContainer) return;
+
+        if (notifications.length === 0) {
+            listContainer.innerHTML = `
+                <div style="padding: 20px 16px; text-align: center; color: var(--text-muted); font-size: 13px;">
+                    Không có thông báo nào.
+                </div>
+            `;
+            return;
+        }
+
+        listContainer.innerHTML = notifications.slice(0, 8).map(n => `
+            <a href="${escapeHtml(n.link || 'appointments.html')}"
+               class="portal-notif-item ${!n.isRead ? 'is-unread' : ''}"
+               data-notif-id="${n.id}">
+                <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="${n.type && n.type.includes('cancel') ? 'calendar-x' : 'bell'}" style="width: 15px; height: 15px;" aria-hidden="true"></i>
+                </div>
+                <div style="flex: 1; min-width: 0;">
+                    <div style="font-size: 13px; font-weight: ${!n.isRead ? '600' : '500'}; color: var(--text-primary); margin-bottom: 2px;">${escapeHtml(n.title)}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">${escapeHtml(n.message)}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${escapeHtml(n.time || 'Vừa xong')}</div>
+                </div>
+            </a>
+        `).join('');
+
+        refreshIcons(listContainer);
+
+        listContainer.querySelectorAll('[data-notif-id]').forEach(item => {
+            item.addEventListener('click', async () => {
+                const id = Number(item.dataset.notifId);
+                try {
+                    await api.patch('/notifications', { id });
+                    await refreshPortalNotifications();
+                } catch (e) {}
+            });
+        });
+    } catch (err) {
+        console.warn('[Patient Shell] Lỗi tải thông báo:', err.message);
+    }
+}
+
+function bindCommonEvents() {
+    const notifBtn = document.getElementById('patientNotifBtn');
+    const notifMenu = document.getElementById('patientNotifMenu');
+    if (notifBtn && notifMenu) {
+        notifBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = notifMenu.classList.contains('show');
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            notifMenu.classList.toggle('show', !isOpen);
+            notifBtn.setAttribute('aria-expanded', String(!isOpen));
+        });
+    }
+
+    document.getElementById('btnMarkAllRead')?.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+            await api.patch('/notifications', { markAllRead: true });
+            await refreshPortalNotifications();
+        } catch (err) {}
+    });
+
+    const userBtn = document.getElementById('patientUserBtn');
+    const userMenu = document.getElementById('patientUserMenu');
+    if (userBtn && userMenu) {
+        userBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = userMenu.classList.contains('show');
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            userMenu.classList.toggle('show', !isOpen);
+            userBtn.setAttribute('aria-expanded', String(!isOpen));
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.dropdown')) {
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            userBtn?.setAttribute('aria-expanded', 'false');
+            notifBtn?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    document.querySelectorAll('.btn-patient-logout').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            const confirmed = await confirmDialog({
+                title: 'Đăng xuất tài khoản',
+                message: 'Bạn có chắc chắn muốn đăng xuất khỏi Cổng thông tin bệnh nhân?',
+                confirmText: 'Đăng xuất',
+                cancelText: 'Ở lại',
+                type: 'danger'
+            });
+            if (confirmed) {
+                logout();
+            }
+        });
+    });
+
+    document.getElementById('sidebarAiBtn')?.addEventListener('click', (e) => {
+        const aiModal = document.getElementById('aiAssistantModal');
+        if (aiModal) {
+            e.preventDefault();
+            openModal('aiAssistantModal');
+            refreshIcons();
+        }
+    });
+
+    if (window.location.hash === '#ai' && document.getElementById('aiAssistantModal')) {
+        openModal('aiAssistantModal');
+        refreshIcons();
+    }
+}
+
+export function isWithinSosHours(settings = {}, now = new Date()) {
+    const parseMin = (hhmm) => {
+        const [h, m] = String(hhmm || '').split(':').map(Number);
+        if (Number.isNaN(h) || Number.isNaN(m)) return null;
+        return h * 60 + m;
+    };
+
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+    }).formatToParts(now);
+
+    const getPart = (type) => parts.find(p => p.type === type)?.value || '';
+    const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const todayDow = weekdayMap[getPart('weekday')] ?? 0;
+    const yesterdayDow = (todayDow + 6) % 7;
+
+    let hour = Number(getPart('hour'));
+    if (hour === 24) hour = 0;
+    const minute = Number(getPart('minute'));
+    const curMin = hour * 60 + minute;
+
+    if (settings.sosSchedule && typeof settings.sosSchedule === 'object') {
+        const todayCfg = settings.sosSchedule[todayDow] || settings.sosSchedule[String(todayDow)];
+        if (todayCfg?.enabled && Array.isArray(todayCfg.slots)) {
+            for (const slot of todayCfg.slots) {
+                const startMin = parseMin(slot.start);
+                const endMin = parseMin(slot.end);
+                if (startMin === null || endMin === null || startMin === endMin) continue;
+                if (startMin < endMin) {
+                    if (curMin >= startMin && curMin < endMin) return true;
+                } else {
+                    // Ca qua đêm bắt đầu hôm nay (end < start)
+                    if (curMin >= startMin) return true;
+                }
+            }
+        }
+
+        const yestCfg = settings.sosSchedule[yesterdayDow] || settings.sosSchedule[String(yesterdayDow)];
+        if (yestCfg?.enabled && Array.isArray(yestCfg.slots)) {
+            for (const slot of yestCfg.slots) {
+                const startMin = parseMin(slot.start);
+                const endMin = parseMin(slot.end);
+                if (startMin === null || endMin === null || startMin === endMin) continue;
+                if (startMin > endMin && curMin < endMin) {
+                    // Ca qua đêm từ hôm qua kéo sang hôm nay
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    const start = String(settings.sosStartTime || '00:00').trim();
+    const end = String(settings.sosEndTime || '24:00').trim();
+    if (start === '00:00' && (end === '24:00' || end === '23:59')) return true;
+
+    const startMin = parseMin(start);
+    const endMin = parseMin(end);
+    if (startMin === null || endMin === null || startMin === endMin) return true;
+    if (startMin < endMin) return curMin >= startMin && curMin < endMin;
+    return curMin >= startMin || curMin < endMin;
+}
+
+async function loadClinicSettings() {
+    try {
+        const res = await api.get('/clinic-settings');
+        if (!res || !res.success || !res.data) return;
+
+        const settings = res.data;
+        const hotlineTel = settings.hotlineTel || '19001234';
+        const hotlineDisplay = settings.hotlineDisplay || '1900 1234';
+
+        document.querySelectorAll('[data-clinic-call-btn]').forEach(link => {
+            link.setAttribute('href', `tel:${hotlineTel}`);
+            link.setAttribute('aria-label', `Gọi phòng khám ${hotlineDisplay}`);
+            const labelEl = link.querySelector('[data-clinic-hotline-text]');
+            if (labelEl) {
+                labelEl.textContent = `Gọi phòng khám (${hotlineDisplay})`;
+            }
+        });
+
+        const sosNoticeEl = document.querySelector('.portal-sos-bar__notice span');
+        if (sosNoticeEl) {
+            if (!isWithinSosHours(settings)) {
+                const offMsg = settings.sosOffHoursMessage || 'Phòng khám hiện ngoài giờ trực, nếu khẩn cấp hãy gọi 115';
+                sosNoticeEl.textContent = offMsg;
+            } else {
+                const hoursText = String(settings.sosHours || settings.workingHours || '07:00–20:00').replace(/[()]/g, '').trim();
+                sosNoticeEl.textContent = `Nếu đang nguy hiểm, gọi 115 ngay, không chờ phản hồi. Phòng khám nghe máy: ${hoursText}`;
+            }
+        }
+
+        const footerClinicName = document.getElementById('footerClinicName');
+        if (footerClinicName && settings.clinicName) {
+            footerClinicName.textContent = settings.clinicName;
+        }
+
+        const footerWorkingHours = document.getElementById('footerWorkingHours');
+        if (footerWorkingHours && settings.workingHours) {
+            footerWorkingHours.textContent = settings.workingHours;
+        }
+    } catch (err) {
+        console.warn('[Patient Shell] Không tải được clinic_settings, dùng số mặc định:', err.message);
+    }
+}
+
+export default initPatientShell;

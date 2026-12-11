@@ -1,10 +1,12 @@
 /**
  * MediSmart - Reset Password Page Controller (ES Module)
- * Xử lý xác thực Token và cập nhật mật khẩu mới
+ * Xử lý đặt lại mật khẩu mới bằng Email + OTP (POST /api/auth/reset-password)
  */
 
 import { resetPassword } from '../auth.js';
 import { Toast } from '../components/toast.js';
+
+const RESET_CTX_KEY = 'medismart_reset_ctx';
 
 export function initResetPassword() {
     const resetFormContainer = document.getElementById('resetFormContainer');
@@ -21,7 +23,6 @@ export function initResetPassword() {
     const toggleNewPassword = document.getElementById('toggleNewPassword');
     const toggleConfirmNewPassword = document.getElementById('toggleConfirmNewPassword');
 
-    // Strength elements
     const resetStep1 = document.getElementById('resetStep1');
     const resetStep2 = document.getElementById('resetStep2');
     const resetStep3 = document.getElementById('resetStep3');
@@ -33,18 +34,32 @@ export function initResetPassword() {
     const reqResetLower = document.getElementById('reqResetLower');
     const reqResetNumber = document.getElementById('reqResetNumber');
 
-    // 1. Kiểm tra Token từ Query Params (?token=...)
+    // 1. Đọc thông tin email + otp đã xác minh từ sessionStorage (hoặc fallback từ URL params)
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
+    let email = (params.get('email') || '').trim().toLowerCase();
+    let otp = (params.get('otp') || '').trim();
 
-    if (!token) {
+    if (typeof sessionStorage !== 'undefined') {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(RESET_CTX_KEY) || 'null');
+            if (saved && saved.email && saved.otp) {
+                if (!email || saved.email === email) {
+                    email = saved.email;
+                    otp = saved.otp;
+                }
+            }
+        } catch (e) {
+            console.warn('[ResetPassword] Lỗi đọc sessionStorage:', e);
+        }
+    }
+
+    if (!email || !/^\d{6}$/.test(otp)) {
         if (resetFormContainer) resetFormContainer.style.display = 'none';
         if (invalidTokenContainer) invalidTokenContainer.style.display = 'block';
         if (window.lucide) window.lucide.createIcons();
         return;
     }
 
-    // Toggle hiển thị mật khẩu
     function setupToggle(btn, input) {
         if (!btn || !input) return;
         btn.addEventListener('click', () => {
@@ -162,7 +177,6 @@ export function initResetPassword() {
         });
     }
 
-    // Submit handler
     if (resetForm) {
         resetForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -170,25 +184,19 @@ export function initResetPassword() {
             clearFieldError(confirmNewPasswordInput, confirmNewPasswordError);
 
             const newPassword = newPasswordInput.value;
-            const confirmNewPassword = confirmNewPasswordInput.value;
+            const confirmPassword = confirmNewPasswordInput.value;
             let isValid = true;
 
-            const strength = evaluatePassword(newPassword);
-            if (!newPassword) {
-                showFieldError(newPasswordInput, newPasswordError, 'Vui lòng nhập mật khẩu mới.');
-                isValid = false;
-            } else if (newPassword.length < 8) {
-                showFieldError(newPasswordInput, newPasswordError, 'Mật khẩu phải có tối thiểu 8 ký tự.');
-                isValid = false;
-            } else if (strength < 2) {
-                showFieldError(newPasswordInput, newPasswordError, 'Mật khẩu quá yếu. Vui lòng kết hợp chữ hoa, thường và số.');
+            evaluatePassword(newPassword);
+            if (!newPassword || newPassword.length < 8) {
+                showFieldError(newPasswordInput, newPasswordError, 'Mật khẩu mới phải có tối thiểu 8 ký tự.');
                 isValid = false;
             }
 
-            if (!confirmNewPassword) {
+            if (!confirmPassword) {
                 showFieldError(confirmNewPasswordInput, confirmNewPasswordError, 'Vui lòng xác nhận lại mật khẩu mới.');
                 isValid = false;
-            } else if (newPassword !== confirmNewPassword) {
+            } else if (newPassword !== confirmPassword) {
                 showFieldError(confirmNewPasswordInput, confirmNewPasswordError, 'Mật khẩu xác nhận không trùng khớp.');
                 isValid = false;
             }
@@ -204,7 +212,16 @@ export function initResetPassword() {
             `;
 
             try {
-                await resetPassword(token, newPassword);
+                await resetPassword({
+                    email,
+                    otp,
+                    newPassword,
+                    confirmPassword
+                });
+
+                if (typeof sessionStorage !== 'undefined') {
+                    sessionStorage.removeItem(RESET_CTX_KEY);
+                }
 
                 if (Toast) {
                     Toast.success('Đặt lại mật khẩu thành công!', 'Hoàn tất');
@@ -215,7 +232,6 @@ export function initResetPassword() {
                     resetSuccessContainer.style.display = 'block';
                     if (window.lucide) window.lucide.createIcons();
                 }
-
             } catch (err) {
                 resetBtn.disabled = false;
                 btnText.innerHTML = origText;

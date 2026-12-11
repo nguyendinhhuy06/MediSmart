@@ -89,6 +89,19 @@
   color: #FFFFFF;
 }
 
+.auth-brand-icon-box--logo {
+  background: rgba(255, 255, 255, 0.95);
+  padding: 3px;
+}
+
+.auth-brand-logo-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  object-fit: cover;
+  display: block;
+}
+
 .auth-brand-name {
   font-size: 22px;
   font-weight: 700;
@@ -243,6 +256,15 @@
 .auth-mobile-logo svg {
   width: 26px;
   height: 26px;
+}
+
+.auth-mobile-logo-img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
 }
 
 /* Form Header */

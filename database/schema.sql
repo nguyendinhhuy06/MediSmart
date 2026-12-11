@@ -30,8 +30,8 @@ CREATE TABLE roles (
 CREATE TABLE users (
   id             BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   role_id        TINYINT UNSIGNED NOT NULL,
-  username       VARCHAR(50)  NOT NULL UNIQUE,   -- có thể dùng số điện thoại hoặc email
-  email          VARCHAR(120) NULL UNIQUE,
+  username       VARCHAR(50)  NOT NULL,           -- có thể dùng số điện thoại hoặc email
+  email          VARCHAR(120) NULL,
   phone          VARCHAR(20)  NULL,
   password_hash  VARCHAR(255) NOT NULL,          -- bcrypt, không lưu mật khẩu thô
   full_name      VARCHAR(120) NOT NULL,
@@ -42,6 +42,8 @@ CREATE TABLE users (
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at     DATETIME NULL,
+  UNIQUE KEY uq_users_username (username),
+  UNIQUE KEY uq_users_email (email),
   CONSTRAINT fk_users_role FOREIGN KEY (role_id) REFERENCES roles(id),
   INDEX idx_users_phone (phone),
   INDEX idx_users_role (role_id)
@@ -66,8 +68,8 @@ CREATE TABLE login_logs (
 
 CREATE TABLE patients (
   id           BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  patient_code VARCHAR(20)  NOT NULL UNIQUE,      -- ví dụ BN000123, do Backend sinh
-  user_id      BIGINT UNSIGNED NULL UNIQUE,       -- NULL nếu lễ tân tạo hộ, chưa có tài khoản
+  patient_code VARCHAR(20)  NOT NULL,             -- ví dụ BN000123, do Backend sinh
+  user_id      BIGINT UNSIGNED NULL,              -- NULL nếu lễ tân tạo hộ, chưa có tài khoản
   full_name    VARCHAR(120) NOT NULL,
   date_of_birth DATE        NOT NULL,
   gender       ENUM('male','female','other') NOT NULL,
@@ -80,6 +82,8 @@ CREATE TABLE patients (
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at   DATETIME NULL,
+  UNIQUE KEY uq_patients_code (patient_code),
+  UNIQUE KEY uq_patients_user (user_id),
   CONSTRAINT fk_patients_user    FOREIGN KEY (user_id)    REFERENCES users(id),
   CONSTRAINT fk_patients_creator FOREIGN KEY (created_by) REFERENCES users(id),
   INDEX idx_patients_phone (phone),
@@ -809,3 +813,18 @@ INSERT INTO clinic_settings (setting_key, setting_value, description) VALUES
   ('sos_response_minutes', '5',                     'Quá số phút này mà chưa ai nhận thì cảnh báo'),
   ('cancel_before_hours',  '2',                     'Cho phép hủy/đổi lịch trước giờ hẹn tối thiểu'),
   ('default_slot_minutes', '20',                    'Thời lượng mặc định mỗi lượt khám');
+CREATE TABLE password_reset_tokens (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    token_hash VARCHAR(255) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_password_reset_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+    INDEX idx_reset_user_created (user_id, created_at)
+) ENGINE=InnoDB;

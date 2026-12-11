@@ -19,6 +19,11 @@ export function renderSidebarMenu() {
     const navContainer = document.querySelector('.sidebar-nav') || document.getElementById('sidebarNav');
     if (!navContainer) return;
 
+    // Patient Portal dùng markup tĩnh với SVG inline để không nhấp nháy khi chuyển trang
+    if (document.body?.classList.contains('patient-app') || navContainer.dataset.staticNav === 'true') {
+        return;
+    }
+
     const currentRole = getRole() || 'admin';
     const currentPath = window.location.pathname;
 
@@ -69,6 +74,7 @@ export function toggleSidebar() {
     document.body.classList.toggle('sidebar-collapsed');
 
     const isCollapsed = sidebar && sidebar.classList.contains('collapsed');
+    document.documentElement.classList.toggle('sidebar-collapsed', Boolean(isCollapsed));
     localStorage.setItem('medismart_sidebar_collapsed', isCollapsed ? '1' : '0');
 }
 
@@ -169,7 +175,7 @@ export function initSidebar() {
             if (sidebar) sidebar.classList.add('collapsed');
             if (main) main.classList.add('sidebar-collapsed');
             document.body.classList.add('sidebar-collapsed');
-            document.body.classList.add('sidebar-collapsed');
+            document.documentElement.classList.add('sidebar-collapsed');
         }
     }
 }

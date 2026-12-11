@@ -59,13 +59,16 @@ export function confirmDialog({
     type = 'danger'
 } = {}) {
     return new Promise((resolve) => {
-        let confirmModal = document.getElementById('dynamicConfirmModal');
-        if (!confirmModal) {
-            confirmModal = document.createElement('div');
-            confirmModal.id = 'dynamicConfirmModal';
-            confirmModal.className = 'modal modal-sm';
-            document.body.appendChild(confirmModal);
-        }
+        const previousActive = document.activeElement;
+
+        const confirmBackdrop = document.createElement('div');
+        confirmBackdrop.className = 'modal-backdrop modal-backdrop--confirm show';
+
+        const confirmModal = document.createElement('div');
+        confirmModal.id = `dynamicConfirmModal_${Date.now()}`;
+        confirmModal.className = 'modal modal-sm modal--confirm show';
+        confirmModal.setAttribute('role', 'alertdialog');
+        confirmModal.setAttribute('aria-modal', 'true');
 
         const iconMap = {
             danger: '<i data-lucide="alert-triangle" style="color: var(--danger, #DC2626); width: 48px; height: 48px;"></i>',
@@ -85,26 +88,41 @@ export function confirmDialog({
             </div>
         `;
 
-        if (window.lucide) window.lucide.createIcons();
+        document.body.appendChild(confirmBackdrop);
+        document.body.appendChild(confirmModal);
 
-        openModal('dynamicConfirmModal');
+        if (window.lucide) window.lucide.createIcons({ root: confirmModal });
 
-        const acceptBtn = document.getElementById('confirmAcceptBtn');
-        const cancelBtn = document.getElementById('confirmCancelBtn');
+        const acceptBtn = confirmModal.querySelector('#confirmAcceptBtn');
+        const cancelBtn = confirmModal.querySelector('#confirmCancelBtn');
 
-        const cleanUp = () => {
-            closeModal('dynamicConfirmModal');
+        let settled = false;
+        const cleanUp = (result) => {
+            if (settled) return;
+            settled = true;
+            document.removeEventListener('keydown', onKeyDown, true);
+            confirmBackdrop.remove();
+            confirmModal.remove();
+            if (previousActive && typeof previousActive.focus === 'function') {
+                previousActive.focus();
+            }
+            resolve(result);
         };
 
-        acceptBtn.onclick = () => {
-            cleanUp();
-            resolve(true);
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                cleanUp(false);
+            }
         };
 
-        cancelBtn.onclick = () => {
-            cleanUp();
-            resolve(false);
-        };
+        document.addEventListener('keydown', onKeyDown, true);
+        confirmBackdrop.addEventListener('click', () => cleanUp(false));
+        acceptBtn.addEventListener('click', () => cleanUp(true));
+        cancelBtn.addEventListener('click', () => cleanUp(false));
+
+        requestAnimationFrame(() => cancelBtn?.focus());
     });
 }
 

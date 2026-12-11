@@ -138,14 +138,18 @@
    --dashboard-max-width: 1440px;
 
    /* --------------------------------------------------------
-     Z-Index Scale
+     Z-Index Scale (--z-drawer < --z-modal < --z-confirm < --z-toast)
      -------------------------------------------------------- */
-   --z-sticky: 200;
-   --z-modal-backdrop: 300;
-   --z-tooltip: 600;
    --z-sidebar: 100;
+   --z-sticky: 200;
    --z-header: 200;
    --z-dropdown: 300;
-   --z-modal: 1000;
-   --z-toast: 1100;
+   --z-tooltip: 600;
+   --z-drawer-backdrop: 900;
+   --z-drawer: 910;
+   --z-modal-backdrop: 1000;
+   --z-modal: 1010;
+   --z-confirm-backdrop: 1100;
+   --z-confirm: 1110;
+   --z-toast: 1200;
 }

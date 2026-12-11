@@ -15,26 +15,42 @@ export function formatNumber(num) {
     return new Intl.NumberFormat('vi-VN').format(num);
 }
 
+const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
 export function formatDate(dateStr) {
     if (!dateStr) return '';
+    // Chuỗi YYYY-MM-DD thuần: tránh lệch ngày do parse UTC
+    if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) {
+        const [year, month, day] = dateStr.trim().split('-');
+        return `${day}/${month}/${year}`;
+    }
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return '';
-    const day   = String(d.getDate()).padStart(2, '0');
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const year  = d.getFullYear();
-    return `${day}/${month}/${year}`;
+    return new Intl.DateTimeFormat('vi-VN', {
+        timeZone: VN_TIMEZONE,
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+    }).format(d);
 }
 
 export function formatDateTime(dateStr) {
     if (!dateStr) return '';
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return '';
-    const day   = String(d.getDate()).padStart(2, '0');
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const year  = d.getFullYear();
-    const hours = String(d.getHours()).padStart(2, '0');
-    const mins  = String(d.getMinutes()).padStart(2, '0');
-    return `${day}/${month}/${year} ${hours}:${mins}`;
+    const datePart = new Intl.DateTimeFormat('vi-VN', {
+        timeZone: VN_TIMEZONE,
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+    }).format(d);
+    const timePart = new Intl.DateTimeFormat('vi-VN', {
+        timeZone: VN_TIMEZONE,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+    }).format(d);
+    return `${datePart} ${timePart}`;
 }
 
 export function formatTime(timeStr) {
@@ -42,12 +58,15 @@ export function formatTime(timeStr) {
     if (timeStr.includes('T') || timeStr.includes('-')) {
         const d = new Date(timeStr);
         if (isNaN(d.getTime())) return '';
-        const hours = String(d.getHours()).padStart(2, '0');
-        const mins  = String(d.getMinutes()).padStart(2, '0');
-        return `${hours}:${mins}`;
+        return new Intl.DateTimeFormat('vi-VN', {
+            timeZone: VN_TIMEZONE,
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        }).format(d);
     }
     const parts = timeStr.split(':');
-    return `${parts[0]}:${parts[1] || '00'}`;
+    return `${String(parts[0]).padStart(2, '0')}:${String(parts[1] || '00').padStart(2, '0')}`;
 }
 
 export function formatPhone(phone) {
