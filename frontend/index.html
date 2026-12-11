@@ -454,6 +454,7 @@
                         <span class="doctor-specialty-tag">Nội tổng quát</span>
                         <p><i data-lucide="award"></i> 15 năm kinh nghiệm</p>
                         <button type="button" class="btn btn-outline" data-open-booking
+                            data-doctor-id="1" data-specialty-id="1"
                             data-doctor="PGS.TS Nguyễn Văn Minh" data-specialty="Nội tổng quát">
                             <span>Đặt lịch khám</span>
                         </button>
@@ -469,7 +470,9 @@
                             style="background-color: var(--secondary-light); color: var(--secondary-dark);">Tim
                             mạch</span>
                         <p><i data-lucide="award"></i> 12 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking data-doctor="TS.BS Trần Thị Lan"
+                        <button type="button" class="btn btn-outline"
+                            data-open-booking data-doctor-id="2" data-specialty-id="2"
+                            data-doctor="TS.BS Trần Thị Lan"
                             data-specialty="Tim mạch">
                             <span>Đặt lịch khám</span>
                         </button>
@@ -485,6 +488,7 @@
                             liễu</span>
                         <p><i data-lucide="award"></i> 10 năm kinh nghiệm</p>
                         <button type="button" class="btn btn-outline" data-open-booking
+                            data-doctor-id="3" data-specialty-id="3"
                             data-doctor="BS.CKI Phạm Đức Anh" data-specialty="Da liễu">
                             <span>Đặt lịch khám</span>
                         </button>
@@ -500,6 +504,7 @@
                             khoa</span>
                         <p><i data-lucide="award"></i> 8 năm kinh nghiệm</p>
                         <button type="button" class="btn btn-outline" data-open-booking
+                            data-doctor-id="4" data-specialty-id="5"
                             data-doctor="ThS.BS Lê Thị Hương" data-specialty="Nhi khoa">
                             <span>Đặt lịch khám</span>
                         </button>
@@ -1147,6 +1152,9 @@
 
         <form id="quickBookingForm" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
             <div class="modal-body">
+                <div id="bookingModalError" role="alert"
+                    style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; font-size: 13px; font-weight: 500;">
+                </div>
                 <!-- Họ và tên & Số điện thoại -->
                 <div class="form-row"
                     style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
@@ -1168,12 +1176,6 @@
                             class="required">*</span></label>
                     <select id="bookingSpecialty" class="form-select" required>
                         <option value="">-- Chọn chuyên khoa --</option>
-                        <option value="Nội tổng quát">Nội tổng quát</option>
-                        <option value="Tim mạch">Tim mạch</option>
-                        <option value="Nhi khoa">Nhi khoa</option>
-                        <option value="Da liễu">Da liễu</option>
-                        <option value="Tai Mũi Họng">Tai Mũi Họng</option>
-                        <option value="Cơ xương khớp">Cơ xương khớp</option>
                     </select>
                 </div>
 
@@ -1182,11 +1184,6 @@
                     <label for="bookingDoctor" class="form-label">Bác sĩ phụ trách (Tùy chọn)</label>
                     <select id="bookingDoctor" class="form-select">
                         <option value="">-- Bất kỳ bác sĩ sẵn sàng --</option>
-                        <option value="PGS.TS Nguyễn Văn Minh">PGS.TS Nguyễn Văn Minh (Nội tổng quát)</option>
-                        <option value="TS.BS Trần Thị Lan">TS.BS Trần Thị Lan (Tim mạch)</option>
-                        <option value="BS.CKI Phạm Đức Anh">BS.CKI Phạm Đức Anh (Da liễu)</option>
-                        <option value="ThS.BS Lê Thị Hương">ThS.BS Lê Thị Hương (Nhi khoa)</option>
-                        <option value="BS.CKII Trần Minh Khoa">BS.CKII Trần Minh Khoa (Tai Mũi Họng)</option>
                     </select>
                 </div>
 
@@ -1200,13 +1197,7 @@
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="bookingTime" class="form-label">Khung giờ <span class="required">*</span></label>
                         <select id="bookingTime" class="form-select" required>
-                            <option value="08:00">08:00 - 09:00</option>
-                            <option value="09:00">09:00 - 10:00</option>
-                            <option value="10:00">10:00 - 11:00</option>
-                            <option value="14:00">14:00 - 15:00</option>
-                            <option value="15:00">15:00 - 16:00</option>
-                            <option value="16:00">16:00 - 17:00</option>
-                            <option value="18:00">18:00 - 19:00</option>
+                            <option value="">-- Chọn khung giờ --</option>
                         </select>
                     </div>
                 </div>

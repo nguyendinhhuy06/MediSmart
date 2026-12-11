@@ -3,7 +3,8 @@
  * Xử lý xác thực đăng nhập, kiểm tra dữ liệu đầu vào (email/SĐT), điều hướng theo vai trò
  */
 
-import { login } from '../auth.js';
+import { login, logout, getUser, isLoggedIn, ROLE_DASHBOARDS } from '../auth.js';
+import { api } from '../api.js';
 import { Toast } from '../components/toast.js';
 
 const REMEMBERED_ACCOUNT_KEY = 'medismart_remembered_account';
@@ -19,6 +20,14 @@ export function initLogin() {
     const loginBtn = document.getElementById('loginBtn');
 
     if (!loginForm) return;
+
+    // Nếu người dùng reload hoặc bị chặn về login khi chưa đổi mật khẩu tạm -> ép mở modal đổi mật khẩu
+    const sessionUser = getUser();
+    if (isLoggedIn() && sessionUser?.mustChangePassword) {
+        openMustChangePasswordModal(null, () => {
+            window.location.href = ROLE_DASHBOARDS[sessionUser.role] || '../admin/dashboard.html';
+        });
+    }
 
     // Điền sẵn username nếu chuyển hướng từ trang Đăng ký, hoặc khôi phục tài khoản đã ghi nhớ
     const params = new URLSearchParams(window.location.search);
@@ -140,17 +149,26 @@ export function initLogin() {
                 Toast.success('Đăng nhập thành công! Đang chuyển hướng...', 'Xin chào');
             }
 
-            const role = response.data && response.data.user ? response.data.user.role : 'admin';
+            const rawRole = response.data && response.data.user ? response.data.user.role : 'admin';
+            const role = rawRole === 'cashier' ? 'receptionist' : rawRole;
 
             // Bản đồ chuyển hướng theo vai trò (Role-based Navigation)
             const redirectMap = {
                 'admin':        '../admin/dashboard.html',
                 'doctor':       '../doctor/dashboard.html',
-                'receptionist': '../receptionist/dashboard.html',
+                'receptionist': '../reception/dashboard.html',
                 'patient':      '../patient/dashboard.html',
-                'pharmacist':   '../pharmacy/dashboard.html',
-                'cashier':      '../cashier/dashboard.html'
+                'pharmacist':   '../pharmacy/dashboard.html'
             };
+
+            if (response.data?.user?.mustChangePassword) {
+                loginBtn.disabled = false;
+                btnText.innerHTML = originalText;
+                openMustChangePasswordModal(password, () => {
+                    window.location.href = redirectMap[role] || '../admin/dashboard.html';
+                });
+                return;
+            }
 
             setTimeout(() => {
                 window.location.href = redirectMap[role] || '../admin/dashboard.html';
@@ -177,3 +195,77 @@ export function initLogin() {
 document.addEventListener('DOMContentLoaded', () => {
     initLogin();
 });
+
+function openMustChangePasswordModal(currentTempPassword, onDone) {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop modal-backdrop--confirm show';
+
+    const modal = document.createElement('div');
+    modal.className = 'modal modal-sm modal--confirm show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+
+    const needCurrentInput = !currentTempPassword;
+
+    modal.innerHTML = `
+        <div class="modal-header">
+            <h3 class="modal-title">Đổi mật khẩu bắt buộc</h3>
+        </div>
+        <form id="mustChangePwdForm" novalidate>
+            <div class="modal-body">
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
+                    Bạn đang sử dụng mật khẩu tạm. Vui lòng đặt mật khẩu mới (tối thiểu 8 ký tự, gồm chữ và số) trước khi vào hệ thống.
+                </p>
+                ${needCurrentInput ? `
+                    <div class="form-group">
+                        <label class="form-label" for="mcpCurrentPwd">Mật khẩu tạm hiện tại</label>
+                        <input type="password" id="mcpCurrentPwd" class="form-input" required placeholder="Nhập mật khẩu tạm vừa cấp...">
+                    </div>
+                ` : ''}
+                <div class="form-group">
+                    <label class="form-label" for="mcpNewPwd">Mật khẩu mới</label>
+                    <input type="password" id="mcpNewPwd" class="form-input" required minlength="8" placeholder="Nhập mật khẩu mới...">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="mcpConfirmPwd">Xác nhận mật khẩu mới</label>
+                    <input type="password" id="mcpConfirmPwd" class="form-input" required minlength="8" placeholder="Nhập lại mật khẩu mới...">
+                </div>
+                <div id="mcpError" class="form-error" role="alert"></div>
+            </div>
+            <div class="modal-footer" style="justify-content: space-between;">
+                <button type="button" class="btn btn-outline btn-sm" id="mcpLogoutBtn">Đăng xuất</button>
+                <button type="submit" class="btn btn-primary" id="mcpSubmitBtn">Cập nhật mật khẩu</button>
+            </div>
+        </form>
+    `;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(modal);
+
+    modal.querySelector('#mcpLogoutBtn')?.addEventListener('click', () => {
+        logout();
+    });
+
+    modal.querySelector('#mustChangePwdForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = modal.querySelector('#mcpError');
+        const currentPwd = currentTempPassword || modal.querySelector('#mcpCurrentPwd')?.value || '';
+        const newPassword = modal.querySelector('#mcpNewPwd').value;
+        const confirmPassword = modal.querySelector('#mcpConfirmPwd').value;
+        errEl.textContent = '';
+
+        try {
+            await api.patch('/auth/password', {
+                currentPassword: currentPwd,
+                newPassword,
+                confirmPassword
+            });
+            backdrop.remove();
+            modal.remove();
+            if (Toast) Toast.success('Đổi mật khẩu thành công! Đang vào hệ thống...');
+            onDone();
+        } catch (err) {
+            errEl.textContent = err?.message || 'Không thể đổi mật khẩu.';
+        }
+    });
+}

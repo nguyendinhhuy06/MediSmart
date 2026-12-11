@@ -5,18 +5,21 @@
  */
 
 import { api } from './api.js';
+import { writeAccessLog } from './utils/audit.js';
+import { normalizeRole } from './utils/constants.js';
 
 const TOKEN_KEY = 'medismart_token';
 const USER_KEY  = 'medismart_user';
 
 /**
- * Chuẩn hóa đối tượng user từ Backend (full_name -> name)
+ * Chuẩn hóa đối tượng user từ Backend (full_name -> name, cashier -> receptionist)
  */
 function normalizeUser(user) {
     if (!user || typeof user !== 'object') return null;
     const displayName = user.full_name || user.name || user.username || 'Người dùng';
     return {
         ...user,
+        role: normalizeRole(user.role),
         full_name: user.full_name || displayName,
         name: displayName
     };
@@ -195,9 +198,25 @@ export async function resetPassword({ email, otp, newPassword, confirmPassword }
  * Đăng xuất: Xóa session và điều hướng về trang Login
  */
 export function logout() {
+    try {
+        const current = getUser();
+        if (current) {
+            writeAccessLog({
+                actor: { id: current.id ?? null, name: current.full_name || current.name || current.email, role: current.role || 'user' },
+                action: 'LOGOUT',
+                entity: 'auth',
+                entityId: current.id ?? null,
+                reason: 'Đăng xuất khỏi hệ thống'
+            });
+        }
+    } catch (e) {}
     if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_KEY);
+    }
+    // MOCK ONLY – xóa bản chỉnh sửa hồ sơ tạm khi đăng xuất để reset dữ liệu mock
+    if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('medismart_mock_patient_profile');
     }
     const isInsidePages = window.location.pathname.includes('/pages/');
     window.location.href = isInsidePages ? '../auth/login.html' : 'pages/auth/login.html';
@@ -229,9 +248,8 @@ export function hasRole(roleOrRoles) {
 export const ROLE_DASHBOARDS = {
     admin:        '../admin/dashboard.html',
     doctor:       '../doctor/dashboard.html',
-    receptionist: '../receptionist/dashboard.html',
+    receptionist: '../reception/dashboard.html',
     pharmacist:   '../pharmacy/dashboard.html',
-    cashier:      '../cashier/dashboard.html',
     patient:      '../patient/dashboard.html'
 };
 
@@ -242,6 +260,15 @@ export function requireAuth(allowedRoles = null) {
     if (!isLoggedIn()) {
         console.warn('[Auth Guard] Chưa đăng nhập. Điều hướng về Login.');
         logout();
+        return false;
+    }
+
+    const user = getUser();
+    if (user?.mustChangePassword) {
+        console.warn('[Auth Guard] Tài khoản cần đổi mật khẩu tạm trước khi sử dụng.');
+        if (typeof window !== 'undefined' && window.location && !String(window.location.pathname || '').includes('/auth/login.html')) {
+            window.location.href = '../auth/login.html?mustChangePassword=1';
+        }
         return false;
     }
 
@@ -278,9 +305,8 @@ export function getUserDisplay() {
     const roleNameMap = {
         admin:        'Quản trị viên',
         doctor:       'Bác sĩ',
-        receptionist: 'Lễ tân',
+        receptionist: 'Lễ tân / Thu ngân',
         pharmacist:   'Dược sĩ',
-        cashier:      'Thu ngân',
         patient:      'Bệnh nhân'
     };
 
@@ -295,6 +321,8 @@ export function getUserDisplay() {
 
     return {
         id: user.id || 1,
+        patientId: user.patientId || user.linkedPatientId || null,
+        doctorId: user.doctorId || null,
         name: nameStr,
         email: user.email || '',
         role: user.role || 'patient',

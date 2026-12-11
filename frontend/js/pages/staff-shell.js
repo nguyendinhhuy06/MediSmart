@@ -1,0 +1,165 @@
+/**
+ * MediSmart - Staff Shell Controller (ES Module)
+ * Khung dùng chung cho 3 vai trò nhân viên:
+ * - Lễ tân / Thu ngân (receptionist)
+ * - Bác sĩ (doctor)
+ * - Dược sĩ (pharmacist)
+ * Tái sử dụng requireAuth, initApp, sidebar, modal, GET /notifications.
+ */
+
+import { requireAuth, getUserDisplay, logout } from '../auth.js';
+import { initApp } from '../app.js';
+import { api } from '../api.js';
+import { confirmDialog } from '../components/modal.js';
+import { escapeHtml } from '../utils/helpers.js';
+
+let staffShellInitialized = false;
+
+export function renderStaffHeaderUser() {
+    const user = getUserDisplay();
+    document.querySelectorAll('.user-name-display').forEach((el) => {
+        el.textContent = user.name || 'Nhân viên';
+    });
+    document.querySelectorAll('.user-role-display').forEach((el) => {
+        el.textContent = user.roleName || 'Nhân viên';
+    });
+    document.querySelectorAll('.user-avatar-initials').forEach((el) => {
+        el.textContent = user.initials || 'NV';
+    });
+}
+
+function markActiveStaffNav(activePage) {
+    if (!activePage) return;
+    document.querySelectorAll('#sidebarNav .nav-item[data-page]').forEach((link) => {
+        const isCurrent = link.dataset.page === activePage;
+        link.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+}
+
+async function initStaffNotifications() {
+    const headerRight = document.querySelector('.header-right');
+    if (!headerRight || document.getElementById('staffNotifBtn')) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'dropdown';
+    wrapper.style.position = 'relative';
+    wrapper.innerHTML = `
+        <button type="button" class="header-notification staff-notif-btn" id="staffNotifBtn" aria-haspopup="true" aria-expanded="false">
+            <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">Thông báo</span>
+            <i data-lucide="bell" aria-hidden="true"></i>
+            <span class="badge-count" id="staffNotifBadge" style="display: none;">0</span>
+        </button>
+        <div class="dropdown-menu portal-notif-dropdown" id="staffNotifMenu" style="width: 320px; right: 0;">
+            <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 600; font-size: 13px; color: var(--text-primary);">Thông báo nội bộ</span>
+                <button type="button" id="staffMarkAllReadBtn" style="background: none; border: none; padding: 0; font-size: 12px; color: var(--primary); cursor: pointer;">Đánh dấu đã đọc</button>
+            </div>
+            <div id="staffNotifItems" style="max-height: 280px; overflow-y: auto; padding: 8px 12px;">
+                <p style="font-size: 13px; color: var(--text-secondary); margin: 8px 0;">Đang tải thông báo...</p>
+            </div>
+        </div>
+    `;
+    headerRight.insertBefore(wrapper, headerRight.firstChild);
+
+    if (window.lucide?.createIcons) {
+        window.lucide.createIcons({ root: wrapper });
+    }
+
+    const notifBtn = document.getElementById('staffNotifBtn');
+    const notifMenu = document.getElementById('staffNotifMenu');
+    notifBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextOpen = !notifMenu?.classList.contains('show');
+        notifMenu?.classList.toggle('show', nextOpen);
+        notifBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', (e) => {
+        if (notifMenu?.classList.contains('show') && !wrapper.contains(e.target)) {
+            notifMenu.classList.remove('show');
+            notifBtn?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    document.getElementById('staffMarkAllReadBtn')?.addEventListener('click', async () => {
+        try {
+            await api.patch('/notifications/read-all', {});
+            await loadStaffNotifications();
+        } catch (e) {}
+    });
+
+    await loadStaffNotifications();
+}
+
+export async function loadStaffNotifications() {
+    const badgeEl = document.getElementById('staffNotifBadge');
+    const listEl = document.getElementById('staffNotifItems');
+    try {
+        const res = await api.get('/notifications');
+        const items = res?.data || [];
+        const unread = Number(res?.unreadCount ?? items.filter((n) => !n.isRead).length);
+        if (badgeEl) {
+            badgeEl.textContent = String(unread);
+            badgeEl.style.display = unread > 0 ? 'inline-flex' : 'none';
+        }
+        if (listEl) {
+            if (!items.length) {
+                listEl.innerHTML = `<p style="font-size: 13px; color: var(--text-secondary); margin: 8px 0;">Chưa có thông báo mới.</p>`;
+            } else {
+                listEl.innerHTML = items.slice(0, 6).map((n) => `
+                    <div style="padding: 8px 4px; border-bottom: 1px solid var(--border-light); font-size: 13px;">
+                        <div style="font-weight: ${n.isRead ? '500' : '600'}; color: var(--text-primary);">${escapeHtml(n.title || 'Thông báo')}</div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">${escapeHtml(n.message || '')}</div>
+                    </div>
+                `).join('');
+            }
+        }
+    } catch (e) {}
+}
+
+export function initStaffShell({ allowedRoles = [], activePage = '' } = {}) {
+    if (!requireAuth(allowedRoles)) {
+        return false;
+    }
+
+    if (staffShellInitialized) {
+        markActiveStaffNav(activePage);
+        return true;
+    }
+    staffShellInitialized = true;
+
+    initApp();
+    renderStaffHeaderUser();
+    markActiveStaffNav(activePage);
+    initStaffNotifications();
+
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.add('is-ready');
+        });
+    });
+
+    document.querySelectorAll('.btn-staff-logout:not(#sidebarLogoutBtn)').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            const confirmed = await confirmDialog({
+                title: 'Đăng xuất khỏi hệ thống',
+                message: 'Bạn có chắc chắn muốn đăng xuất phiên làm việc hiện tại không?',
+                confirmText: 'Đăng xuất',
+                type: 'danger'
+            });
+            if (confirmed) {
+                logout();
+            }
+        });
+    });
+
+    return true;
+}
+
+export default initStaffShell;

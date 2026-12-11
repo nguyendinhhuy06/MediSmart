@@ -58,6 +58,12 @@ export async function initDashboard() {
     // 2. Khởi tạo Layout Core (Sidebar, Header, Modal)
     initApp();
 
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.add('is-ready');
+        });
+    });
+
     // 3. Render thông tin chào mừng cá nhân hóa
     renderWelcomeSection();
 

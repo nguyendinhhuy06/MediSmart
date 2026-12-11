@@ -1,0 +1,965 @@
+/**
+ * MediSmart - Patient Profile Page (ES Module)
+ * 5 mục dạng Tab (Desktop) / Accordion (Mobile):
+ * 1. Thông tin cá nhân  2. Sức khỏe cơ bản  3. Bảo mật  4. Thông báo  5. Quyền riêng tư
+ */
+
+import { initPatientShell, renderPatientHeaderUser } from './patient-shell.js';
+import { api } from '../api.js';
+import { logout } from '../auth.js';
+import { refreshIcons } from '../app.js';
+import { formatDate, escapeHtml } from '../utils/helpers.js';
+import {
+    Toast,
+    confirmDialog,
+    renderSkeleton,
+    renderErrorState
+} from '../components/portal-ui.js';
+
+const SECTIONS = [
+    { id: 'personal', title: 'Thông tin cá nhân', icon: 'user-round' },
+    { id: 'health', title: 'Sức khỏe cơ bản', icon: 'heart-pulse' },
+    { id: 'security', title: 'Bảo mật', icon: 'shield-check' },
+    { id: 'notifications', title: 'Thông báo', icon: 'bell' },
+    { id: 'privacy', title: 'Quyền riêng tư', icon: 'lock' }
+];
+
+const SEVERITY_MAP = {
+    mild: { label: 'Nhẹ', badgeClass: 'badge-info' },
+    moderate: { label: 'Vừa', badgeClass: 'badge-warning' },
+    severe: { label: 'Nặng', badgeClass: 'badge-danger' }
+};
+
+const state = {
+    activeSection: 'personal',
+    profile: null,
+    clinicSettings: {},
+
+    isEditingPersonal: false,
+    isDirtyPersonal: false,
+    savingPersonal: false,
+    savingAllergy: false,
+    savingCondition: false,
+    savingPassword: false,
+    savingNotif: false
+};
+
+export async function initProfilePage() {
+    const allowed = await initPatientShell({ activePage: 'profile' });
+    if (!allowed) return;
+
+    window.addEventListener('beforeunload', (e) => {
+        if (state.isEditingPersonal && state.isDirtyPersonal) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    await loadProfileData();
+}
+
+async function loadProfileData() {
+    const root = document.getElementById('profilePageRoot');
+    if (root) renderSkeleton(root, 3);
+
+    try {
+        const [meRes, settingsRes] = await Promise.all([
+            api.get('/patients/me'),
+            api.get('/clinic-settings')
+        ]);
+
+        if (!meRes.success || !meRes.data) {
+            throw new Error(meRes.message || 'Không tải được hồ sơ cá nhân.');
+        }
+
+        state.profile = meRes.data;
+        state.clinicSettings = settingsRes.success ? (settingsRes.data || {}) : {};
+        renderProfilePage();
+    } catch (err) {
+        if (root) {
+            renderErrorState(root, {
+                message: err.message || 'Không thể tải thông tin hồ sơ. Vui lòng thử lại.',
+                onRetry: loadProfileData
+            });
+        }
+    }
+}
+
+function renderProfilePage() {
+    const root = document.getElementById('profilePageRoot');
+    if (!root || !state.profile) return;
+
+    const tabsHtml = `
+        <div class="profile-tabs" role="tablist" aria-label="Danh mục hồ sơ cá nhân">
+            ${SECTIONS.map(sec => {
+                const active = state.activeSection === sec.id;
+                return `
+                    <button type="button"
+                        class="profile-tab-btn ${active ? 'is-active' : ''}"
+                        role="tab"
+                        aria-selected="${active}"
+                        data-profile-tab="${sec.id}">
+                        <i data-lucide="${sec.icon}" style="width: 16px; height: 16px;" aria-hidden="true"></i>
+                        <span>${sec.title}</span>
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    `;
+
+    const sectionsHtml = SECTIONS.map(sec => {
+        const isOpen = state.activeSection === sec.id;
+        return `
+            <section class="profile-section-card ${isOpen ? 'is-open' : ''}" data-profile-section="${sec.id}">
+                <button type="button"
+                    class="profile-accordion-btn"
+                    aria-expanded="${isOpen}"
+                    data-profile-accordion="${sec.id}">
+                    <span class="profile-accordion-btn__left">
+                        <i data-lucide="${sec.icon}" style="width: 18px; height: 18px; color: var(--primary);" aria-hidden="true"></i>
+                        <span>${sec.title}</span>
+                    </span>
+                    <i data-lucide="${isOpen ? 'chevron-up' : 'chevron-down'}" style="width: 18px; height: 18px;" aria-hidden="true"></i>
+                </button>
+                <div class="profile-section-body" id="profileSectionBody_${sec.id}"></div>
+            </section>
+        `;
+    }).join('');
+
+    root.innerHTML = `${tabsHtml}<div class="profile-sections">${sectionsHtml}</div>`;
+
+    renderPersonalSection();
+    renderHealthSection();
+    renderSecuritySection();
+    renderNotificationSection();
+    renderPrivacySection();
+
+    bindTabAndAccordionEvents(root);
+    refreshIcons(root);
+}
+
+function bindTabAndAccordionEvents(root) {
+    const switchSection = (secId) => {
+        state.activeSection = secId;
+        root.querySelectorAll('.profile-tab-btn').forEach(btn => {
+            const active = btn.dataset.profileTab === secId;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+        });
+        root.querySelectorAll('.profile-section-card').forEach(card => {
+            const open = card.dataset.profileSection === secId;
+            card.classList.toggle('is-open', open);
+            const accBtn = card.querySelector('.profile-accordion-btn');
+            if (accBtn) accBtn.setAttribute('aria-expanded', String(open));
+        });
+    };
+
+    root.querySelectorAll('[data-profile-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchSection(btn.dataset.profileTab));
+    });
+
+    root.querySelectorAll('[data-profile-accordion]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const secId = btn.dataset.profileAccordion;
+            const card = btn.closest('.profile-section-card');
+            const willOpen = !card?.classList.contains('is-open');
+            if (willOpen) {
+                switchSection(secId);
+            } else {
+                card.classList.remove('is-open');
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+}
+
+/* ============================================================
+   1. THÔNG TIN CÁ NHÂN
+   ============================================================ */
+function renderPersonalSection() {
+    const body = document.getElementById('profileSectionBody_personal');
+    if (!body) return;
+
+    const p = state.profile;
+    const ec = p.emergencyContact || {};
+    const editing = state.isEditingPersonal;
+    const hotlineDisplay = state.clinicSettings.hotlineDisplay || '1900 1234';
+    const hotlineTel = state.clinicSettings.hotlineTel || '19001234';
+
+    body.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: var(--space-4);">
+            <div>
+                <h2 style="font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); margin: 0 0 4px 0;">Thông tin định danh & Liên hệ</h2>
+                <p style="font-size: var(--font-size-xs); color: var(--text-secondary); margin: 0;">
+                    Thông tin định danh do lễ tân quản lý. Cần thay đổi? Liên hệ phòng khám:
+                    <a href="tel:${escapeHtml(hotlineTel)}" style="color: var(--primary); font-weight: 600;">${escapeHtml(hotlineDisplay)}</a>
+                </p>
+            </div>
+            ${!editing ? `
+                <button type="button" class="btn btn-outline btn-sm" id="btnStartEditPersonal">
+                    <i data-lucide="pencil" aria-hidden="true"></i>
+                    <span>Chỉnh sửa</span>
+                </button>
+            ` : ''}
+        </div>
+
+        <!-- Định danh chỉ đọc -->
+        <div class="profile-readonly-grid">
+            <div>
+                <div class="profile-readonly-item__label">Mã bệnh nhân</div>
+                <div class="profile-readonly-item__value">${escapeHtml(p.code || 'BN-001')}</div>
+            </div>
+            <div>
+                <div class="profile-readonly-item__label">Họ và tên</div>
+                <div class="profile-readonly-item__value">${escapeHtml(p.fullName || '')}</div>
+            </div>
+            <div>
+                <div class="profile-readonly-item__label">Ngày sinh</div>
+                <div class="profile-readonly-item__value">${formatDate(p.dob)}</div>
+            </div>
+            <div>
+                <div class="profile-readonly-item__label">Giới tính</div>
+                <div class="profile-readonly-item__value">${escapeHtml(p.gender || '')}</div>
+            </div>
+        </div>
+
+        <form id="personalProfileForm" novalidate>
+            <div class="profile-form-grid-2">
+                <div class="form-group">
+                    <label for="profilePhoneInput" class="form-label">Số điện thoại <span class="required">*</span></label>
+                    <input type="tel" inputmode="tel" id="profilePhoneInput" class="form-input"
+                        value="${escapeHtml(p.phone || '')}" ${!editing ? 'disabled' : ''} required>
+                    <span class="form-error" id="err_phone"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="profileEmailInput" class="form-label">Email <span class="required">*</span></label>
+                    <input type="email" id="profileEmailInput" class="form-input"
+                        value="${escapeHtml(p.email || '')}" ${!editing ? 'disabled' : ''} required>
+                    <span class="form-error" id="err_email"></span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="profileAddressInput" class="form-label">Địa chỉ liên hệ <span class="required">*</span></label>
+                <input type="text" id="profileAddressInput" class="form-input"
+                    value="${escapeHtml(p.address || '')}" ${!editing ? 'disabled' : ''} required>
+                <span class="form-error" id="err_address"></span>
+            </div>
+
+            <h3 style="font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); margin: var(--space-5) 0 var(--space-3) 0;">
+                Người liên hệ khẩn cấp
+            </h3>
+
+            <div class="profile-form-grid-2">
+                <div class="form-group">
+                    <label for="profileEcNameInput" class="form-label">Họ tên người liên hệ <span class="required">*</span></label>
+                    <input type="text" id="profileEcNameInput" class="form-input"
+                        value="${escapeHtml(ec.name || '')}" ${!editing ? 'disabled' : ''} required>
+                    <span class="form-error" id="err_ecName"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="profileEcPhoneInput" class="form-label">Số điện thoại khẩn cấp <span class="required">*</span></label>
+                    <input type="tel" inputmode="tel" id="profileEcPhoneInput" class="form-input"
+                        value="${escapeHtml(ec.phone || '')}" ${!editing ? 'disabled' : ''} required>
+                    <span class="form-error" id="err_ecPhone"></span>
+                </div>
+            </div>
+
+            <div class="form-group" style="max-width: 320px;">
+                <label for="profileEcRelInput" class="form-label">Mối quan hệ <span class="required">*</span></label>
+                <input type="text" id="profileEcRelInput" class="form-input" placeholder="Ví dụ: Chồng, Vợ, Con..."
+                    value="${escapeHtml(ec.relationship || '')}" ${!editing ? 'disabled' : ''} required>
+                <span class="form-error" id="err_ecRelationship"></span>
+            </div>
+
+            ${editing ? `
+                <div style="display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4);">
+                    <button type="submit" class="btn btn-primary" id="btnSavePersonal">
+                        <i data-lucide="save" aria-hidden="true"></i>
+                        <span>Lưu thay đổi</span>
+                    </button>
+                    <button type="button" class="btn btn-outline" id="btnCancelEditPersonal">Hủy</button>
+                </div>
+            ` : ''}
+        </form>
+    `;
+
+    refreshIcons(body);
+
+    document.getElementById('btnStartEditPersonal')?.addEventListener('click', () => {
+        state.isEditingPersonal = true;
+        state.isDirtyPersonal = false;
+        renderPersonalSection();
+    });
+
+    document.getElementById('btnCancelEditPersonal')?.addEventListener('click', () => {
+        state.isEditingPersonal = false;
+        state.isDirtyPersonal = false;
+        renderPersonalSection();
+    });
+
+    const form = document.getElementById('personalProfileForm');
+    if (form && editing) {
+        const fieldMap = {
+            phone: { input: document.getElementById('profilePhoneInput'), err: document.getElementById('err_phone') },
+            email: { input: document.getElementById('profileEmailInput'), err: document.getElementById('err_email') },
+            address: { input: document.getElementById('profileAddressInput'), err: document.getElementById('err_address') },
+            ecName: { input: document.getElementById('profileEcNameInput'), err: document.getElementById('err_ecName') },
+            ecPhone: { input: document.getElementById('profileEcPhoneInput'), err: document.getElementById('err_ecPhone') },
+            ecRelationship: { input: document.getElementById('profileEcRelInput'), err: document.getElementById('err_ecRelationship') }
+        };
+
+        Object.values(fieldMap).forEach(({ input, err }) => {
+            input?.addEventListener('input', () => {
+                state.isDirtyPersonal = true;
+                input.classList.remove('error');
+                if (err) err.textContent = '';
+            });
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (state.savingPersonal) return;
+
+            Object.values(fieldMap).forEach(({ input, err }) => {
+                input?.classList.remove('error');
+                if (err) err.textContent = '';
+            });
+
+            const phone = fieldMap.phone.input.value.trim();
+            const email = fieldMap.email.input.value.trim();
+            const address = fieldMap.address.input.value.trim();
+            const ecName = fieldMap.ecName.input.value.trim();
+            const ecPhone = fieldMap.ecPhone.input.value.trim();
+            const ecRelationship = fieldMap.ecRelationship.input.value.trim();
+
+            let valid = true;
+            const setFieldError = (key, msg) => {
+                fieldMap[key]?.input?.classList.add('error');
+                if (fieldMap[key]?.err) fieldMap[key].err.textContent = msg;
+                valid = false;
+            };
+
+            if (!/^0\d{9}$/.test(phone)) setFieldError('phone', 'Số điện thoại phải gồm 10 chữ số, bắt đầu bằng số 0.');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) setFieldError('email', 'Email không đúng định dạng.');
+            if (!address) setFieldError('address', 'Vui lòng nhập địa chỉ liên hệ.');
+            if (!ecName) setFieldError('ecName', 'Vui lòng nhập họ tên người liên hệ khẩn cấp.');
+            if (!/^0\d{9}$/.test(ecPhone)) setFieldError('ecPhone', 'Số điện thoại khẩn cấp phải gồm 10 chữ số, bắt đầu bằng số 0.');
+            if (!ecRelationship) setFieldError('ecRelationship', 'Vui lòng nhập mối quan hệ.');
+
+            if (!valid) return;
+
+            const saveBtn = document.getElementById('btnSavePersonal');
+            state.savingPersonal = true;
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.classList.add('btn-loading');
+            }
+
+            try {
+                const res = await api.patch('/patients/me', {
+                    phone,
+                    email,
+                    address,
+                    emergencyContact: {
+                        name: ecName,
+                        phone: ecPhone,
+                        relationship: ecRelationship
+                    }
+                });
+                if (!res.success || !res.data) throw new Error(res.message || 'Không thể lưu thông tin.');
+
+                state.profile = res.data;
+                state.isEditingPersonal = false;
+                state.isDirtyPersonal = false;
+
+                renderPatientHeaderUser();
+                renderPersonalSection();
+                Toast.success('Đã cập nhật thông tin cá nhân.');
+            } catch (err) {
+                if (err.field && fieldMap[err.field]) {
+                    setFieldError(err.field, err.message);
+                }
+                Toast.error(err.message || 'Không thể cập nhật thông tin.');
+            } finally {
+                state.savingPersonal = false;
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.classList.remove('btn-loading');
+                }
+            }
+        });
+    }
+}
+
+/* ============================================================
+   2. SỨC KHỎE CƠ BẢN (DỊ ỨNG & BỆNH NỀN)
+   ============================================================ */
+function renderHealthSection() {
+    const body = document.getElementById('profileSectionBody_health');
+    if (!body) return;
+
+    const allergies = state.profile.allergies || [];
+    const conditions = state.profile.chronicDiseases || [];
+
+    body.innerHTML = `
+        <div class="booking-alert-banner booking-alert-banner--warning" role="note">
+            <i data-lucide="info" style="width: 18px; height: 18px; color: var(--warning); flex-shrink: 0; margin-top: 2px;" aria-hidden="true"></i>
+            <div>Thông tin này giúp bác sĩ kê đơn an toàn hơn. Bác sĩ sẽ xác nhận lại khi khám.</div>
+        </div>
+
+        <!-- Dị ứng -->
+        <div style="margin-bottom: var(--space-6);">
+            <h2 style="font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-3) 0;">Dị ứng</h2>
+            <form id="addAllergyForm" class="profile-form-grid-2" style="align-items: end;" novalidate>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="allergyNameInput" class="form-label">Tên tác nhân dị ứng <span class="required">*</span></label>
+                    <input type="text" id="allergyNameInput" class="form-input" placeholder="Ví dụ: Penicillin, Hải sản...">
+                    <span class="form-error" id="err_allergyName"></span>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="allergySeveritySelect" class="form-label">Mức độ</label>
+                    <select id="allergySeveritySelect" class="form-select">
+                        <option value="mild">Nhẹ</option>
+                        <option value="moderate" selected>Vừa</option>
+                        <option value="severe">Nặng</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="allergyNoteInput" class="form-label">Ghi chú (tùy chọn)</label>
+                    <input type="text" id="allergyNoteInput" class="form-input" placeholder="Biểu hiện: nổi mẩn, khó thở...">
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary" id="btnAddAllergy">
+                        <i data-lucide="plus" aria-hidden="true"></i>
+                        <span>Thêm dị ứng</span>
+                    </button>
+                </div>
+            </form>
+
+            <div class="profile-health-list">
+                ${allergies.length === 0
+                    ? '<p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 0;">Chưa có mục dị ứng nào được khai báo.</p>'
+                    : allergies.map(a => {
+                        const sev = SEVERITY_MAP[a.severity] || SEVERITY_MAP.moderate;
+                        return `
+                            <div class="profile-health-item">
+                                <div>
+                                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                        <strong>${escapeHtml(a.name)}</strong>
+                                        <span class="badge ${sev.badgeClass}">Mức độ: ${sev.label}</span>
+                                    </div>
+                                    ${a.note ? `<div style="font-size: var(--font-size-sm); color: var(--text-secondary); margin-top: 4px;">${escapeHtml(a.note)}</div>` : ''}
+                                    <div class="profile-health-item__meta">
+                                        ${escapeHtml(a.source || 'do bệnh nhân khai báo')} • Cập nhật: ${formatDate(a.updatedAt)}
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-outline btn-sm" data-delete-allergy="${a.id}" style="color: var(--danger); border-color: var(--danger);" aria-label="Xóa dị ứng ${escapeHtml(a.name)}">
+                                    <i data-lucide="trash-2" aria-hidden="true"></i>
+                                    <span>Xóa</span>
+                                </button>
+                            </div>
+                        `;
+                    }).join('')}
+            </div>
+        </div>
+
+        <!-- Bệnh nền -->
+        <div>
+            <h2 style="font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-3) 0;">Bệnh nền</h2>
+            <form id="addConditionForm" class="profile-form-grid-2" style="align-items: end;" novalidate>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="conditionNameInput" class="form-label">Tên bệnh nền <span class="required">*</span></label>
+                    <input type="text" id="conditionNameInput" class="form-input" placeholder="Ví dụ: Tăng huyết áp, Đái tháo đường...">
+                    <span class="form-error" id="err_conditionName"></span>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="conditionNoteInput" class="form-label">Ghi chú (tùy chọn)</label>
+                    <input type="text" id="conditionNoteInput" class="form-input" placeholder="Thời gian phát hiện, thuốc đang dùng...">
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary" id="btnAddCondition">
+                        <i data-lucide="plus" aria-hidden="true"></i>
+                        <span>Thêm bệnh nền</span>
+                    </button>
+                </div>
+            </form>
+
+            <div class="profile-health-list">
+                ${conditions.length === 0
+                    ? '<p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 0;">Chưa có bệnh nền nào được khai báo.</p>'
+                    : conditions.map(c => `
+                        <div class="profile-health-item">
+                            <div>
+                                <strong>${escapeHtml(c.name)}</strong>
+                                ${c.note ? `<div style="font-size: var(--font-size-sm); color: var(--text-secondary); margin-top: 4px;">${escapeHtml(c.note)}</div>` : ''}
+                                <div class="profile-health-item__meta">
+                                    ${escapeHtml(c.source || 'do bệnh nhân khai báo')} • Cập nhật: ${formatDate(c.updatedAt)}
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" data-delete-condition="${c.id}" style="color: var(--danger); border-color: var(--danger);" aria-label="Xóa bệnh nền ${escapeHtml(c.name)}">
+                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                <span>Xóa</span>
+                            </button>
+                        </div>
+                    `).join('')}
+            </div>
+        </div>
+    `;
+
+    refreshIcons(body);
+
+    // Thêm dị ứng
+    document.getElementById('addAllergyForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (state.savingAllergy) return;
+
+        const nameInput = document.getElementById('allergyNameInput');
+        const sevSelect = document.getElementById('allergySeveritySelect');
+        const noteInput = document.getElementById('allergyNoteInput');
+        const errEl = document.getElementById('err_allergyName');
+        const addBtn = document.getElementById('btnAddAllergy');
+
+        const name = (nameInput?.value || '').trim();
+        if (!name) {
+            nameInput?.classList.add('error');
+            if (errEl) errEl.textContent = 'Vui lòng nhập tên dị ứng.';
+            return;
+        }
+
+        state.savingAllergy = true;
+        if (addBtn) { addBtn.disabled = true; addBtn.classList.add('btn-loading'); }
+
+        try {
+            const res = await api.post('/patients/me/allergies', {
+                name,
+                severity: sevSelect?.value || 'moderate',
+                note: (noteInput?.value || '').trim()
+            });
+            state.profile = res.profile;
+            Toast.success('Đã thêm thông tin dị ứng.');
+            renderHealthSection();
+        } catch (err) {
+            if (errEl) errEl.textContent = err.message;
+            Toast.error(err.message);
+        } finally {
+            state.savingAllergy = false;
+            if (addBtn) { addBtn.disabled = false; addBtn.classList.remove('btn-loading'); }
+        }
+    });
+
+    // Xóa dị ứng qua confirmDialog
+    body.querySelectorAll('[data-delete-allergy]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = Number(btn.dataset.deleteAllergy);
+            const ok = await confirmDialog({
+                title: 'Xóa thông tin dị ứng?',
+                message: 'Bạn có chắc chắn muốn xóa mục dị ứng này khỏi hồ sơ sức khỏe?',
+                confirmText: 'Xóa',
+                cancelText: 'Giữ lại',
+                type: 'danger'
+            });
+            if (!ok) return;
+
+            try {
+                const res = await api.delete(`/patients/me/allergies/${id}`);
+                state.profile = res.profile;
+                Toast.success('Đã xóa mục dị ứng.');
+                renderHealthSection();
+            } catch (err) {
+                Toast.error(err.message || 'Không thể xóa mục dị ứng.');
+            }
+        });
+    });
+
+    // Thêm bệnh nền
+    document.getElementById('addConditionForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (state.savingCondition) return;
+
+        const nameInput = document.getElementById('conditionNameInput');
+        const noteInput = document.getElementById('conditionNoteInput');
+        const errEl = document.getElementById('err_conditionName');
+        const addBtn = document.getElementById('btnAddCondition');
+
+        const name = (nameInput?.value || '').trim();
+        if (!name) {
+            nameInput?.classList.add('error');
+            if (errEl) errEl.textContent = 'Vui lòng nhập tên bệnh nền.';
+            return;
+        }
+
+        state.savingCondition = true;
+        if (addBtn) { addBtn.disabled = true; addBtn.classList.add('btn-loading'); }
+
+        try {
+            const res = await api.post('/patients/me/conditions', {
+                name,
+                note: (noteInput?.value || '').trim()
+            });
+            state.profile = res.profile;
+            Toast.success('Đã thêm thông tin bệnh nền.');
+            renderHealthSection();
+        } catch (err) {
+            if (errEl) errEl.textContent = err.message;
+            Toast.error(err.message);
+        } finally {
+            state.savingCondition = false;
+            if (addBtn) { addBtn.disabled = false; addBtn.classList.remove('btn-loading'); }
+        }
+    });
+
+    // Xóa bệnh nền qua confirmDialog
+    body.querySelectorAll('[data-delete-condition]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = Number(btn.dataset.deleteCondition);
+            const ok = await confirmDialog({
+                title: 'Xóa thông tin bệnh nền?',
+                message: 'Bạn có chắc chắn muốn xóa bệnh nền này khỏi hồ sơ?',
+                confirmText: 'Xóa',
+                cancelText: 'Giữ lại',
+                type: 'danger'
+            });
+            if (!ok) return;
+
+            try {
+                const res = await api.delete(`/patients/me/conditions/${id}`);
+                state.profile = res.profile;
+                Toast.success('Đã xóa mục bệnh nền.');
+                renderHealthSection();
+            } catch (err) {
+                Toast.error(err.message || 'Không thể xóa mục bệnh nền.');
+            }
+        });
+    });
+}
+
+/* ============================================================
+   3. BẢO MẬT (ĐỔI MẬT KHẨU + ĐĂNG XUẤT + LỊCH SỬ ĐĂNG NHẬP [S])
+   ============================================================ */
+function renderSecuritySection() {
+    const body = document.getElementById('profileSectionBody_security');
+    if (!body) return;
+
+    body.innerHTML = `
+        <h2 style="font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-4) 0;">Đổi mật khẩu</h2>
+
+        <form id="changePasswordForm" style="max-width: 480px;" novalidate>
+            <div class="form-group">
+                <label for="currentPasswordInput" class="form-label">Mật khẩu hiện tại <span class="required">*</span></label>
+                <div class="profile-password-wrap">
+                    <input type="password" id="currentPasswordInput" class="form-input" autocomplete="current-password" required>
+                    <button type="button" class="profile-password-toggle" data-toggle-pwd="currentPasswordInput" aria-label="Hiện hoặc ẩn mật khẩu hiện tại">
+                        <i data-lucide="eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <span class="form-error" id="err_currentPassword"></span>
+            </div>
+
+            <div class="form-group">
+                <label for="newPasswordInput" class="form-label">Mật khẩu mới <span class="required">*</span></label>
+                <div class="profile-password-wrap">
+                    <input type="password" id="newPasswordInput" class="form-input" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự, gồm chữ và số" required>
+                    <button type="button" class="profile-password-toggle" data-toggle-pwd="newPasswordInput" aria-label="Hiện hoặc ẩn mật khẩu mới">
+                        <i data-lucide="eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="profile-strength-bars" aria-hidden="true">
+                    <div class="profile-strength-bar" id="pwdBar1"></div>
+                    <div class="profile-strength-bar" id="pwdBar2"></div>
+                    <div class="profile-strength-bar" id="pwdBar3"></div>
+                    <div class="profile-strength-bar" id="pwdBar4"></div>
+                </div>
+                <div style="font-size: var(--font-size-xs); color: var(--text-muted); margin-top: 4px;" id="pwdStrengthText">Độ mạnh: Chưa nhập</div>
+                <span class="form-error" id="err_newPassword"></span>
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPasswordInput" class="form-label">Nhập lại mật khẩu mới <span class="required">*</span></label>
+                <div class="profile-password-wrap">
+                    <input type="password" id="confirmPasswordInput" class="form-input" autocomplete="new-password" required>
+                    <button type="button" class="profile-password-toggle" data-toggle-pwd="confirmPasswordInput" aria-label="Hiện hoặc ẩn mật khẩu nhập lại">
+                        <i data-lucide="eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <span class="form-error" id="err_confirmPassword"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="btnChangePassword">
+                <i data-lucide="key-round" aria-hidden="true"></i>
+                <span>Cập nhật mật khẩu</span>
+            </button>
+        </form>
+
+        <hr style="border: none; border-top: 1px solid var(--border-light); margin: var(--space-6) 0;">
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5);">
+            <div>
+                <h3 style="font-size: var(--font-size-md); font-weight: var(--font-weight-bold); margin: 0 0 4px 0;">Phiên đăng nhập</h3>
+                <p style="font-size: var(--font-size-xs); color: var(--text-secondary); margin: 0;">Đăng xuất khỏi thiết bị hiện tại để bảo vệ thông tin y tế.</p>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" id="btnProfileLogout">
+                <i data-lucide="log-out" aria-hidden="true"></i>
+                <span>Đăng xuất</span>
+            </button>
+        </div>
+
+        <div style="background-color: var(--bg); border: 1px dashed var(--border); border-radius: var(--radius-xl); padding: var(--space-4);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <strong style="font-size: var(--font-size-sm);">Lịch sử đăng nhập [S]</strong>
+                <span class="badge badge-secondary">Sắp có</span>
+            </div>
+            <p style="font-size: var(--font-size-xs); color: var(--text-muted); margin: 6px 0 0 0;">
+                Danh sách thiết bị và thời điểm đăng nhập gần đây đang được hoàn thiện – sắp có.
+            </p>
+        </div>
+    `;
+
+    refreshIcons(body);
+
+    // Hiện/ẩn mật khẩu
+    body.querySelectorAll('[data-toggle-pwd]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const target = document.getElementById(btn.dataset.togglePwd);
+            if (!target) return;
+            const show = target.type === 'password';
+            target.type = show ? 'text' : 'password';
+            const icon = btn.querySelector('i, svg');
+            if (icon) {
+                icon.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
+                refreshIcons(btn);
+            }
+        });
+    });
+
+    const curInput = document.getElementById('currentPasswordInput');
+    const newInput = document.getElementById('newPasswordInput');
+    const cfmInput = document.getElementById('confirmPasswordInput');
+    const errMap = {
+        currentPassword: document.getElementById('err_currentPassword'),
+        newPassword: document.getElementById('err_newPassword'),
+        confirmPassword: document.getElementById('err_confirmPassword')
+    };
+
+    const updateStrength = (pwd) => {
+        const bars = [1, 2, 3, 4].map(n => document.getElementById(`pwdBar${n}`));
+        const txt = document.getElementById('pwdStrengthText');
+        bars.forEach(b => { if (b) b.className = 'profile-strength-bar'; });
+        if (!pwd) {
+            if (txt) txt.textContent = 'Độ mạnh: Chưa nhập';
+            return;
+        }
+        let score = 0;
+        if (pwd.length >= 8) score++;
+        if (/[A-Za-z]/.test(pwd) && /\d/.test(pwd)) score++;
+        if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+        if (/[^A-Za-z0-9]/.test(pwd) || pwd.length >= 12) score++;
+
+        const levels = [
+            { label: 'Rất yếu', cls: 'is-weak' },
+            { label: 'Yếu', cls: 'is-weak' },
+            { label: 'Trung bình', cls: 'is-fair' },
+            { label: 'Khá', cls: 'is-good' },
+            { label: 'Mạnh', cls: 'is-strong' }
+        ];
+        const info = levels[score] || levels[0];
+        for (let i = 0; i < score; i++) {
+            if (bars[i]) bars[i].classList.add(info.cls);
+        }
+        if (txt) txt.textContent = `Độ mạnh: ${info.label}`;
+    };
+
+    newInput?.addEventListener('input', () => {
+        updateStrength(newInput.value);
+        newInput.classList.remove('error');
+        if (errMap.newPassword) errMap.newPassword.textContent = '';
+    });
+    curInput?.addEventListener('input', () => {
+        curInput.classList.remove('error');
+        if (errMap.currentPassword) errMap.currentPassword.textContent = '';
+    });
+    cfmInput?.addEventListener('input', () => {
+        cfmInput.classList.remove('error');
+        if (errMap.confirmPassword) errMap.confirmPassword.textContent = '';
+    });
+
+    document.getElementById('changePasswordForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (state.savingPassword) return;
+
+        Object.values(errMap).forEach(el => { if (el) el.textContent = ''; });
+        [curInput, newInput, cfmInput].forEach(i => i?.classList.remove('error'));
+
+        const currentPassword = curInput?.value || '';
+        const newPassword = newInput?.value || '';
+        const confirmPassword = cfmInput?.value || '';
+
+        let valid = true;
+        if (!currentPassword) {
+            if (errMap.currentPassword) errMap.currentPassword.textContent = 'Vui lòng nhập mật khẩu hiện tại.';
+            curInput?.classList.add('error');
+            valid = false;
+        }
+        if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+            if (errMap.newPassword) errMap.newPassword.textContent = 'Mật khẩu mới tối thiểu 8 ký tự, gồm cả chữ và số.';
+            newInput?.classList.add('error');
+            valid = false;
+        } else if (newPassword === currentPassword) {
+            if (errMap.newPassword) errMap.newPassword.textContent = 'Mật khẩu mới không được trùng mật khẩu cũ.';
+            newInput?.classList.add('error');
+            valid = false;
+        }
+        if (confirmPassword !== newPassword) {
+            if (errMap.confirmPassword) errMap.confirmPassword.textContent = 'Mật khẩu nhập lại không khớp.';
+            cfmInput?.classList.add('error');
+            valid = false;
+        }
+
+        if (!valid) return;
+
+        const btn = document.getElementById('btnChangePassword');
+        state.savingPassword = true;
+        if (btn) { btn.disabled = true; btn.classList.add('btn-loading'); }
+
+        try {
+            const res = await api.patch('/auth/password', {
+                currentPassword,
+                newPassword,
+                confirmPassword
+            });
+            Toast.success(res.message || 'Đổi mật khẩu thành công!');
+            e.target.reset();
+            updateStrength('');
+        } catch (err) {
+            if (err.field && errMap[err.field]) {
+                errMap[err.field].textContent = err.message;
+                const inputByField = {
+                    currentPassword: curInput,
+                    newPassword: newInput,
+                    confirmPassword: cfmInput
+                };
+                inputByField[err.field]?.classList.add('error');
+            }
+            Toast.error(err.message || 'Không thể đổi mật khẩu.');
+        } finally {
+            state.savingPassword = false;
+            if (btn) { btn.disabled = false; btn.classList.remove('btn-loading'); }
+        }
+    });
+
+    document.getElementById('btnProfileLogout')?.addEventListener('click', async () => {
+        const ok = await confirmDialog({
+            title: 'Đăng xuất tài khoản',
+            message: 'Bạn có chắc chắn muốn đăng xuất khỏi Cổng thông tin bệnh nhân?',
+            confirmText: 'Đăng xuất',
+            cancelText: 'Ở lại',
+            type: 'danger'
+        });
+        if (ok) {
+            logout();
+        }
+    });
+}
+
+/* ============================================================
+   4. THÔNG BÁO
+   ============================================================ */
+function renderNotificationSection() {
+    const body = document.getElementById('profileSectionBody_notifications');
+    if (!body) return;
+
+    const enabled = state.profile.notificationSettings?.inAppEnabled !== false;
+
+    body.innerHTML = `
+        <h2 style="font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-4) 0;">Cài đặt thông báo</h2>
+
+        <label class="profile-switch-row" for="inAppNotifSwitch" style="cursor: pointer;">
+            <div>
+                <div style="font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); color: var(--text-primary);">
+                    Nhận thông báo trong website
+                </div>
+                <div style="font-size: var(--font-size-xs); color: var(--text-secondary); margin-top: 2px;">
+                    Hiển thị thông báo khi phòng khám xác nhận, đổi giờ hoặc hủy lịch hẹn.
+                </div>
+            </div>
+            <input type="checkbox" id="inAppNotifSwitch" class="profile-switch-input" ${enabled ? 'checked' : ''}>
+        </label>
+
+        <div class="booking-alert-banner booking-alert-banner--warning" style="margin-top: var(--space-4); margin-bottom: 0;">
+            <i data-lucide="info" style="width: 18px; height: 18px; color: var(--warning); flex-shrink: 0; margin-top: 2px;" aria-hidden="true"></i>
+            <div>
+                <strong>Lưu ý:</strong> Tính năng nhắc lịch qua SMS / Zalo / Email hiện đang ở chế độ bản giả lập.
+            </div>
+        </div>
+    `;
+    refreshIcons(body);
+
+    document.getElementById('inAppNotifSwitch')?.addEventListener('change', async (e) => {
+        if (state.savingNotif) return;
+        const nextVal = e.target.checked;
+        state.savingNotif = true;
+        try {
+            const res = await api.patch('/patients/me/notification-settings', { inAppEnabled: nextVal });
+            state.profile.notificationSettings = res.data;
+            Toast.success(nextVal ? 'Đã bật thông báo trong website.' : 'Đã tắt thông báo trong website.');
+        } catch (err) {
+            e.target.checked = !nextVal;
+            Toast.error(err.message || 'Không thể lưu cài đặt thông báo.');
+        } finally {
+            state.savingNotif = false;
+        }
+    });
+}
+
+/* ============================================================
+   5. QUYỀN RIÊNG TƯ & HỒ SƠ NGƯỜI THÂN [S]
+   ============================================================ */
+function renderPrivacySection() {
+    const body = document.getElementById('profileSectionBody_privacy');
+    if (!body) return;
+
+    const clinicName = state.clinicSettings.clinicName || 'Phòng khám Đa khoa Quốc tế MediSmart';
+    const hotlineDisplay = state.clinicSettings.hotlineDisplay || '1900 1234';
+    const hotlineTel = state.clinicSettings.hotlineTel || '19001234';
+    const clinicEmail = state.clinicSettings.email || 'contact@medismart.vn';
+
+    body.innerHTML = `
+        <h2 style="font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-4) 0;">Quyền riêng tư & Dữ liệu cá nhân</h2>
+
+        <div style="font-size: var(--font-size-sm); color: var(--text-secondary); line-height: 1.65; margin-bottom: var(--space-5);">
+            <p style="margin: 0 0 var(--space-3) 0;">
+                <strong>Dữ liệu được lưu trữ và mục đích sử dụng:</strong>
+            </p>
+            <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px;">
+                <li><strong>Thông tin cá nhân & liên hệ khẩn cấp:</strong> Dùng để định danh hồ sơ bệnh nhân, xác nhận lịch khám và liên hệ trong tình huống khẩn cấp.</li>
+                <li><strong>Lịch hẹn, hồ sơ khám, dị ứng & bệnh nền:</strong> Hỗ trợ bác sĩ theo dõi bệnh sử, kê đơn an toàn và tránh tương tác/dị ứng thuốc.</li>
+                <li><strong>Lịch sử trò chuyện với Trợ lý AI:</strong> Phục vụ gợi ý chuyên khoa và sàng lọc dấu hiệu cảnh báo ban đầu (chỉ mang tính tham khảo).</li>
+            </ul>
+        </div>
+
+        <div style="background-color: var(--primary-50); border: 1px solid var(--primary-light); border-radius: var(--radius-xl); padding: var(--space-4); margin-bottom: var(--space-5); font-size: var(--font-size-sm);">
+            <strong>Yêu cầu xuất hoặc xóa dữ liệu cá nhân:</strong>
+            <div style="margin-top: 6px; color: var(--text-secondary);">
+                Vui lòng liên hệ trực tiếp <strong>${escapeHtml(clinicName)}</strong> qua số
+                <a href="tel:${escapeHtml(hotlineTel)}" style="color: var(--primary); font-weight: 600;">${escapeHtml(hotlineDisplay)}</a>
+                hoặc email <a href="mailto:${escapeHtml(clinicEmail)}" style="color: var(--primary); font-weight: 600;">${escapeHtml(clinicEmail)}</a>.
+            </div>
+        </div>
+
+        <div style="background-color: var(--bg); border: 1px dashed var(--border); border-radius: var(--radius-xl); padding: var(--space-4);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <strong style="font-size: var(--font-size-sm);">Hồ sơ người thân [S]</strong>
+                <span class="badge badge-secondary">Sắp ra mắt</span>
+            </div>
+            <p style="font-size: var(--font-size-xs); color: var(--text-muted); margin: 6px 0 0 0;">
+                Quản lý hồ sơ và đặt lịch khám cho người thân đang được phát triển – sắp ra mắt.
+            </p>
+        </div>
+    `;
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', initProfilePage);
+}

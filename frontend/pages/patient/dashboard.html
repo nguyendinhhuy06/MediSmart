@@ -7,6 +7,17 @@
     <title>Cổng Bệnh Nhân – MediSmart Clinic</title>
     <link rel="icon" type="image/png" href="../../assets/icons/medismart-logo.png">
 
+    <!-- Áp dụng trạng thái thu gọn sidebar đồng bộ trước khi CSS vẽ trang -->
+    <script>
+        (function () {
+            try {
+                if (window.innerWidth >= 1024 && localStorage.getItem('medismart_sidebar_collapsed') === '1') {
+                    document.documentElement.classList.add('sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
+    </script>
+
     <!-- Design System CSS -->
     <link rel="stylesheet" href="../../css/reset.css">
     <link rel="stylesheet" href="../../css/variables.css">
@@ -38,39 +49,39 @@
         </div>
 
         <!-- Navigation Links Bệnh Nhân -->
-        <nav class="sidebar-nav" id="sidebarNav">
+        <nav class="sidebar-nav" id="sidebarNav" data-static-nav="true" aria-label="Điều hướng chính">
             <div class="nav-group">
                 <div class="nav-group-title">CỔNG BỆNH NHÂN</div>
-                <a href="dashboard.html" class="nav-item active" data-page="patient-dashboard">
-                    <i data-lucide="layout-dashboard"></i>
+                <a href="dashboard.html" class="nav-item active" data-page="patient-dashboard" aria-current="page">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
                     <span>Tổng quan</span>
                 </a>
                 <a href="booking.html" class="nav-item" data-page="patient-booking">
-                    <i data-lucide="calendar-plus"></i>
-                    <span>Đặt lịch khám</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M16 19h6"/><path d="M19 16v6"/></svg>
+                    <span>Đặt lịch</span>
                 </a>
                 <a href="appointments.html" class="nav-item" data-page="patient-appointments">
-                    <i data-lucide="calendar-clock"></i>
-                    <span>Lịch hẹn của tôi</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>
+                    <span>Lịch hẹn</span>
                 </a>
                 <a href="records.html" class="nav-item" data-page="patient-records">
-                    <i data-lucide="file-text"></i>
-                    <span>Hồ sơ y tế & Đơn thuốc</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                    <span>Hồ sơ khám</span>
                 </a>
                 <a href="profile.html" class="nav-item" data-page="patient-profile">
-                    <i data-lucide="user-round"></i>
-                    <span>Thông tin cá nhân</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+                    <span>Cá nhân</span>
                 </a>
             </div>
 
             <div class="nav-group">
                 <div class="nav-group-title">HỖ TRỢ & TIỆN ÍCH</div>
                 <a href="#" class="nav-item" id="sidebarAiBtn">
-                    <i data-lucide="sparkles" style="color: var(--secondary);"></i>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--secondary);" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
                     <span>Trợ lý AI Y Tế</span>
                 </a>
                 <a href="../../index.html" class="nav-item" target="_blank">
-                    <i data-lucide="external-link"></i>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
                     <span>Trang chủ phòng khám</span>
                 </a>
             </div>
@@ -82,14 +93,31 @@
                 <span class="user-avatar-initials">BN</span>
             </div>
             <div class="sidebar-footer-info" style="flex: 1; min-width: 0;">
-                <div class="patient-name-display truncate" style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Đang tải...</div>
+                <div class="patient-name-display truncate" style="font-size: 13px; font-weight: 600; color: var(--text-primary);"><span class="sidebar-name-skeleton" aria-hidden="true"></span></div>
                 <div style="font-size: 11px; color: var(--text-muted);">Bệnh nhân</div>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm btn-patient-logout" title="Đăng xuất" style="padding: 4px; color: var(--danger);">
-                <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
+            <button type="button" class="btn btn-ghost btn-sm btn-patient-logout" title="Đăng xuất" aria-label="Đăng xuất tài khoản" style="padding: 4px; color: var(--danger);">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
             </button>
         </div>
     </aside>
+    <script>
+        (function () {
+            try {
+                var raw = localStorage.getItem('medismart_user');
+                if (!raw) return;
+                var u = JSON.parse(raw);
+                var name = (u && (u.fullName || u.name || u.email)) || '';
+                if (!name) return;
+                var parts = name.trim().split(/\s+/);
+                var initials = parts.length >= 2
+                    ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+                    : name.slice(0, 2).toUpperCase();
+                document.querySelectorAll('#sidebar .patient-name-display').forEach(function (el) { el.textContent = name; });
+                document.querySelectorAll('#sidebar .user-avatar-initials').forEach(function (el) { el.textContent = initials; });
+            } catch (e) {}
+        })();
+    </script>
 
     <!-- Mobile Drawer Overlay -->
     <div class="mobile-overlay" id="mobileOverlay"></div>
@@ -181,9 +209,31 @@
     </header>
 
     <!-- ==========================================
+         B2. THANH SOS CỐ ĐỊNH (Không phụ thuộc JS hay đăng nhập)
+         ========================================== -->
+    <section class="portal-sos-bar" aria-label="Hỗ trợ cấp cứu khẩn cấp">
+        <div class="portal-sos-bar__inner">
+            <div class="portal-sos-bar__notice">
+                <i data-lucide="alert-triangle" aria-hidden="true"></i>
+                <span>Nếu đang nguy hiểm, gọi 115 ngay, không chờ phản hồi.</span>
+            </div>
+            <div class="portal-sos-bar__actions">
+                <a href="tel:115" class="portal-sos-btn portal-sos-btn--115" aria-label="Gọi cấp cứu 115 ngay lập tức">
+                    <i data-lucide="phone-forwarded" aria-hidden="true"></i>
+                    <span>Gọi cấp cứu 115</span>
+                </a>
+                <a href="tel:19001234" class="portal-sos-btn portal-sos-btn--clinic" data-clinic-call-btn aria-label="Gọi phòng khám MediSmart">
+                    <i data-lucide="phone-call" aria-hidden="true"></i>
+                    <span data-clinic-hotline-text>Gọi phòng khám (1900 1234)</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==========================================
          C. MAIN CONTENT
          ========================================== -->
-    <main class="patient-main">
+    <main class="patient-main patient-main--with-sos">
         <div class="patient-container">
 
             <!-- 1. Banner Chào Mừng Bệnh Nhân -->
@@ -264,30 +314,40 @@
         </div>
     </main>
 
+    <!-- Footer dùng chung -->
+    <footer class="patient-footer">
+        <div class="patient-footer__inner">
+            <div>
+                <strong id="footerClinicName">Phòng khám Đa khoa Quốc tế MediSmart</strong>
+                <span style="margin: 0 6px;">•</span>
+                <span id="footerWorkingHours">Thứ 2 – Thứ 7: 07:00 – 20:00 | Chủ nhật: 07:30 – 11:30</span>
+            </div>
+            <div class="patient-footer__links">
+                <a href="tel:115">Cấp cứu: 115</a>
+                <a href="tel:19001234" data-clinic-call-btn><span data-clinic-hotline-text>Gọi phòng khám (1900 1234)</span></a>
+                <a href="../../index.html">Trang chủ</a>
+            </div>
+        </div>
+    </footer>
+
     <!-- ==========================================
-         D. BOTTOM NAVIGATION BAR (Mobile <= 768px)
+         D. BOTTOM NAVIGATION BAR (Mobile <= 768px - 4 Mục)
          ========================================== -->
-    <nav class="patient-bottom-nav">
-        <a href="dashboard.html" class="patient-bottom-nav__item active">
-            <i data-lucide="home"></i>
-            <span>Tổng quan</span>
+    <nav class="patient-bottom-nav patient-bottom-nav--4" aria-label="Điều hướng di động">
+        <a href="booking.html" class="patient-bottom-nav__item" data-nav="booking">
+            <i data-lucide="calendar-plus" aria-hidden="true"></i>
+            <span>Đặt lịch</span>
         </a>
-        <a href="appointments.html" class="patient-bottom-nav__item">
-            <i data-lucide="calendar"></i>
+        <a href="appointments.html" class="patient-bottom-nav__item" data-nav="appointments">
+            <i data-lucide="calendar-clock" aria-hidden="true"></i>
             <span>Lịch hẹn</span>
         </a>
-        <a href="booking.html" class="patient-bottom-nav__item patient-bottom-nav__item--center" title="Đặt lịch khám">
-            <div class="nav-center-btn">
-                <i data-lucide="calendar-plus" style="width: 22px; height: 22px;"></i>
-            </div>
-            <span>Đặt khám</span>
+        <a href="records.html" class="patient-bottom-nav__item" data-nav="records">
+            <i data-lucide="file-text" aria-hidden="true"></i>
+            <span>Hồ sơ khám</span>
         </a>
-        <a href="records.html" class="patient-bottom-nav__item">
-            <i data-lucide="file-text"></i>
-            <span>Hồ sơ</span>
-        </a>
-        <a href="profile.html" class="patient-bottom-nav__item">
-            <i data-lucide="user"></i>
+        <a href="profile.html" class="patient-bottom-nav__item" data-nav="profile">
+            <i data-lucide="user-round" aria-hidden="true"></i>
             <span>Cá nhân</span>
         </a>
     </nav>

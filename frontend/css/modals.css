@@ -16,6 +16,10 @@
   transition: opacity var(--transition-normal), visibility var(--transition-normal);
 }
 
+.modal-backdrop--confirm {
+  z-index: var(--z-confirm-backdrop);
+}
+
 .modal-backdrop.show {
   opacity: 1;
   visibility: visible;
@@ -52,6 +56,10 @@
   visibility: visible;
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(1);
+}
+
+.modal.modal--confirm {
+  z-index: var(--z-confirm);
 }
 
 /* --- Modal Sizes --- */

@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
 import router from './routers/authRouter.js';
+import bookingRouter from './routers/bookingRouter.js';
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', router);
+app.use('/api', bookingRouter);
 
 // 3. 404 handler (đặt sau các route và trước global error handler)
 app.use((req, res) => {

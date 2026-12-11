@@ -19,8 +19,9 @@ export function initHome() {
     const headerNav = document.getElementById('headerNav');
     const backToTopBtn = document.getElementById('backToTopBtn');
 
-    // 1. Đồng bộ trạng thái tài khoản vào Header (nếu đã đăng nhập)
+    // 1. Đồng bộ trạng thái tài khoản vào Header (nếu đã đăng nhập) & cấu hình phòng khám
     updateAuthButtons();
+    syncPublicClinicSettings();
 
     // 2. Sticky Header & Nút Back to top
     window.addEventListener('scroll', () => {
@@ -144,14 +145,13 @@ function updateAuthButtons() {
     const user = auth.getUser();
     if (!user) return;
 
-    const role = user.role || 'patient';
+    const role = user.role === 'cashier' ? 'receptionist' : (user.role || 'patient');
     const redirectMap = {
         'admin':        'pages/admin/dashboard.html',
         'doctor':       'pages/doctor/dashboard.html',
-        'receptionist': 'pages/receptionist/dashboard.html',
+        'receptionist': 'pages/reception/dashboard.html',
         'patient':      'pages/patient/dashboard.html',
-        'pharmacist':   'pages/pharmacy/dashboard.html',
-        'cashier':      'pages/cashier/dashboard.html'
+        'pharmacist':   'pages/pharmacy/dashboard.html'
     };
     const targetDashboard = redirectMap[role] || 'pages/patient/dashboard.html';
 
@@ -214,19 +214,209 @@ function setupQuickBookingModal() {
     const specialtySelect = document.getElementById('bookingSpecialty');
     const doctorSelect = document.getElementById('bookingDoctor');
     const dateInput = document.getElementById('bookingDate');
+    const timeSelect = document.getElementById('bookingTime');
+    const errorBox = document.getElementById('bookingModalError');
 
     if (!bookingModal || !bookingForm) return;
 
-    // Thiết lập ngày tối thiểu là ngày hôm nay
+    let specialtiesCache = [];
+    let isSubmitting = false;
+
+    const escapeHtml = (str) => String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const getVnNow = () => {
+        const now = new Date();
+        const todayStr = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(now);
+        const hm = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        }).format(now).split(':').map(Number);
+        const minutes = (hm[0] === 24 ? 0 : hm[0]) * 60 + hm[1];
+        return { todayStr, minutes };
+    };
+
+    const toMinutes = (hhmm) => {
+        const [h, m] = String(hhmm || '00:00').slice(0, 5).split(':').map(Number);
+        return h * 60 + m;
+    };
+
+    const showModalError = (msg) => {
+        if (!errorBox) return;
+        if (!msg) {
+            errorBox.style.display = 'none';
+            errorBox.textContent = '';
+            return;
+        }
+        errorBox.textContent = msg;
+        errorBox.style.display = 'block';
+    };
+
+    // Thiết lập ngày tối thiểu là ngày hôm nay (giờ Việt Nam)
     if (dateInput) {
-        const today = new Date().toISOString().split('T')[0];
-        dateInput.min = today;
-        dateInput.value = today;
+        const { todayStr } = getVnNow();
+        dateInput.min = todayStr;
+        dateInput.value = todayStr;
     }
 
-    function openModal(specialty = '', doctor = '') {
-        if (specialtySelect && specialty) specialtySelect.value = specialty;
-        if (doctorSelect && doctor) doctorSelect.value = doctor;
+    async function loadSpecialties() {
+        if (!specialtySelect) return;
+        try {
+            const res = await api.get('/specialties');
+            specialtiesCache = Array.isArray(res?.data) ? res.data : [];
+            specialtySelect.innerHTML = [
+                '<option value="">-- Chọn chuyên khoa --</option>',
+                ...specialtiesCache.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
+            ].join('');
+        } catch (err) {
+            console.warn('[QuickBooking] Không tải được danh sách chuyên khoa:', err);
+        }
+    }
+
+    function resetSlotsPlaceholder(text = '-- Chọn khung giờ --') {
+        if (!timeSelect) return;
+        timeSelect.innerHTML = `<option value="">${escapeHtml(text)}</option>`;
+        timeSelect.value = '';
+    }
+
+    async function loadDoctorsForSpecialty(specialtyId, preselectDoctorId = '') {
+        if (!doctorSelect) return;
+        doctorSelect.value = '';
+        resetSlotsPlaceholder();
+
+        if (!specialtyId) {
+            doctorSelect.innerHTML = '<option value="">-- Bất kỳ bác sĩ sẵn sàng --</option>';
+            return;
+        }
+
+        try {
+            const res = await api.get(`/doctors?specialty_id=${encodeURIComponent(specialtyId)}`);
+            const docs = Array.isArray(res?.data) ? res.data : [];
+            if (docs.length === 0) {
+                doctorSelect.innerHTML = '<option value="">Chưa có bác sĩ, hệ thống sẽ sắp xếp</option>';
+                doctorSelect.value = '';
+                return;
+            }
+            doctorSelect.innerHTML = [
+                '<option value="">-- Bất kỳ bác sĩ sẵn sàng --</option>',
+                ...docs.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`)
+            ].join('');
+
+            if (preselectDoctorId && docs.some((d) => String(d.id) === String(preselectDoctorId))) {
+                doctorSelect.value = String(preselectDoctorId);
+            } else {
+                doctorSelect.value = '';
+            }
+        } catch (err) {
+            doctorSelect.innerHTML = '<option value="">-- Bất kỳ bác sĩ sẵn sàng --</option>';
+            showModalError('Không tải được danh sách bác sĩ. Vui lòng thử lại.');
+        }
+    }
+
+    async function loadSlots() {
+        if (!timeSelect) return;
+        const specialtyId = specialtySelect?.value || '';
+        const doctorId = doctorSelect?.value || '';
+        const date = dateInput?.value || '';
+
+        if (!date || (!specialtyId && !doctorId)) {
+            resetSlotsPlaceholder('-- Chọn chuyên khoa và ngày --');
+            return;
+        }
+
+        try {
+            const qs = new URLSearchParams({ date });
+            if (doctorId) qs.set('doctorId', doctorId);
+            if (specialtyId) qs.set('specialtyId', specialtyId);
+
+            const res = await api.get(`/slots?${qs.toString()}`);
+            const slots = Array.isArray(res?.data) ? res.data : [];
+            const { todayStr, minutes: nowMin } = getVnNow();
+            const isToday = date === todayStr;
+            const isPastDate = date < todayStr;
+
+            if (!slots.length) {
+                resetSlotsPlaceholder('Không có khung giờ khả dụng');
+                return;
+            }
+
+            const optionsHtml = ['<option value="">-- Chọn khung giờ --</option>'];
+            let firstOpen = '';
+
+            slots.forEach((s) => {
+                const slotTime = String(s.time || s.start || '').slice(0, 5);
+                const slotLabel = s.label || slotTime;
+                const isPastSlot = isPastDate || (isToday && toMinutes(slotTime) <= nowMin);
+                const isAvailable = Boolean(s.available) && !isPastSlot;
+
+                if (isAvailable && !firstOpen) firstOpen = slotTime;
+
+                const suffix = isPastSlot
+                    ? ' (đã qua)'
+                    : (!s.available ? ' (đã kín)' : '');
+
+                optionsHtml.push(
+                    `<option value="${escapeHtml(slotTime)}" ${isAvailable ? '' : 'disabled'}>${escapeHtml(slotLabel + suffix)}</option>`
+                );
+            });
+
+            timeSelect.innerHTML = optionsHtml.join('');
+            timeSelect.value = firstOpen;
+        } catch (err) {
+            resetSlotsPlaceholder('Không tải được khung giờ');
+        }
+    }
+
+    const specialtiesReady = loadSpecialties();
+
+    specialtySelect?.addEventListener('change', async () => {
+        showModalError('');
+        await loadDoctorsForSpecialty(specialtySelect.value);
+        await loadSlots();
+    });
+
+    doctorSelect?.addEventListener('change', async () => {
+        showModalError('');
+        await loadSlots();
+    });
+
+    dateInput?.addEventListener('change', async () => {
+        showModalError('');
+        await loadSlots();
+    });
+
+    async function openModal({ specialtyId = '', specialtyName = '', doctorId = '' } = {}) {
+        showModalError('');
+        await specialtiesReady;
+
+        let targetSpecId = specialtyId ? String(specialtyId) : '';
+        if (!targetSpecId && specialtyName) {
+            const matched = specialtiesCache.find(
+                (s) => String(s.name || '').trim().toLowerCase() === String(specialtyName).trim().toLowerCase()
+            );
+            if (matched) targetSpecId = String(matched.id);
+        }
+
+        if (specialtySelect) {
+            specialtySelect.value = targetSpecId;
+        }
+        if (dateInput && !dateInput.value) {
+            dateInput.value = getVnNow().todayStr;
+        }
+
+        await loadDoctorsForSpecialty(targetSpecId, doctorId);
+        await loadSlots();
+
         bookingModal.classList.add('show');
         if (backdrop) backdrop.classList.add('show');
         document.body.style.overflow = 'hidden';
@@ -242,9 +432,10 @@ function setupQuickBookingModal() {
     document.querySelectorAll('[data-open-booking]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
-            const specialty = btn.getAttribute('data-specialty') || '';
-            const doctor = btn.getAttribute('data-doctor') || '';
-            openModal(specialty, doctor);
+            const specialtyId = btn.getAttribute('data-specialty-id') || '';
+            const specialtyName = btn.getAttribute('data-specialty') || '';
+            const doctorId = btn.getAttribute('data-doctor-id') || '';
+            openModal({ specialtyId, specialtyName, doctorId });
         });
     });
 
@@ -255,22 +446,27 @@ function setupQuickBookingModal() {
     // Xử lý Submit đặt lịch
     bookingForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
 
+        showModalError('');
         const fullName = document.getElementById('bookingName')?.value.trim();
         const phone = document.getElementById('bookingPhone')?.value.trim();
-        const specialty = specialtySelect?.value;
-        const doctor = doctorSelect?.value;
+        const specialtyId = specialtySelect?.value;
+        const doctorId = doctorSelect?.value;
         const date = dateInput?.value;
-        const time = document.getElementById('bookingTime')?.value;
+        const time = timeSelect?.value;
         const reason = document.getElementById('bookingReason')?.value.trim();
 
-        if (!fullName || !phone || !date || !time) {
-            if (Toast) Toast.warning('Vui lòng điền đầy đủ họ tên, số điện thoại và thời gian khám.');
+        if (!fullName || !phone || !specialtyId || !date || !time) {
+            const msg = 'Vui lòng điền đầy đủ họ tên, số điện thoại, chuyên khoa, ngày và khung giờ khám.';
+            showModalError(msg);
+            if (Toast) Toast.warning(msg);
             return;
         }
 
         const submitBtn = document.getElementById('submitBookingBtn');
         const origText = submitBtn.innerHTML;
+        isSubmitting = true;
         submitBtn.disabled = true;
         submitBtn.innerHTML = `
             <span class="loading-spinner" style="width: 14px; height: 14px; border-width: 2px; display: inline-block; vertical-align: middle; margin-right: 6px;"></span>
@@ -278,29 +474,39 @@ function setupQuickBookingModal() {
         `;
 
         try {
-            await api.post('/appointments', {
+            const res = await api.post('/appointments', {
                 patientName: fullName,
                 patientPhone: phone,
-                specialty,
-                doctorName: doctor,
+                specialtyId: Number(specialtyId),
+                doctorId: doctorId ? Number(doctorId) : null,
                 date,
+                slotStart: time,
                 time,
                 reason: reason || 'Khám tổng quát',
                 status: 'pending'
             });
 
+            const assignedDoc = res?.data?.doctorName ? ` (${res.data.doctorName})` : '';
             closeModal();
             bookingForm.reset();
+            if (dateInput) dateInput.value = getVnNow().todayStr;
+            resetSlotsPlaceholder();
 
             if (Toast) {
                 Toast.success(
-                    `Lịch hẹn của quý khách (${date} lúc ${time}) đã được ghi nhận. Nhân viên phòng khám sẽ liên hệ xác nhận trong ít phút!`,
+                    `Lịch hẹn của quý khách (${date} lúc ${time})${assignedDoc} đã được ghi nhận. Nhân viên phòng khám sẽ liên hệ xác nhận trong ít phút!`,
                     'Đặt lịch thành công'
                 );
             }
         } catch (err) {
-            if (Toast) Toast.error(err.message || 'Không thể đặt lịch lúc này. Vui lòng thử lại sau.');
+            const errMsg = err?.message || 'Không thể đặt lịch lúc này. Vui lòng thử lại sau.';
+            showModalError(errMsg);
+            if (Toast) Toast.error(errMsg);
+            if (err?.statusCode === 409) {
+                await loadSlots();
+            }
         } finally {
+            isSubmitting = false;
             submitBtn.disabled = false;
             submitBtn.innerHTML = origText;
         }
@@ -415,4 +621,26 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => {
         initHome();
     });
+}
+
+async function syncPublicClinicSettings() {
+    try {
+        const res = await api.get('/clinic-settings');
+        if (!res?.success || !res.data) return;
+        const { hotlineTel, hotlineDisplay, workingHours } = res.data;
+        if (hotlineTel && hotlineDisplay) {
+            document.querySelectorAll('.sos-btn-clinic, .floating-pill-hotline').forEach((el) => {
+                el.setAttribute('href', `tel:${hotlineTel}`);
+                const span = el.querySelector('span');
+                if (span) {
+                    span.textContent = el.classList.contains('sos-btn-clinic') ? `Hotline: ${hotlineDisplay}` : hotlineDisplay;
+                }
+            });
+        }
+        if (workingHours) {
+            document.querySelectorAll('[data-public-working-hours]').forEach((el) => {
+                el.textContent = workingHours;
+            });
+        }
+    } catch (e) {}
 }

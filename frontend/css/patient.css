@@ -7,6 +7,37 @@
 /* ------------------------------------------------------------
    Layout & Container Bệnh Nhân
    ------------------------------------------------------------ */
+/* Chặn animation/transition khi trang đang tải lần đầu (trước khi JS gắn .is-ready) */
+html:not(.is-ready) .patient-app .sidebar,
+html:not(.is-ready) .patient-app .sidebar *,
+html:not(.is-ready) .patient-app .patient-main,
+html:not(.is-ready) .patient-app .patient-header,
+html:not(.is-ready) .patient-app .portal-sos-bar,
+html:not(.is-ready) .patient-app .patient-footer {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patient-app .sidebar,
+  .patient-app .sidebar *,
+  .patient-app .patient-main,
+  .patient-app .patient-header,
+  .patient-app .portal-sos-bar,
+  .patient-app .patient-footer,
+  .patient-app .nav-item {
+    transition: none !important;
+  }
+}
+
+.sidebar-name-skeleton {
+  display: inline-block;
+  width: 96px;
+  height: 13px;
+  border-radius: 4px;
+  background-color: var(--border-light);
+  vertical-align: middle;
+}
+
 .patient-app {
   min-height: 100vh;
   background-color: var(--bg);
@@ -26,7 +57,8 @@
   .patient-main {
     margin-left: var(--sidebar-width);
   }
-  body.sidebar-collapsed .patient-main {
+  body.sidebar-collapsed .patient-main,
+  html.sidebar-collapsed .patient-main {
     margin-left: var(--sidebar-collapsed-width);
   }
 }
@@ -75,7 +107,8 @@
   .patient-header {
     left: var(--sidebar-width);
   }
-  body.sidebar-collapsed .patient-header {
+  body.sidebar-collapsed .patient-header,
+  html.sidebar-collapsed .patient-header {
     left: var(--sidebar-collapsed-width);
   }
 }
@@ -119,7 +152,7 @@
 
 .patient-header__brand-sub {
   font-size: 10px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -505,7 +538,7 @@
 
 .appointment-highlight__reason {
   font-size: var(--font-size-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-style: italic;
   margin-top: var(--space-1);
 }
@@ -568,7 +601,7 @@
    ------------------------------------------------------------ */
 .patient-quick-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
   margin-bottom: var(--space-6);
 }
@@ -586,6 +619,7 @@
 }
 
 .quick-action-card {
+  min-width: 0;
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -663,7 +697,7 @@
 }
 
 .quick-action-card__arrow {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 16px;
   transition: transform var(--transition-fast), color var(--transition-fast);
 }
@@ -784,7 +818,7 @@
 
 .recent-record-item__date {
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .recent-record-item__doctor {
@@ -981,4 +1015,1944 @@
   display: block;
   margin-bottom: 4px;
   color: #78350F;
+}
+
+/* ------------------------------------------------------------
+   Thanh SOS Cố Định Ở Mọi Trang Portal (.portal-sos-bar)
+   ------------------------------------------------------------ */
+.portal-sos-bar {
+  position: fixed;
+  top: var(--header-height);
+  left: 0;
+  right: 0;
+  z-index: calc(var(--z-sticky) - 1);
+  background: linear-gradient(90deg, #FEF2F2 0%, #FFF1F2 100%);
+  border-bottom: 1px solid #FECACA;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.08);
+  transition: left var(--transition-normal);
+}
+
+@media (min-width: 1024px) {
+  .portal-sos-bar {
+    left: var(--sidebar-width);
+  }
+  body.sidebar-collapsed .portal-sos-bar,
+  html.sidebar-collapsed .portal-sos-bar {
+    left: var(--sidebar-collapsed-width);
+  }
+}
+
+.portal-sos-bar__inner {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 8px var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.portal-sos-bar__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #991B1B;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+}
+
+.portal-sos-bar__notice i,
+.portal-sos-bar__notice svg {
+  color: var(--danger);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.portal-sos-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.portal-sos-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.portal-sos-btn:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+
+.portal-sos-btn--115 {
+  background-color: var(--danger);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+}
+
+.portal-sos-btn--115:hover {
+  background-color: #B91C1C;
+  transform: translateY(-1px);
+}
+
+.portal-sos-btn--clinic {
+  background-color: var(--surface);
+  color: var(--primary-dark);
+  border: 1px solid var(--primary-light);
+}
+
+.portal-sos-btn--clinic:hover {
+  background-color: var(--primary-50);
+  border-color: var(--primary);
+}
+
+.portal-sos-btn i,
+.portal-sos-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.patient-main--with-sos {
+  padding-top: calc(var(--header-height) + 56px);
+}
+
+@media (max-width: 768px) {
+  .portal-sos-bar__inner {
+    padding: 8px var(--space-4);
+    gap: 6px;
+  }
+  .portal-sos-bar__notice {
+    font-size: 12px;
+    width: 100%;
+  }
+  .portal-sos-bar__actions {
+    width: 100%;
+  }
+  .portal-sos-btn {
+    flex: 1;
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .patient-main--with-sos {
+    padding-top: calc(var(--header-height) + 96px);
+  }
+}
+
+/* ------------------------------------------------------------
+   Bottom Nav 4 Mục Trên Mobile (Đặt lịch, Lịch hẹn, Hồ sơ khám, Cá nhân)
+   ------------------------------------------------------------ */
+.patient-bottom-nav--4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 768px) {
+  .patient-bottom-nav--4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.patient-bottom-nav__item:focus-visible,
+.nav-item:focus-visible,
+.btn:focus-visible,
+.header-toggle:focus-visible,
+.header-notification:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------
+   Footer Dùng Chung Cho Patient Portal
+   ------------------------------------------------------------ */
+.patient-footer {
+  background-color: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: var(--space-5) var(--space-6);
+  transition: margin-left var(--transition-normal);
+}
+
+@media (min-width: 1024px) {
+  .patient-footer {
+    margin-left: var(--sidebar-width);
+  }
+  body.sidebar-collapsed .patient-footer,
+  html.sidebar-collapsed .patient-footer {
+    margin-left: var(--sidebar-collapsed-width);
+  }
+}
+
+@media (max-width: 768px) {
+  .patient-footer {
+    padding: var(--space-4);
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 16px));
+  }
+}
+
+.patient-footer__inner {
+  max-width: 1200px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.patient-footer__links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.patient-footer__links a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: var(--font-weight-medium);
+}
+
+.patient-footer__links a:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------
+   Shared Portal States: Skeleton, Empty State, Error State
+   ------------------------------------------------------------ */
+.portal-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.portal-page-header__title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0 0 4px 0;
+}
+
+.portal-page-header__subtitle {
+  font-size: var(--font-size-base);
+  color: #475569;
+  margin: 0;
+}
+
+.portal-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.portal-skeleton-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.portal-skeleton {
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  border-radius: var(--radius-sm);
+  animation: portal-shimmer 1.4s infinite linear;
+}
+
+.portal-skeleton--title {
+  height: 20px;
+  width: 45%;
+}
+
+.portal-skeleton--line {
+  height: 14px;
+  width: 100%;
+}
+
+.portal-skeleton--short {
+  height: 14px;
+  width: 68%;
+}
+
+@keyframes portal-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.portal-empty-state,
+.portal-error-state {
+  background-color: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+}
+
+.portal-error-state {
+  border-style: solid;
+  border-color: #FECACA;
+  background-color: #FEF2F2;
+}
+
+.portal-state-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  margin: 0 auto var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.portal-empty-state .portal-state-icon {
+  background-color: var(--primary-50);
+  color: var(--primary);
+}
+
+.portal-error-state .portal-state-icon {
+  background-color: var(--danger-light);
+  color: var(--danger);
+}
+
+.portal-state-title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  margin: 0 0 var(--space-2) 0;
+}
+
+.portal-state-desc {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  max-width: 440px;
+  margin: 0 auto var(--space-5);
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------
+   BOOKING WIZARD 4 BƯỚC (booking.html)
+   Chỉ sử dụng CSS variables có sẵn trong variables.css
+   ------------------------------------------------------------ */
+.booking-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+
+.booking-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  min-width: 0;
+}
+
+.booking-step__num {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background-color: var(--border-light);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.booking-step__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.booking-step__label {
+  font-size: var(--font-size-xs);
+  color: #475569;
+}
+
+.booking-step__title {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.booking-step.is-active {
+  background-color: var(--primary-50);
+  color: var(--primary-dark);
+}
+
+.booking-step.is-active .booking-step__num {
+  background-color: var(--primary);
+  color: var(--surface);
+}
+
+.booking-step.is-done {
+  color: var(--success);
+}
+
+.booking-step.is-done .booking-step__num {
+  background-color: var(--success-light);
+  color: var(--success);
+}
+
+@media (max-width: 768px) {
+  .booking-stepper {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-2);
+  }
+  .booking-step {
+    flex-direction: column;
+    text-align: center;
+    gap: 4px;
+    padding: var(--space-2) var(--space-1);
+  }
+  .booking-step__label {
+    display: none;
+  }
+  .booking-step__title {
+    font-size: var(--font-size-xs);
+  }
+}
+
+.booking-panel {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 640px) {
+  .booking-panel {
+    padding: var(--space-4);
+  }
+}
+
+.booking-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.booking-panel__title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0 0 4px 0;
+}
+
+.booking-panel__subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.booking-search-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+}
+
+.booking-search-wrap i,
+.booking-search-wrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.booking-search-wrap .form-input {
+  padding-left: 38px;
+}
+
+@media (max-width: 640px) {
+  .booking-search-wrap {
+    max-width: 100%;
+  }
+}
+
+/* Lưới Chuyên Khoa */
+.booking-specialty-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 960px) {
+  .booking-specialty-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .booking-specialty-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.booking-option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-5);
+  background-color: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.booking-option-card:hover:not(:disabled):not(.is-disabled) {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.booking-option-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.booking-option-card.is-selected {
+  border-color: var(--primary);
+  background-color: var(--primary-50);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.booking-option-card.is-disabled,
+.booking-option-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: var(--border-light);
+}
+
+.booking-option-card--ai {
+  border-style: dashed;
+  border-color: var(--secondary);
+  background-color: var(--secondary-light);
+}
+
+.booking-option-card--ai:hover {
+  border-color: var(--secondary-dark) !important;
+}
+
+.booking-option-card__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.booking-option-card__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg);
+  background-color: var(--primary-50);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.booking-option-card--ai .booking-option-card__icon {
+  background-color: var(--surface);
+  color: var(--secondary);
+}
+
+.booking-option-card__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.booking-option-card__desc {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.booking-option-card__meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-light);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  margin-top: auto;
+}
+
+/* Lưới Bác Sĩ */
+.booking-doctor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 768px) {
+  .booking-doctor-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.booking-doctor-card__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.booking-doctor-card__avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-light);
+  color: var(--primary-dark);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.booking-doctor-card__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.booking-doctor-card__name {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0 0 2px 0;
+}
+
+.booking-doctor-card__spec {
+  font-size: var(--font-size-sm);
+  color: var(--primary);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Chọn Ngày & Khung Giờ (Bước 3) */
+.booking-date-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+@media (max-width: 768px) {
+  .booking-date-strip {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .booking-date-chip {
+    min-width: 78px;
+    flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+}
+
+.booking-date-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2);
+  background-color: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: all var(--transition-fast);
+}
+
+.booking-date-chip:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--primary-50);
+}
+
+.booking-date-chip.is-selected {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--surface);
+}
+
+.booking-date-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background-color: var(--border-light);
+}
+
+.booking-date-chip__weekday {
+  font-size: var(--font-size-xs);
+  opacity: 0.85;
+}
+
+.booking-date-chip__day {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.booking-date-chip__note {
+  font-size: 10px;
+  line-height: 14px;
+  min-height: 14px;
+  display: block;
+  opacity: 0.85;
+}
+
+.booking-slot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.booking-slot-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.booking-slot-legend__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+}
+
+.booking-slot-legend__dot--free {
+  background-color: var(--surface);
+  border-color: var(--primary);
+}
+
+.booking-slot-legend__dot--selected {
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+.booking-slot-legend__dot--booked {
+  background-color: var(--border-light);
+  border-color: var(--border);
+}
+
+.booking-slots-section {
+  margin-bottom: var(--space-5);
+}
+
+.booking-slots-section__title {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
+  margin: 0 0 var(--space-3) 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.booking-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: var(--space-2);
+}
+
+.booking-slot-chip {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.booking-slot-chip:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--primary-50);
+  color: var(--primary-dark);
+}
+
+.booking-slot-chip.is-selected {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--surface);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+}
+
+.booking-slot-chip.is-booked,
+.booking-slot-chip:disabled {
+  background-color: var(--border-light);
+  border-color: var(--border);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.booking-slot-chip__sub {
+  font-size: 10px;
+  font-weight: var(--font-weight-normal);
+  text-decoration: none;
+}
+
+/* Cảnh báo trùng lịch / dấu hiệu nguy hiểm */
+.booking-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  margin-bottom: var(--space-4);
+}
+
+.booking-alert-banner--warning {
+  background-color: var(--warning-light);
+  border: 1px solid var(--warning);
+  color: var(--text-primary);
+}
+
+.booking-alert-banner--danger {
+  background-color: var(--danger-light);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+/* Bước 4: Xác nhận & Kết quả */
+.booking-confirm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: var(--space-6);
+}
+
+@media (max-width: 900px) {
+  .booking-confirm-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.booking-summary-box {
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+}
+
+.booking-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-size-sm);
+}
+
+.booking-summary-row:last-child {
+  border-bottom: none;
+}
+
+.booking-summary-row__label {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.booking-summary-row__value {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.booking-wizard-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border-light);
+}
+
+.booking-wizard-footer__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.booking-step-hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.booking-wizard-footer .btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.booking-success-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.booking-success-card__icon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background-color: var(--success-light);
+  color: var(--success);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-4);
+}
+
+.booking-success-card__code {
+  display: inline-block;
+  padding: 6px 16px;
+  background-color: var(--primary-50);
+  border: 1px solid var(--primary-light);
+  border-radius: var(--radius-full);
+  color: var(--primary-dark);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.booking-success-card__details {
+  max-width: 520px;
+  margin: 0 auto var(--space-6);
+  text-align: left;
+}
+
+/* ------------------------------------------------------------
+   TRANG LỊCH HẸN & HÀNG CHỜ (appointments.html)
+   Chỉ dùng biến CSS có sẵn trong variables.css
+   ------------------------------------------------------------ */
+.portal-notif-dropdown {
+  width: 320px;
+  right: 0;
+}
+
+@media (max-width: 480px) {
+  .portal-notif-dropdown {
+    width: min(320px, calc(100vw - 24px));
+    right: -44px;
+  }
+}
+
+.portal-notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-light);
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.portal-notif-item:hover {
+  background-color: var(--border-light);
+}
+
+.portal-notif-item.is-unread {
+  background-color: var(--primary-50);
+}
+
+/* Khối Số thứ tự hàng chờ */
+.queue-live-card {
+  background-color: var(--surface);
+  border: 1.5px solid var(--primary-light);
+  border-left: 5px solid var(--primary);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-5) var(--space-6);
+  margin-bottom: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+
+.queue-live-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.queue-live-card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.queue-live-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.queue-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.queue-numbers-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+
+@media (max-width: 768px) {
+  .queue-live-card {
+    padding: var(--space-4);
+  }
+  .queue-numbers-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.queue-metric-box {
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.queue-metric-box--highlight {
+  background-color: var(--primary-50);
+  border-color: var(--primary-light);
+}
+
+.queue-metric-box__label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.queue-metric-box__value {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.queue-metric-box--highlight .queue-metric-box__value {
+  color: var(--primary);
+}
+
+/* Tabs & Bộ lọc danh sách lịch hẹn */
+.appt-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.appt-tabs {
+  display: inline-flex;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 4px;
+  gap: 4px;
+}
+
+.appt-tab-btn {
+  min-height: 40px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.appt-tab-btn.is-active {
+  background-color: var(--primary);
+  color: var(--surface);
+}
+
+.appt-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.appt-filters .form-select {
+  min-width: 170px;
+  min-height: 42px;
+}
+
+@media (max-width: 640px) {
+  .appt-tabs {
+    width: 100%;
+  }
+  .appt-tab-btn {
+    flex: 1;
+    min-height: 44px;
+  }
+  .appt-filters {
+    width: 100%;
+  }
+  .appt-filters .form-select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+  }
+}
+
+/* Danh sách card lịch hẹn */
+.appt-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.appt-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.appt-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.appt-card__code-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.appt-card__code {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--primary-dark);
+  background-color: var(--primary-50);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+}
+
+.appt-card__datetime {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.appt-card__clinic-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.appt-card__clinic-banner--rescheduled {
+  background-color: var(--warning-light);
+  border: 1px solid var(--warning);
+  color: var(--text-primary);
+}
+
+.appt-card__clinic-banner--cancelled {
+  background-color: var(--danger-light);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.appt-card__body {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.appt-card__doctor {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0 0 4px 0;
+}
+
+.appt-card__spec {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.appt-card__reason {
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.appt-card__cancel-meta {
+  font-size: var(--font-size-xs);
+  color: var(--danger);
+  margin-top: var(--space-2);
+}
+
+.appt-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 768px) {
+  .appt-card {
+    padding: var(--space-4);
+  }
+  .appt-card__body {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+  .appt-card__actions {
+    justify-content: stretch;
+  }
+  .appt-card__actions .btn {
+    flex: 1;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+/* Dev Simulation Toolbar (chỉ hiện ở localhost/127.0.0.1) */
+.appt-dev-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--border-light);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-5);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+/* ------------------------------------------------------------
+   TRANG HỒ SƠ KHÁM BỆNH (records.html) & @media print
+   Chỉ dùng biến CSS có sẵn trong variables.css
+   ------------------------------------------------------------ */
+.records-privacy-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background-color: var(--primary-50);
+  border: 1px solid var(--primary-light);
+  border-radius: var(--radius-full);
+  color: var(--primary-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.records-health-alert-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--danger);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+
+.records-health-alert-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.records-health-alert-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.records-health-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.records-filter-bar {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+@media (max-width: 960px) {
+  .records-filter-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .records-filter-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.records-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 1023px) {
+  .records-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.records-visit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.records-visit-card {
+  width: 100%;
+  text-align: left;
+  background-color: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.records-visit-card:hover {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.records-visit-card.is-selected {
+  border-color: var(--primary);
+  background-color: var(--primary-50);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.records-visit-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.records-visit-card__date {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
+}
+
+.records-visit-card__diag {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.records-visit-card__meta {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+/* Panel chi tiết (Desktop bên phải, Mobile toàn màn hình) */
+.records-detail-panel {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+
+.records-detail-mobile-back {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .records-detail-panel {
+    display: none;
+  }
+  .records-detail-panel.is-mobile-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    border-radius: 0;
+    border: none;
+    overflow-y: auto;
+    padding: var(--space-4);
+    padding-bottom: var(--space-10);
+  }
+  .records-detail-mobile-back {
+    display: inline-flex;
+    min-height: 44px;
+    margin-bottom: var(--space-4);
+  }
+}
+
+.records-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: var(--space-4);
+}
+
+.records-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .records-detail-actions {
+    width: 100%;
+  }
+  .records-detail-actions .btn {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+.records-section {
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.records-section:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.records-section__title {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin: 0 0 var(--space-3) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.records-vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+@media (max-width: 640px) {
+  .records-vitals-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.records-vital-box {
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+
+.records-vital-box__label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.records-vital-box__value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+}
+
+.records-med-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.records-med-item {
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+}
+
+.records-med-item__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.records-addendum-box {
+  background-color: var(--info-light);
+  border: 1px solid var(--info);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-xs);
+  color: var(--text-primary);
+  margin-top: var(--space-3);
+}
+
+/* Header chỉ hiện khi In / Lưu PDF */
+.print-clinic-header {
+  display: none;
+}
+
+@media print {
+  .sidebar,
+  .mobile-overlay,
+  .patient-header,
+  .portal-sos-bar,
+  .patient-bottom-nav,
+  .patient-footer,
+  .portal-page-header,
+  .records-health-alert-card,
+  .records-filter-bar,
+  .records-list-col,
+  .records-detail-mobile-back,
+  .no-print {
+    display: none !important;
+  }
+
+  .patient-app,
+  .patient-main,
+  .patient-main--with-sos,
+  .patient-container {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: var(--surface) !important;
+    max-width: 100% !important;
+  }
+
+  .records-layout {
+    display: block !important;
+  }
+
+  .records-detail-panel,
+  .records-detail-panel.is-mobile-open {
+    display: block !important;
+    position: static !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .print-clinic-header {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-bottom: var(--space-4);
+    border-bottom: 2px solid var(--text-primary);
+    margin-bottom: var(--space-5);
+  }
+
+  .print-clinic-header__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .print-clinic-header__brand img {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------
+   TRANG THÔNG TIN CÁ NHÂN (profile.html)
+   Desktop: 5 Tabs | Mobile <= 768px: Accordion 5 mục
+   Chỉ dùng biến CSS có sẵn trong variables.css
+   ------------------------------------------------------------ */
+.profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-2);
+  margin-bottom: var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.profile-tab-btn:hover {
+  background-color: var(--border-light);
+  color: var(--text-primary);
+}
+
+.profile-tab-btn.is-active {
+  background-color: var(--primary);
+  color: var(--surface);
+}
+
+.profile-tab-btn:focus-visible,
+.profile-accordion-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.profile-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.profile-section-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.profile-accordion-btn {
+  display: none;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-4);
+  background-color: var(--surface);
+  border: none;
+  border-bottom: 1px solid var(--border-light);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-accordion-btn__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.profile-section-body {
+  padding: var(--space-6);
+}
+
+@media (min-width: 769px) {
+  .profile-section-card {
+    display: none;
+  }
+  .profile-section-card.is-open {
+    display: block;
+  }
+}
+
+@media (max-width: 768px) {
+  .profile-tabs {
+    display: none;
+  }
+  .profile-accordion-btn {
+    display: flex;
+  }
+  .profile-section-body {
+    display: none;
+    padding: var(--space-4);
+  }
+  .profile-section-card.is-open .profile-section-body {
+    display: block;
+  }
+}
+
+.profile-readonly-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+@media (max-width: 900px) {
+  .profile-readonly-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .profile-readonly-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-readonly-item__label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.profile-readonly-item__value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+}
+
+.profile-form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 768px) {
+  .profile-form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .profile-section-body .btn,
+  .profile-section-body .form-input,
+  .profile-section-body .form-select {
+    min-height: 44px;
+  }
+}
+
+.profile-health-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.profile-health-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+
+.profile-health-item__meta {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.profile-password-wrap {
+  position: relative;
+}
+
+.profile-password-wrap .form-input {
+  padding-right: 44px;
+}
+
+.profile-password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.profile-strength-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.profile-strength-bar {
+  height: 5px;
+  border-radius: var(--radius-full);
+  background-color: var(--border);
+}
+
+.profile-strength-bar.is-weak { background-color: var(--danger); }
+.profile-strength-bar.is-fair { background-color: var(--warning); }
+.profile-strength-bar.is-good { background-color: var(--info); }
+.profile-strength-bar.is-strong { background-color: var(--success); }
+
+.profile-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+
+.profile-switch-input {
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  accent-color: var(--primary);
 }
