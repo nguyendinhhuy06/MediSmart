@@ -6,6 +6,7 @@
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
 import { refreshIcons } from '../app.js';
+import { buildStaffWelcomeBannerHtml } from '../components/header.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
 import { escapeHtml, formatDate } from '../utils/helpers.js';
@@ -113,6 +114,15 @@ function renderDashboard(data) {
     const problematicList = Array.isArray(att.problematicPrescriptionsList) ? att.problematicPrescriptionsList : [];
 
     root.innerHTML = `
+        ${buildStaffWelcomeBannerHtml({
+            roleLabel: 'Dược sĩ',
+            pills: [
+                `Ngày làm việc: ${formatDate(data.today)}`,
+                `Đơn chờ cấp phát: ${s.pendingPrescriptionsCount ?? 0}`,
+                `Lô sắp hết hạn: ${s.expiringSoonCount ?? 0}`
+            ],
+            description: 'Kiểm soát danh mục thuốc, quản lý lô & hạn sử dụng theo nguyên tắc FEFO, cấp phát đơn thuốc an toàn và xử lý cảnh báo kho.'
+        })}
         <section class="ph-dash-header">
             <div>
                 <h2>Tổng quan Nhà thuốc</h2>

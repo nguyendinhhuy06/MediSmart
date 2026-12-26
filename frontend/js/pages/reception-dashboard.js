@@ -6,6 +6,7 @@
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
 import { refreshIcons } from '../app.js';
+import { buildStaffWelcomeBannerHtml } from '../components/header.js';
 import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderQueueTicketBadge } from '../components/queue-ticket-badge.js';
@@ -233,6 +234,15 @@ function renderDashboard(data) {
     const newSosList = sosList.filter(s => s.status !== 'resolved');
 
     root.innerHTML = `
+        ${buildStaffWelcomeBannerHtml({
+            roleLabel: 'Lễ tân / Thu ngân',
+            pills: [
+                `Ngày làm việc: ${formatDate(data.today)}`,
+                `Lịch hôm nay: ${ov.totalAppointmentsToday ?? 0}`,
+                `SOS đang mở: ${newSosList.length}`
+            ],
+            description: 'Theo dõi lịch hẹn trong ngày, điều phối hàng chờ khám, thu phí hóa đơn và tiếp nhận cảnh báo SOS kịp thời.'
+        })}
         <section class="recep-dash-header">
             <div class="recep-dash-title-group">
                 <h2>Tổng quan Lễ tân / Thu ngân</h2>

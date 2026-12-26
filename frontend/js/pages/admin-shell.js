@@ -9,6 +9,7 @@
 
 import { requireAuth, getUserDisplay, logout } from '../auth.js';
 import { initApp } from '../app.js';
+import { bindHeaderUserDropdown } from '../components/header.js';
 import { confirmDialog } from '../components/modal.js';
 import { escapeHtml } from '../utils/helpers.js';
 
@@ -58,6 +59,15 @@ export function initAdminShell({ activePage = '' } = {}) {
 
     initApp();
     renderAdminHeaderUser();
+    bindHeaderUserDropdown({
+        roleLabel: 'Quản trị viên',
+        links: [
+            { href: 'dashboard.html', label: 'Tổng quan Quản trị', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>' },
+            { href: 'users.html', label: 'Tài khoản & Vai trò', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>' },
+            { href: 'settings.html', label: 'Cấu hình hệ thống', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/></svg>' }
+        ],
+        logoutClass: 'btn-admin-logout'
+    });
     markActiveAdminNav(activePage);
 
     requestAnimationFrame(() => {

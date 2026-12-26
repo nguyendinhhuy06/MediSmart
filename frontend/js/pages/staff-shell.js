@@ -9,6 +9,7 @@
 
 import { requireAuth, getUserDisplay, logout } from '../auth.js';
 import { initApp, refreshIcons } from '../app.js';
+import { bindHeaderUserDropdown } from '../components/header.js';
 import { api } from '../api.js';
 import { confirmDialog } from '../components/modal.js';
 import { escapeHtml } from '../utils/helpers.js';
@@ -120,6 +121,24 @@ export async function loadStaffNotifications() {
     } catch (e) {}
 }
 
+const STAFF_USER_MENU_LINKS = {
+    receptionist: [
+        { href: 'dashboard.html', label: 'Tổng quan Lễ tân', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>' },
+        { href: 'appointments.html', label: 'Quản lý lịch hẹn', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>' },
+        { href: 'invoices.html', label: 'Hóa đơn & Thu phí', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/></svg>' }
+    ],
+    doctor: [
+        { href: 'dashboard.html', label: 'Tổng quan Bác sĩ', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>' },
+        { href: 'queue.html', label: 'Hàng đợi khám', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12h11"/><path d="M10 18h11"/><path d="M10 6h11"/></svg>' },
+        { href: 'history.html', label: 'Lịch sử khám', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>' }
+    ],
+    pharmacist: [
+        { href: 'dashboard.html', label: 'Tổng quan Nhà thuốc', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>' },
+        { href: 'dispense.html', label: 'Cấp phát thuốc', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/></svg>' },
+        { href: 'alerts.html', label: 'Cảnh báo kho', svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>' }
+    ]
+};
+
 export function initStaffShell({ allowedRoles = [], activePage = '' } = {}) {
     if (!requireAuth(allowedRoles)) {
         return false;
@@ -133,6 +152,12 @@ export function initStaffShell({ allowedRoles = [], activePage = '' } = {}) {
 
     initApp();
     renderStaffHeaderUser();
+    const currentUser = getUserDisplay();
+    bindHeaderUserDropdown({
+        roleLabel: currentUser.roleName,
+        links: STAFF_USER_MENU_LINKS[currentUser.role] || [],
+        logoutClass: 'btn-staff-logout'
+    });
     markActiveStaffNav(activePage);
     initStaffNotifications();
 

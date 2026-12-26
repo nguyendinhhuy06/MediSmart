@@ -6,6 +6,7 @@
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
 import { refreshIcons } from '../app.js';
+import { buildStaffWelcomeBannerHtml } from '../components/header.js';
 import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderQueueTicketBadge } from '../components/queue-ticket-badge.js';
@@ -159,6 +160,15 @@ function renderDashboard(data) {
     if (!selectedScheduleDate) selectedScheduleDate = data.scheduleDate || data.today;
 
     root.innerHTML = `
+        ${buildStaffWelcomeBannerHtml({
+            roleLabel: 'Bác sĩ',
+            pills: [
+                `Hôm nay: ${formatDate(data.today)}`,
+                `Đang chờ khám: ${stats.waiting ?? 0}`,
+                `Đã khám xong: ${stats.completed ?? 0}`
+            ],
+            description: 'Quản lý lịch khám theo ngày, gọi số từ hàng đợi, thực hiện khám bệnh, kê đơn điện tử và theo dõi lịch sử bệnh nhân.'
+        })}
         <section class="doc-dash-header">
             <div>
                 <h2>Tổng quan Ca trực Bác sĩ</h2>

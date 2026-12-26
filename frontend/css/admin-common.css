@@ -1002,3 +1002,57 @@ body.admin-app .form-textarea::placeholder {
     min-width: 0;
   }
 }
+
+/* ============================================================
+   STAFF WELCOME BANNER (Đồng bộ phong cách với Cổng Bệnh Nhân)
+   ============================================================ */
+.staff-welcome-card {
+  background: linear-gradient(135deg, #1E40AF 0%, #2563EB 55%, #0D9488 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-xl);
+  padding: var(--space-5) var(--space-6);
+  margin-bottom: var(--space-5);
+  box-shadow: 0 10px 24px -8px rgba(30, 64, 175, 0.35);
+}
+
+.staff-welcome-card__title {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.3;
+}
+
+.staff-welcome-card__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--space-3);
+}
+
+.staff-welcome-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.staff-welcome-card__desc {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.94);
+  max-width: 72ch;
+}
+
+@media (max-width: 480px) {
+  .staff-welcome-card {
+    padding: var(--space-4);
+  }
+}
