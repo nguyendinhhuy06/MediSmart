@@ -5,6 +5,7 @@
 
 import { resetPassword } from '../auth.js';
 import { Toast } from '../components/toast.js';
+import { refreshIcons } from '../app.js';
 
 const RESET_CTX_KEY = 'medismart_reset_ctx';
 
@@ -65,11 +66,8 @@ export function initResetPassword() {
         btn.addEventListener('click', () => {
             const isPassword = input.type === 'password';
             input.type = isPassword ? 'text' : 'password';
-            const icon = btn.querySelector('i, svg');
-            if (icon) {
-                icon.setAttribute('data-lucide', isPassword ? 'eye-off' : 'eye');
-                if (window.lucide) window.lucide.createIcons();
-            }
+            btn.innerHTML = `<i data-lucide="${isPassword ? 'eye-off' : 'eye'}" aria-hidden="true"></i>`;
+            refreshIcons(btn);
         });
     }
 
@@ -92,14 +90,11 @@ export function initResetPassword() {
     function updateReqItem(element, isMet) {
         if (!element) return;
         const icon = element.querySelector('i, svg');
-        if (isMet) {
-            element.classList.add('met');
-            if (icon) icon.setAttribute('data-lucide', 'check-circle-2');
-        } else {
-            element.classList.remove('met');
-            if (icon) icon.setAttribute('data-lucide', 'circle');
+        element.classList.toggle('met', isMet);
+        if (icon) {
+            icon.outerHTML = `<i data-lucide="${isMet ? 'check-circle-2' : 'circle'}" aria-hidden="true"></i>`;
         }
-        if (window.lucide) window.lucide.createIcons();
+        refreshIcons(element);
     }
 
     function evaluatePassword(pwd) {

@@ -5,6 +5,7 @@
 
 import { forgotPassword } from '../auth.js';
 import { Toast } from '../components/toast.js';
+import { refreshIcons } from '../app.js';
 
 export function initForgotPassword() {
     const forgotForm = document.getElementById('forgotForm');
@@ -26,7 +27,7 @@ export function initForgotPassword() {
         if (input) input.classList.add('error');
         if (errorEl) {
             errorEl.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
-            if (window.lucide) window.lucide.createIcons();
+            refreshIcons();
         }
     }
 
@@ -73,7 +74,7 @@ export function initForgotPassword() {
             if (forgotFormContainer && forgotResultContainer) {
                 forgotFormContainer.style.display = 'none';
                 forgotResultContainer.style.display = 'block';
-                if (window.lucide) window.lucide.createIcons();
+                refreshIcons();
             }
 
             // Chuyển tự động sau 1.2s để thuận tiện thao tác

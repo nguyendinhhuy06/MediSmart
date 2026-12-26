@@ -6,6 +6,7 @@
 import { login, logout, getUser, isLoggedIn, ROLE_DASHBOARDS } from '../auth.js';
 import { api } from '../api.js';
 import { Toast } from '../components/toast.js';
+import { refreshIcons } from '../app.js';
 
 const REMEMBERED_ACCOUNT_KEY = 'medismart_remembered_account';
 
@@ -45,11 +46,8 @@ export function initLogin() {
         togglePasswordBtn.addEventListener('click', () => {
             const isPassword = passwordInput.type === 'password';
             passwordInput.type = isPassword ? 'text' : 'password';
-            const icon = togglePasswordBtn.querySelector('i, svg');
-            if (icon) {
-                icon.setAttribute('data-lucide', isPassword ? 'eye-off' : 'eye');
-                if (window.lucide) window.lucide.createIcons();
-            }
+            togglePasswordBtn.innerHTML = `<i data-lucide="${isPassword ? 'eye-off' : 'eye'}" aria-hidden="true"></i>`;
+            refreshIcons(togglePasswordBtn);
         });
     }
 
@@ -63,7 +61,7 @@ export function initLogin() {
         if (input) input.classList.add('error');
         if (errorEl) {
             errorEl.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
-            if (window.lucide) window.lucide.createIcons();
+            refreshIcons(errorEl);
         }
     }
 
@@ -187,9 +185,7 @@ export function initLogin() {
         }
     });
 
-    if (window.lucide) {
-        window.lucide.createIcons();
-    }
+    refreshIcons();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

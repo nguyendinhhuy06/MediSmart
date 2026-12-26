@@ -6,6 +6,7 @@
 import { verifyOTP, resendOtp } from '../auth.js';
 import { Toast } from '../components/toast.js';
 import { USE_MOCK } from '../api.js';
+import { refreshIcons } from '../app.js';
 
 const RESET_CTX_KEY = 'medismart_reset_ctx';
 
@@ -114,7 +115,7 @@ export function initVerifyAccount() {
     function showOtpError(message) {
         if (otpError) {
             otpError.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
-            if (window.lucide) window.lucide.createIcons();
+            refreshIcons();
         }
         otpBoxes.forEach(b => b.classList.add('error'));
     }

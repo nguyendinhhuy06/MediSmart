@@ -65,19 +65,19 @@
     </style>
 </head>
 
-<body style="background: var(--bg); color: var(--text-primary); min-height: 100vh;">
+<body style="background: var(--bg); color: var(--text-primary); min-height: 100vh; font-size: 16px; line-height: 1.5;">
     <header class="pub-queue-header">
-        <a href="../../index.html" style="display: inline-flex; align-items: center; gap: var(--space-3); text-decoration: none; color: var(--text-primary); font-weight: var(--font-weight-bold); font-size: var(--font-size-lg);">
-            <img src="../../assets/icons/medismart-logo.png" alt="MediSmart" width="36" height="36" style="border-radius: 9px;">
+        <a href="../../index.html" style="display: inline-flex; align-items: center; gap: var(--space-3); text-decoration: none; color: var(--text-primary); font-weight: var(--font-weight-bold); font-size: var(--font-size-lg); min-height: 44px;">
+            <img src="../../assets/icons/medismart-logo.png" alt="" width="36" height="36" style="border-radius: 9px;">
             <span>MediSmart Clinic – Bảng gọi số công khai</span>
         </a>
         <div style="display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;">
-            <span class="badge badge-info" id="pubQueueUpdatedAt">Đang tải...</span>
-            <label class="admin-checkbox-label" style="font-size: 13px; cursor: pointer;">
-                <input type="checkbox" id="pubQueueSoundToggle">
+            <span class="badge badge-info" id="pubQueueUpdatedAt" style="font-size: 14px;">Đang tải...</span>
+            <label class="admin-checkbox-label" style="font-size: 16px; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px;">
+                <input type="checkbox" id="pubQueueSoundToggle" style="width: 20px; height: 20px;">
                 <span>Âm thanh gọi số</span>
             </label>
-            <button type="button" class="btn btn-outline btn-sm" id="pubQueueFullscreenBtn" style="min-height: 44px;">Toàn màn hình</button>
+            <button type="button" class="btn btn-outline btn-sm" id="pubQueueFullscreenBtn" style="min-height: 44px; font-size: 16px;">Toàn màn hình</button>
         </div>
     </header>
 

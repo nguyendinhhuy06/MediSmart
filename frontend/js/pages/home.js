@@ -9,6 +9,7 @@ import { auth } from '../auth.js';
 import { api } from '../api.js';
 import { Toast } from '../components/toast.js';
 import { CLINIC_CONFIG } from '../clinic-config.js';
+import { refreshIcons } from '../app.js';
 
 export function initHome() {
     const header = document.getElementById('publicHeader');
@@ -127,10 +128,8 @@ export function initHome() {
     // 8. Form Liên hệ tư vấn nhanh
     setupQuickContactForm();
 
-    // 9. Khởi tạo Lucide Icons
-    if (window.lucide) {
-        window.lucide.createIcons();
-    }
+    // 9. Khởi tạo SVG Icons nội tuyến
+    refreshIcons();
 }
 
 /**
@@ -199,7 +198,7 @@ function updateAuthButtons() {
     document.getElementById('quickLogoutBtn')?.addEventListener('click', logoutAction);
     document.getElementById('mobileLogoutBtn')?.addEventListener('click', logoutAction);
 
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 /**
@@ -631,9 +630,13 @@ async function syncPublicClinicSettings() {
         if (hotlineTel && hotlineDisplay) {
             document.querySelectorAll('.sos-btn-clinic, .floating-pill-hotline').forEach((el) => {
                 el.setAttribute('href', `tel:${hotlineTel}`);
-                const span = el.querySelector('span');
+                // Tránh chọn nhầm <span class="pill-icon-circle"> chứa icon điện thoại
+                const span = el.querySelector('span:not(.pill-icon-circle)');
                 if (span) {
                     span.textContent = el.classList.contains('sos-btn-clinic') ? `Hotline: ${hotlineDisplay}` : hotlineDisplay;
+                }
+                if (el.classList.contains('floating-pill-hotline')) {
+                    el.setAttribute('title', `Gọi Hotline: ${hotlineDisplay}`);
                 }
             });
         }

@@ -839,3 +839,46 @@
     border-radius: 6px;
   }
 }
+
+/* ============================================================
+   IMPECCABLE ACCESSIBILITY & TYPOGRAPHY FLOOR (>=16px, >=44px, WCAG AA)
+   ============================================================ */
+body:has(.auth-page) {
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.auth-form-header p,
+.auth-footer-links,
+.auth-checkbox-label,
+.auth-form-label {
+  font-size: 15px;
+  color: #334155;
+}
+
+.auth-input {
+  font-size: 16px;
+  min-height: 48px;
+}
+
+.auth-input::placeholder {
+  color: #475569;
+  opacity: 1;
+}
+
+.auth-pwd-toggle,
+.auth-back-link,
+.auth-forgot-link,
+.auth-checkbox-label,
+.auth-submit-btn,
+.auth-demo-toggle {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.auth-submit-btn {
+  justify-content: center;
+  font-size: 16px;
+}

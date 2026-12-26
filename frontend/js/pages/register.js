@@ -5,6 +5,7 @@
 
 import { register } from '../auth.js';
 import { Toast } from '../components/toast.js';
+import { refreshIcons } from '../app.js';
 
 export function initRegister() {
     const registerForm = document.getElementById('registerForm');
@@ -60,11 +61,8 @@ export function initRegister() {
         button.addEventListener('click', () => {
             const isPassword = input.type === 'password';
             input.type = isPassword ? 'text' : 'password';
-            const icon = button.querySelector('i, svg');
-            if (icon) {
-                icon.setAttribute('data-lucide', isPassword ? 'eye-off' : 'eye');
-                if (window.lucide) window.lucide.createIcons();
-            }
+            button.innerHTML = `<i data-lucide="${isPassword ? 'eye-off' : 'eye'}" aria-hidden="true"></i>`;
+            refreshIcons(button);
         });
     }
 
@@ -80,7 +78,7 @@ export function initRegister() {
         if (input) input.classList.add('error');
         if (errorEl) {
             errorEl.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
-            if (window.lucide) window.lucide.createIcons();
+            refreshIcons(errorEl);
         }
     }
 
@@ -124,14 +122,11 @@ export function initRegister() {
     function updateReqItem(element, isMet) {
         if (!element) return;
         const icon = element.querySelector('i, svg');
-        if (isMet) {
-            element.classList.add('met');
-            if (icon) icon.setAttribute('data-lucide', 'check-circle-2');
-        } else {
-            element.classList.remove('met');
-            if (icon) icon.setAttribute('data-lucide', 'circle');
+        element.classList.toggle('met', isMet);
+        if (icon) {
+            icon.outerHTML = `<i data-lucide="${isMet ? 'check-circle-2' : 'circle'}" aria-hidden="true"></i>`;
         }
-        if (window.lucide) window.lucide.createIcons();
+        refreshIcons(element);
     }
 
     function resetStrengthBar() {
@@ -338,9 +333,7 @@ export function initRegister() {
         }
     });
 
-    if (window.lucide) {
-        window.lucide.createIcons();
-    }
+    refreshIcons();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
