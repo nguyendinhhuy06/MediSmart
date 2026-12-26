@@ -217,10 +217,21 @@ function renderWizard() {
             ${STEP_LABELS.map(item => {
                 const isDone = item.step < state.step;
                 const isActive = item.step === state.step;
-                const cls = isActive ? 'is-active' : (isDone ? 'is-done' : '');
+                const cls = isActive ? 'is-active' : (isDone ? 'is-done booking-step--clickable' : '');
+                if (isDone) {
+                    return `
+                        <button type="button" class="booking-step ${cls}" data-jump-step="${item.step}" aria-label="Quay lại Bước ${item.step}: ${item.title}">
+                            <span class="booking-step__num" aria-hidden="true">✓</span>
+                            <div class="booking-step__text">
+                                <span class="booking-step__label">Bước ${item.step}</span>
+                                <span class="booking-step__title">${item.title}</span>
+                            </div>
+                        </button>
+                    `;
+                }
                 return `
                     <div class="booking-step ${cls}" ${isActive ? 'aria-current="step"' : ''}>
-                        <span class="booking-step__num" aria-hidden="true">${isDone ? '✓' : item.step}</span>
+                        <span class="booking-step__num" aria-hidden="true">${item.step}</span>
                         <div class="booking-step__text">
                             <span class="booking-step__label">Bước ${item.step}</span>
                             <span class="booking-step__title">${item.title}</span>
@@ -233,6 +244,16 @@ function renderWizard() {
     `;
 
     root.innerHTML = stepperHtml;
+
+    root.querySelectorAll('[data-jump-step]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetStep = Number(btn.dataset.jumpStep);
+            if (targetStep >= 1 && targetStep < state.step) {
+                state.step = targetStep;
+                renderWizard();
+            }
+        });
+    });
 
     const bodyEl = document.getElementById('bookingStepBody');
     if (state.step === 1) renderStep1(bodyEl);
@@ -255,9 +276,9 @@ async function renderStep1(container) {
                     <p class="booking-panel__subtitle">Tìm kiếm hoặc chọn chuyên khoa phù hợp với nhu cầu thăm khám của bạn.</p>
                 </div>
                 <div class="booking-search-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                     <input type="search" id="specialtySearchInput" class="form-input"
-                        placeholder="Tìm chuyên khoa (vd: Tim mạch, Da liễu...)"
+                        placeholder="Tìm chuyên khoa (vd: Tim mạch)"
                         value="${escapeHtml(state.searchQuery)}"
                         aria-label="Tìm kiếm chuyên khoa">
                 </div>
@@ -320,13 +341,25 @@ function drawSpecialties(listArea) {
         return;
     }
 
+    const getSpecialtyIconSvg = (iconName) => {
+        const icons = {
+            'heart-pulse': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>',
+            'hand': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>',
+            'ear': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/><path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/></svg>',
+            'baby': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/></svg>',
+            'heart-handshake': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66"/><path d="m18 15-2-2"/><path d="m15 18-2-2"/></svg>',
+            'stethoscope': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>'
+        };
+        return icons[iconName] || icons.stethoscope;
+    };
+
     const cardsHtml = filtered.map(spec => {
         const isSelected = state.selectedSpecialty && Number(state.selectedSpecialty.id) === Number(spec.id);
         return `
             <button type="button" class="booking-option-card ${isSelected ? 'is-selected' : ''}" data-specialty-id="${spec.id}">
                 <div class="booking-option-card__top">
                     <div class="booking-option-card__icon" aria-hidden="true">
-                        <i data-lucide="${escapeHtml(spec.icon || 'stethoscope')}"></i>
+                        ${getSpecialtyIconSvg(spec.icon || 'stethoscope')}
                     </div>
                     ${isSelected ? '<span class="badge badge-primary">Đã chọn</span>' : ''}
                 </div>
@@ -344,7 +377,7 @@ function drawSpecialties(listArea) {
         <a href="../ai/chat.html" class="booking-option-card booking-option-card--ai">
             <div class="booking-option-card__top">
                 <div class="booking-option-card__icon" aria-hidden="true">
-                    <i data-lucide="bot"></i>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
                 </div>
                 <span class="badge badge-info">Gợi ý AI</span>
             </div>
@@ -352,7 +385,7 @@ function drawSpecialties(listArea) {
             <p class="booking-option-card__desc">Mô tả triệu chứng với trợ lý AI MediSmart để được gợi ý chuyên khoa phù hợp.</p>
             <div class="booking-option-card__meta">
                 <span>Mở trợ lý tư vấn</span>
-                <i data-lucide="arrow-right" style="width: 14px; height: 14px;" aria-hidden="true"></i>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </div>
         </a>
     `;
@@ -510,6 +543,7 @@ async function renderStep3(container) {
         state.selectedTime = '';
     }
 
+    const estimatedPrice = doc.price || state.selectedSpecialty?.price || 300000;
     container.innerHTML = `
         <section class="booking-panel" aria-labelledby="step3Title">
             <div class="booking-panel__header">
@@ -518,7 +552,17 @@ async function renderStep3(container) {
                     <p class="booking-panel__subtitle">
                         Bác sĩ: <strong>${escapeHtml(doc.name)}</strong> (${escapeHtml(doc.specialty)})
                     </p>
+                    <div class="booking-context-pill" aria-label="Thông tin đã chọn">
+                        <span>Chuyên khoa: ${escapeHtml(state.selectedSpecialty?.name || doc.specialty)}</span>
+                        <span aria-hidden="true">•</span>
+                        <span>Phí dự kiến: ${formatCurrency(estimatedPrice)}</span>
+                    </div>
                 </div>
+            </div>
+
+            <div class="booking-date-scroll-hint">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                <span>Chọn ngày khám (vuốt ngang trên điện thoại để xem 14 ngày tới):</span>
             </div>
 
             <div class="booking-date-strip" role="listbox" aria-label="Chọn ngày khám">
@@ -535,10 +579,10 @@ async function renderStep3(container) {
                 `).join('')}
             </div>
 
-            <div class="booking-slot-legend" aria-hidden="true">
-                <span class="booking-slot-legend__item"><span class="booking-slot-legend__dot booking-slot-legend__dot--free"></span> Còn trống</span>
-                <span class="booking-slot-legend__item"><span class="booking-slot-legend__dot booking-slot-legend__dot--selected"></span> Đang chọn</span>
-                <span class="booking-slot-legend__item"><span class="booking-slot-legend__dot booking-slot-legend__dot--booked"></span> Đã đầy</span>
+            <div class="booking-slot-legend">
+                <span class="booking-slot-legend__item"><span class="booking-slot-legend__dot booking-slot-legend__dot--free" aria-hidden="true"></span> Còn trống</span>
+                <span class="booking-slot-legend__item"><span class="booking-slot-legend__dot booking-slot-legend__dot--selected" aria-hidden="true"></span> ✓ Đang chọn</span>
+                <span class="booking-slot-legend__item"><span class="booking-slot-legend__dot booking-slot-legend__dot--booked" aria-hidden="true"></span> — Đã đầy</span>
             </div>
 
             <div id="patientConflictBanner"></div>
@@ -546,14 +590,14 @@ async function renderStep3(container) {
 
             <div class="booking-wizard-footer">
                 <button type="button" class="btn btn-outline" id="btnBackToStep2">
-                    <i data-lucide="arrow-left" aria-hidden="true"></i>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
                     <span>Quay lại</span>
                 </button>
                 <div class="booking-wizard-footer__next">
                     <span class="booking-step-hint" id="step3SelectHint" ${state.selectedTime ? 'style="display: none;"' : ''}>Chọn một khung giờ để tiếp tục</span>
                     <button type="button" class="btn btn-primary" id="btnNextToStep4" ${!state.selectedTime ? 'disabled aria-disabled="true"' : ''}>
                         <span>Tiếp tục xác nhận</span>
-                        <i data-lucide="arrow-right" aria-hidden="true"></i>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                     </button>
                 </div>
             </div>
@@ -884,23 +928,37 @@ function renderStep4(container) {
 
         const reasonTrimmed = (reasonInput?.value || '').trim();
         let valid = true;
+        let firstInvalidEl = null;
 
         if (!reasonTrimmed) {
-            if (reasonError) reasonError.textContent = 'Vui lòng nhập lý do khám.';
+            if (reasonError) reasonError.textContent = 'Vui lòng nhập lý do khám (ví dụ: Đau đầu, ho 3 ngày hoặc tái khám định kỳ).';
             reasonInput?.classList.add('error');
+            reasonInput?.setAttribute('aria-invalid', 'true');
+            firstInvalidEl = reasonInput;
             valid = false;
         } else if (reasonTrimmed.length > REASON_MAX_LEN) {
-            if (reasonError) reasonError.textContent = `Lý do khám tối đa ${REASON_MAX_LEN} ký tự.`;
+            if (reasonError) reasonError.textContent = `Lý do khám tối đa ${REASON_MAX_LEN} ký tự. Vui lòng viết ngắn gọn hơn.`;
             reasonInput?.classList.add('error');
+            reasonInput?.setAttribute('aria-invalid', 'true');
+            firstInvalidEl = reasonInput;
             valid = false;
+        } else {
+            reasonInput?.removeAttribute('aria-invalid');
         }
 
         if (!agreeCheck?.checked) {
-            if (agreeError) agreeError.textContent = 'Vui lòng đánh dấu đồng ý trước khi đặt lịch.';
+            if (agreeError) agreeError.textContent = 'Vui lòng tích chọn ô xác nhận thông tin ở trên trước khi đặt lịch.';
+            agreeCheck?.setAttribute('aria-invalid', 'true');
+            if (!firstInvalidEl) firstInvalidEl = agreeCheck;
             valid = false;
+        } else {
+            agreeCheck?.removeAttribute('aria-invalid');
         }
 
-        if (!valid) return;
+        if (!valid) {
+            firstInvalidEl?.focus();
+            return;
+        }
 
         if (conflict) {
             const proceed = await confirmDialog({
