@@ -10,6 +10,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { buildAllergyBannerHtml } from '../components/allergy-banner.js';
 import { openFormDrawer } from '../components/form-drawer.js';
 import { confirmDialog } from '../components/modal.js';
@@ -399,7 +400,7 @@ function openPreviewModal() {
         </div>
     `;
     document.body.appendChild(backdrop);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     const closePreview = () => backdrop.remove();
     backdrop.querySelector('#examPreviewCloseBtn')?.addEventListener('click', closePreview);
