@@ -75,7 +75,7 @@ function resolveExamPatientName() {
     if (pName && pName !== 'Bệnh nhân') return pName;
     const eName = state.exam?.patientName;
     if (eName && eName !== 'Bệnh nhân') return eName;
-    return '—';
+    return 'Không tìm thấy hồ sơ';
 }
 
 function renderPatientInfoCard() {

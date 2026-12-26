@@ -10,18 +10,14 @@ import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
+import { SOS_STATUSES } from '../utils/constants.js';
 import { escapeHtml, formatDate } from '../utils/helpers.js';
 
 const POLL_INTERVAL_MS = 6000;
 
-const SOS_STATUS_MAP = {
-    new: { label: 'Mới tiếp nhận', variant: 'danger' },
-    contacting: { label: 'Đang liên hệ', variant: 'warning' },
-    confirmed: { label: 'Đã xác nhận', variant: 'info' },
-    dispatched: { label: 'Đã điều phối hỗ trợ', variant: 'primary' },
-    completed: { label: 'Hoàn thành', variant: 'success' },
-    unreachable: { label: 'Không liên lạc được', variant: 'neutral' }
-};
+const SOS_STATUS_MAP = Object.fromEntries(
+    Object.entries(SOS_STATUSES).map(([k, v]) => [k, { label: v.label, variant: v.color === 'secondary' ? 'neutral' : v.color }])
+);
 
 const SOS_PRIORITY_MAP = {
     critical: { label: 'Khẩn cấp cao', variant: 'danger' },
@@ -433,7 +429,7 @@ function renderShellAndFilters() {
                     return `
                         <div class="sos-actions-cell">
                             <a href="${escapeHtml(telHref)}" class="btn btn-sm btn-outline" aria-label="Gọi ${escapeHtml(row.phone)}">Gọi</a>
-                            <button type="button" class="btn btn-sm btn-outline sos-btn-copy" data-phone="${escapeHtml(row.phone)}">Copy</button>
+                            <button type="button" class="btn btn-sm btn-outline sos-btn-copy" data-phone="${escapeHtml(row.phone)}">Sao chép</button>
                             <button type="button" class="btn btn-sm btn-primary sos-btn-detail" data-sos-id="${escapeHtml(String(row.id))}">Xử lý</button>
                         </div>
                     `;

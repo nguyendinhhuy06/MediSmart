@@ -537,7 +537,7 @@ async function initReceptionPatientsPage() {
                     <div class="admin-row-actions">
                         <button type="button" class="btn btn-outline btn-sm" data-pat-detail="${escapeHtml(String(row.id))}">Chi tiết</button>
                         <button type="button" class="btn btn-secondary btn-sm" data-pat-edit="${escapeHtml(String(row.id))}">Sửa</button>
-                        ${row.status !== 'inactive' ? `<button type="button" class="btn btn-danger btn-sm" data-pat-deactivate="${escapeHtml(String(row.id))}">Ngừng</button>` : ''}
+                        ${row.status !== 'inactive' ? `<button type="button" class="btn btn-outline btn-sm" data-pat-deactivate="${escapeHtml(String(row.id))}">Ngừng</button>` : ''}
                     </div>
                 `
             }

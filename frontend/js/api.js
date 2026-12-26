@@ -432,8 +432,8 @@ function normalizeSosRecord(item) {
     return {
         id: item.id,
         code: item.code || `SOS-${item.id}`,
-        patientName: item.patientName || item.callerName || 'Bệnh nhân',
-        callerName: item.callerName || item.patientName || 'Bệnh nhân',
+        patientName: item.patientName || item.callerName || 'Không tìm thấy hồ sơ',
+        callerName: item.callerName || item.patientName || 'Không tìm thấy hồ sơ',
         phone: item.phone || '',
         location: item.location || '',
         description: item.description || '',
@@ -824,11 +824,13 @@ function normalizeInvoiceRecord(inv, data) {
                 unitPrice,
                 price: unitPrice,
                 quantity,
-                amount: Number(it.amount ?? (unitPrice * quantity))
+                amount: unitPrice * quantity
             };
         })
         : [];
-    const total = Number(inv.total ?? items.reduce((s, it) => s + it.amount, 0));
+    const total = items.length > 0
+        ? items.reduce((s, it) => s + it.amount, 0)
+        : Math.max(0, Number(inv.total || 0));
 
     let payments = Array.isArray(inv.payments) ? inv.payments.slice() : [];
     if (payments.length === 0 && inv.status === 'paid' && total > 0) {
@@ -859,8 +861,8 @@ function normalizeInvoiceRecord(inv, data) {
     return {
         ...inv,
         code: inv.code || `HD-${inv.id}`,
-        patientCode: inv.patientCode || pat?.code || `BN-${String(inv.patientId || 0).padStart(3, '0')}`,
-        patientName: inv.patientName || pat?.fullName || `Bệnh nhân #${inv.patientId || '—'}`,
+        patientCode: pat?.code || inv.patientCode || (inv.patientId ? `BN-${String(inv.patientId).padStart(3, '0')}` : '—'),
+        patientName: pat?.fullName || 'Không tìm thấy hồ sơ',
         patientPhone: inv.patientPhone || pat?.phone || '',
         appointmentCode: inv.appointmentCode || (inv.appointmentId ? `APT-${inv.appointmentId}` : null),
         items,
@@ -4258,7 +4260,7 @@ async function mockRequest(endpoint, options = {}) {
 
         const patientsList = getStoredMockPatients(data);
         const matchedPat = patientsList.find(p => Number(p.id) === targetPatientId);
-        const resolvedPatientName = body.patientName || matchedPat?.fullName || matchedPat?.name || currentUserName;
+        const resolvedPatientName = matchedPat?.fullName || 'Không tìm thấy hồ sơ';
         const initialStatus = (sessionRole === 'receptionist' && body.status === 'confirmed') ? 'confirmed' : 'pending';
 
         const specialtyObj = getStoredMockSpecialties(data).find(s => Number(s.id) === Number(doctor.specialtyId));
@@ -5083,7 +5085,7 @@ async function mockRequest(endpoint, options = {}) {
                     date: a.date,
                     time: a.time || '',
                     patientId: a.patientId,
-                    patientName: a.patientName || pat?.fullName || 'Bệnh nhân',
+                    patientName: pat?.fullName || 'Không tìm thấy hồ sơ',
                     specialtyId: a.specialtyId,
                     specialty: spec ? `${spec.name}${spec.isActive === false ? ' (đã ngừng)' : ''}` : (a.specialty || 'Chuyên khoa'),
                     reason: a.reason || 'Khám chuyên khoa',
@@ -5105,7 +5107,7 @@ async function mockRequest(endpoint, options = {}) {
                     ticketCode: q.ticketCode,
                     appointmentId: q.appointmentId,
                     patientId: q.patientId,
-                    patientName: q.patientName || pat?.fullName || 'Bệnh nhân',
+                    patientName: pat?.fullName || 'Không tìm thấy hồ sơ',
                     status: q.status,
                     priority: q.priority || 'normal',
                     priorityLabel: q.priorityLabel || 'Thường',
@@ -5382,7 +5384,7 @@ async function mockRequest(endpoint, options = {}) {
                 appointmentId,
                 appointmentCode: appt.code,
                 patientId: Number(appt.patientId || 1),
-                patientName: pat?.fullName || (appt.patientName && appt.patientName !== 'Bệnh nhân' ? appt.patientName : '') || 'Bệnh nhân',
+                patientName: pat?.fullName || 'Không tìm thấy hồ sơ',
                 date: appt.date || toVnDateStr(),
                 doctorId,
                 doctorName: doc?.name || appt.doctorName,
@@ -5411,9 +5413,7 @@ async function mockRequest(endpoint, options = {}) {
             saveStoredMockMedicalRecords(records);
         } else {
             const pat = getStoredMockPatients(data).find(p => Number(p.id) === Number(existing.patientId || appt.patientId));
-            if (pat?.fullName && (!existing.patientName || existing.patientName === 'Bệnh nhân')) {
-                existing.patientName = pat.fullName;
-            }
+            existing.patientName = pat?.fullName || 'Không tìm thấy hồ sơ';
             if ((!existing.reason || !String(existing.reason).trim()) && appt.reason) {
                 existing.reason = appt.reason;
             }
@@ -5657,7 +5657,7 @@ async function mockRequest(endpoint, options = {}) {
                 return {
                     ...detail,
                     patientCode: pat?.code || `BN-${String(r.patientId || 0).padStart(3, '0')}`,
-                    patientName: pat?.fullName || (r.patientName && r.patientName !== 'Bệnh nhân' ? r.patientName : '') || 'Bệnh nhân',
+                    patientName: pat?.fullName || 'Không tìm thấy hồ sơ',
                     patientPhone: pat?.phone || '',
                     patientDob: pat?.dob || '',
                     patientGender: pat?.gender || '',
@@ -6035,7 +6035,7 @@ async function mockRequest(endpoint, options = {}) {
             code: `HD-${year}-${String(seq).padStart(3, '0')}`,
             patientId,
             patientCode: pat?.code || `BN-${String(patientId).padStart(3, '0')}`,
-            patientName: pat?.fullName || body.patientName || `Bệnh nhân #${patientId}`,
+            patientName: pat?.fullName || 'Không tìm thấy hồ sơ',
             patientPhone: pat?.phone || '',
             appointmentId,
             appointmentCode: appt?.code || body.appointmentCode || (appointmentId ? `APT-${appointmentId}` : null),

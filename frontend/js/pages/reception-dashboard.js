@@ -12,20 +12,14 @@ import { renderStatusBadge } from '../components/status-badge.js';
 import { renderQueueTicketBadge } from '../components/queue-ticket-badge.js';
 import { renderSkeleton, renderEmptyState, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
-import { APPOINTMENT_STATUSES } from '../utils/constants.js';
+import { APPOINTMENT_STATUSES, SOS_STATUSES } from '../utils/constants.js';
 import { escapeHtml, formatCurrency, formatDate } from '../utils/helpers.js';
 
 const POLL_INTERVAL_MS = 8000;
 
-const APPT_BADGE_MAP = {
-    pending: { label: 'Chờ xác nhận', variant: 'warning' },
-    confirmed: { label: 'Đã xác nhận', variant: 'info' },
-    checked_in: { label: 'Đã check-in', variant: 'primary' },
-    in_progress: { label: 'Đang khám', variant: 'primary' },
-    completed: { label: 'Hoàn thành', variant: 'success' },
-    cancelled: { label: 'Đã hủy', variant: 'danger' },
-    no_show: { label: 'Vắng mặt', variant: 'neutral' }
-};
+const APPT_BADGE_MAP = Object.fromEntries(
+    Object.entries(APPOINTMENT_STATUSES).map(([k, v]) => [k, { label: v.label, variant: v.color === 'secondary' ? 'neutral' : v.color }])
+);
 
 let pollTimer = null;
 let revenueChartInstance = null;
@@ -64,12 +58,9 @@ function formatVnDateTimeShort(isoStr) {
 }
 
 function getSosStatusMeta(status) {
-    const map = {
-        new: { label: 'Mới tiếp nhận', cls: 'badge-danger' },
-        in_progress: { label: 'Đang xử lý', cls: 'badge-warning' },
-        resolved: { label: 'Đã xử lý', cls: 'badge-success' }
-    };
-    return map[status] || { label: status || 'Mới', cls: 'badge-neutral' };
+    const entry = SOS_STATUSES[status];
+    if (entry) return { label: entry.label, cls: entry.badgeClass };
+    return { label: status || 'Mới tiếp nhận', cls: 'badge-neutral' };
 }
 
 function getSosPriorityMeta(priority, label) {

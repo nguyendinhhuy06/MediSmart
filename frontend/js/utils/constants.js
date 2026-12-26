@@ -44,10 +44,34 @@ export const MEDICINE_CATEGORIES = [
     'Hô hấp', 'Da liễu', 'Vitamin', 'Khác'
 ];
 
+export const QUEUE_STATUSES = {
+    waiting:     { label: 'Đang chờ',   color: 'warning',   badgeClass: 'badge-warning' },
+    called:      { label: 'Đang gọi',   color: 'primary',   badgeClass: 'badge-primary' },
+    in_progress: { label: 'Đang khám',  color: 'info',      badgeClass: 'badge-info' },
+    'in-progress': { label: 'Đang khám', color: 'info',     badgeClass: 'badge-info' },
+    done:        { label: 'Hoàn thành', color: 'success',   badgeClass: 'badge-success' },
+    completed:   { label: 'Hoàn thành', color: 'success',   badgeClass: 'badge-success' },
+    skipped:     { label: 'Bỏ lượt',    color: 'secondary', badgeClass: 'badge-secondary' },
+    cancelled:   { label: 'Đã hủy',     color: 'danger',    badgeClass: 'badge-danger' }
+};
+
+export const SOS_STATUSES = {
+    new:         { label: 'Mới tiếp nhận',       color: 'danger',    badgeClass: 'badge-danger' },
+    contacting:  { label: 'Đang liên hệ',        color: 'warning',   badgeClass: 'badge-warning' },
+    confirmed:   { label: 'Đã xác nhận',         color: 'info',      badgeClass: 'badge-info' },
+    dispatched:  { label: 'Đã điều phối hỗ trợ', color: 'primary',   badgeClass: 'badge-primary' },
+    completed:   { label: 'Hoàn thành',          color: 'success',   badgeClass: 'badge-success' },
+    resolved:    { label: 'Hoàn thành',          color: 'success',   badgeClass: 'badge-success' },
+    unreachable: { label: 'Không liên lạc được', color: 'secondary', badgeClass: 'badge-secondary' }
+};
+
 export const INVOICE_STATUSES = {
-    paid:    { label: 'Đã thanh toán',       color: 'success', badgeClass: 'badge-success' },
-    pending: { label: 'Chờ thanh toán',      color: 'warning', badgeClass: 'badge-warning' },
-    partial: { label: 'Thanh toán một phần', color: 'info',    badgeClass: 'badge-info' }
+    unpaid:         { label: 'Chưa thanh toán',     color: 'danger',    badgeClass: 'badge-danger' },
+    pending:        { label: 'Chờ thanh toán',      color: 'warning',   badgeClass: 'badge-warning' },
+    partially_paid: { label: 'Thanh toán một phần', color: 'warning',   badgeClass: 'badge-warning' },
+    partial:        { label: 'Thanh toán một phần', color: 'warning',   badgeClass: 'badge-warning' },
+    paid:           { label: 'Đã thanh toán',       color: 'success',   badgeClass: 'badge-success' },
+    refunded:       { label: 'Đã hoàn tiền',        color: 'secondary', badgeClass: 'badge-secondary' }
 };
 
 /**

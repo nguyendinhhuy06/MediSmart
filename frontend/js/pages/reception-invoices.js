@@ -11,14 +11,12 @@ import { MoneyInput } from '../components/money-input.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
+import { INVOICE_STATUSES } from '../utils/constants.js';
 import { escapeHtml, formatCurrency, formatDate } from '../utils/helpers.js';
 
-const INVOICE_STATUS_MAP = {
-    unpaid: { label: 'Chưa thanh toán', variant: 'danger' },
-    partially_paid: { label: 'Thanh toán một phần', variant: 'warning' },
-    paid: { label: 'Đã thanh toán', variant: 'success' },
-    refunded: { label: 'Đã hoàn tiền', variant: 'neutral' }
-};
+const INVOICE_STATUS_MAP = Object.fromEntries(
+    Object.entries(INVOICE_STATUSES).map(([k, v]) => [k, { label: v.label, variant: v.color === 'secondary' ? 'neutral' : v.color }])
+);
 
 const METHOD_LABEL = {
     cash: 'Tiền mặt',
