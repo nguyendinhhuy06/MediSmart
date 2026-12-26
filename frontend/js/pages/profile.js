@@ -726,11 +726,9 @@ function renderSecuritySection() {
             if (!target) return;
             const show = target.type === 'password';
             target.type = show ? 'text' : 'password';
-            const icon = btn.querySelector('i, svg');
-            if (icon) {
-                icon.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
-                refreshIcons(btn);
-            }
+            btn.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}" aria-hidden="true"></i>`;
+            btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+            refreshIcons(btn);
         });
     });
 
