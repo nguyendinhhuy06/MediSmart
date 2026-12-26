@@ -5,6 +5,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
@@ -159,7 +160,7 @@ function openAlertDetailDrawer(alertItem, triggerEl) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     backdrop.addEventListener('click', closeDrawer);
     panel.querySelector('#alDrawerCloseBtn')?.addEventListener('click', closeDrawer);
@@ -364,7 +365,7 @@ function renderShellAndFilters() {
         loadAlerts();
     });
 
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 function updateSummary() {

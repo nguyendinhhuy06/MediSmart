@@ -5,6 +5,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { confirmDialog } from '../components/modal.js';
@@ -104,7 +105,7 @@ function openMedicineDetailDrawer(med, triggerEl) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     backdrop.addEventListener('click', closeDrawer);
     panel.querySelector('#medDrawerCloseBtn')?.addEventListener('click', closeDrawer);
@@ -218,7 +219,7 @@ function openMedicineFormDrawer(med = null, triggerEl = null) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     backdrop.addEventListener('click', closeDrawer);
     panel.querySelector('#medFormCloseBtn')?.addEventListener('click', closeDrawer);
@@ -454,7 +455,7 @@ function renderShellAndFilters() {
         loadMedicines();
     });
 
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 async function loadMedicines() {

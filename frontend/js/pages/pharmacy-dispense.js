@@ -5,6 +5,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
 import { buildAllergyBannerHtml } from '../components/allergy-banner.js';
 import { renderStatusBadge } from '../components/status-badge.js';
@@ -210,7 +211,7 @@ function openDispenseDrawer(rx, triggerEl) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     backdrop.addEventListener('click', closeDrawer);
     panel.querySelector('#dispDrawerCloseBtn')?.addEventListener('click', closeDrawer);
@@ -387,7 +388,7 @@ function renderShellAndFilters() {
         loadDispenses();
     });
 
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 async function loadDispenses() {

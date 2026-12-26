@@ -5,6 +5,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
 import { escapeHtml, formatDate } from '../utils/helpers.js';
@@ -290,7 +291,7 @@ function renderDashboard(data) {
     });
 
     renderCharts(data.charts);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 async function loadPharmacyDashboard({ initial = false, showToast = false } = {}) {

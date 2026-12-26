@@ -5,6 +5,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
@@ -134,7 +135,7 @@ function openBatchDetailDrawer(batch, triggerEl) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     backdrop.addEventListener('click', closeDrawer);
     panel.querySelector('#batDrawerCloseBtn')?.addEventListener('click', closeDrawer);
@@ -229,7 +230,7 @@ function openImportBatchDrawer(triggerEl) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     backdrop.addEventListener('click', closeDrawer);
     panel.querySelector('#batImportCloseBtn')?.addEventListener('click', closeDrawer);
@@ -463,7 +464,7 @@ function renderShellAndFilters() {
         loadBatches();
     });
 
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 function updateSummary() {
