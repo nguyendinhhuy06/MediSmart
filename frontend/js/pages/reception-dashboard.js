@@ -238,7 +238,7 @@ function renderDashboard(data) {
             roleLabel: 'Lễ tân / Thu ngân',
             pills: [
                 `Ngày làm việc: ${formatDate(data.today)}`,
-                `Lịch hôm nay: ${ov.totalAppointmentsToday ?? 0}`,
+                `Lịch hôm nay: ${appts.length}`,
                 `SOS đang mở: ${newSosList.length}`
             ],
             description: 'Theo dõi lịch hẹn trong ngày, điều phối hàng chờ khám, thu phí hóa đơn và tiếp nhận cảnh báo SOS kịp thời.'

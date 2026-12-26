@@ -165,6 +165,9 @@ export function bindHeaderUserDropdown({
 
     menu.style.width = '230px';
     menu.style.right = '0';
+    menu.style.backgroundColor = 'var(--surface, #FFFFFF)';
+    menu.style.zIndex = 'var(--z-dropdown, 1050)';
+    menu.style.opacity = '1';
 
     const esc = (s) => String(s || '')
         .replace(/&/g, '&amp;')
