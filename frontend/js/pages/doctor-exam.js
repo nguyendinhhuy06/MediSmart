@@ -70,13 +70,19 @@ function parseCsvTags(str) {
     return String(str || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
+function resolveExamPatientName() {
+    const pName = state.patient?.fullName;
+    if (pName && pName !== 'Bệnh nhân') return pName;
+    const eName = state.exam?.patientName;
+    if (eName && eName !== 'Bệnh nhân') return eName;
+    return '—';
+}
+
 function renderPatientInfoCard() {
     const box = document.getElementById('examPatientInfoCard');
     if (!box || !state.patient) return;
     const p = state.patient;
     const ageStr = p.dob ? formatAge(p.dob) : '—';
-    const allergiesText = formatTagsCsv(p.allergies) || 'Không ghi nhận';
-    const chronicText = formatTagsCsv(p.chronicDiseases) || 'Không ghi nhận';
 
     box.innerHTML = `
         <div class="exam-section-heading" style="margin-bottom:var(--space-2);">
@@ -84,12 +90,10 @@ function renderPatientInfoCard() {
             <span class="badge badge-neutral">${escapeHtml(p.code || `BN-${p.id}`)}</span>
         </div>
         <div class="exam-patient-grid">
-            <div><span class="text-muted">Họ tên:</span> <strong>${escapeHtml(p.fullName || state.exam?.patientName || '—')}</strong></div>
+            <div><span class="text-muted">Họ tên:</span> <strong>${escapeHtml(resolveExamPatientName())}</strong></div>
             <div><span class="text-muted">Ngày sinh / Tuổi:</span> <strong>${escapeHtml(p.dob ? formatDate(p.dob) : '—')} (${escapeHtml(ageStr)})</strong></div>
             <div><span class="text-muted">Giới tính:</span> <strong>${escapeHtml(p.gender || '—')}</strong></div>
             <div><span class="text-muted">Điện thoại:</span> <strong>${escapeHtml(p.phone || '—')}</strong></div>
-            <div><span class="text-muted">Dị ứng:</span> <strong style="color:${p.allergies?.length ? 'var(--danger)' : 'inherit'};">${escapeHtml(allergiesText)}</strong></div>
-            <div><span class="text-muted">Bệnh nền:</span> <strong>${escapeHtml(chronicText)}</strong></div>
             <div style="grid-column: span 2;"><span class="text-muted">Tiền sử bệnh:</span> <span>${escapeHtml(p.medicalHistory || state.exam?.medicalHistory || 'Chưa ghi nhận tiền sử đặc biệt')}</span></div>
         </div>
     `;
@@ -203,15 +207,33 @@ function collectExamFormPayload() {
     };
 }
 
+function computeBmiInfo(weightRaw, heightRaw) {
+    const w = Number(weightRaw);
+    const h = Number(heightRaw);
+    if (!weightRaw || !heightRaw || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+        return { text: '—', abnormal: false };
+    }
+    const hm = h / 100;
+    const bmi = w / (hm * hm);
+    if (!Number.isFinite(bmi)) return { text: '—', abnormal: false };
+    const val = bmi.toFixed(1);
+    let label = 'Bình thường';
+    let abnormal = false;
+    if (bmi < 18.5) { label = 'Thiếu cân'; abnormal = true; }
+    else if (bmi >= 25 && bmi < 30) { label = 'Thừa cân'; abnormal = true; }
+    else if (bmi >= 30) { label = 'Béo phì'; abnormal = true; }
+    return { text: `${val} (${label})`, abnormal };
+}
+
 function validateVitalInputs() {
     const fields = [
-        { id: 'vitalPulse', label: 'Nhịp tim', min: 1, max: 300 },
-        { id: 'vitalSys', label: 'Huyết áp tâm thu', min: 1, max: 300 },
-        { id: 'vitalDia', label: 'Huyết áp tâm trương', min: 1, max: 200 },
-        { id: 'vitalTemp', label: 'Nhiệt độ', min: 25, max: 45 },
-        { id: 'vitalSpo2', label: 'SpO2', min: 1, max: 100 },
+        { id: 'vitalPulse', label: 'Nhịp tim', min: 20, max: 260 },
+        { id: 'vitalSys', label: 'Huyết áp tâm thu', min: 40, max: 300 },
+        { id: 'vitalDia', label: 'Huyết áp tâm trương', min: 20, max: 200 },
+        { id: 'vitalTemp', label: 'Nhiệt độ', min: 30, max: 44 },
+        { id: 'vitalSpo2', label: 'SpO2', min: 30, max: 100 },
         { id: 'vitalWeight', label: 'Cân nặng', min: 0.5, max: 350 },
-        { id: 'vitalHeight', label: 'Chiều cao', min: 20, max: 260 }
+        { id: 'vitalHeight', label: 'Chiều cao', min: 30, max: 250 }
     ];
     for (const f of fields) {
         const raw = document.getElementById(f.id)?.value;
@@ -221,10 +243,23 @@ function validateVitalInputs() {
             return `${f.label} không hợp lệ (cần trong khoảng ${f.min}–${f.max}).`;
         }
     }
+    const sysRaw = document.getElementById('vitalSys')?.value;
+    const diaRaw = document.getElementById('vitalDia')?.value;
+    if (sysRaw !== '' && diaRaw !== '' && Number(sysRaw) <= Number(diaRaw)) {
+        return 'Huyết áp tâm thu phải lớn hơn huyết áp tâm trương.';
+    }
     return '';
 }
 
 function updateVitalWarnings() {
+    const wVal = document.getElementById('vitalWeight')?.value;
+    const hVal = document.getElementById('vitalHeight')?.value;
+    const bmiEl = document.getElementById('vitalBmiDisplay');
+    if (bmiEl) {
+        const bmiInfo = computeBmiInfo(wVal, hVal);
+        bmiEl.value = bmiInfo.text;
+    }
+
     const box = document.getElementById('examVitalWarnings');
     if (!box) return [];
     const invalidErr = validateVitalInputs();
@@ -234,8 +269,8 @@ function updateVitalWarnings() {
         diastolic: document.getElementById('vitalDia')?.value,
         temperature: document.getElementById('vitalTemp')?.value,
         spO2: document.getElementById('vitalSpo2')?.value,
-        weight: document.getElementById('vitalWeight')?.value,
-        height: document.getElementById('vitalHeight')?.value
+        weight: wVal,
+        height: hVal
     });
     if (!invalidErr && !warnings.length) {
         box.style.display = 'none';
@@ -384,7 +419,7 @@ function openPreviewModal() {
                 </button>
             </div>
             <div class="modal-body" style="max-height:70vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;font-size:13px;">
-                <div><strong>Bệnh nhân:</strong> ${escapeHtml(state.patient?.fullName || state.exam.patientName)} (${escapeHtml(state.patient?.code || '')})</div>
+                <div><strong>Bệnh nhân:</strong> ${escapeHtml(resolveExamPatientName())} (${escapeHtml(state.patient?.code || '')})</div>
                 <div><strong>Lý do & Triệu chứng:</strong> ${escapeHtml(payload.reason || '—')} • ${escapeHtml(payload.symptoms || '—')} ${payload.symptomOnset ? `(Khởi phát: ${escapeHtml(payload.symptomOnset)})` : ''}</div>
                 <div><strong>Sinh tồn:</strong> Mạch ${escapeHtml(v.pulse || '—')} bpm | HA ${escapeHtml(v.systolic || '—')}/${escapeHtml(v.diastolic || '—')} | Nhiệt độ ${escapeHtml(v.temperature || '—')}°C | SpO2 ${escapeHtml(v.spO2 || '—')}% | Cân nặng ${escapeHtml(v.weight || '—')} kg | Cao ${escapeHtml(v.height || '—')} cm</div>
                 <div><strong>Khám lâm sàng:</strong> Toàn trạng: ${escapeHtml(clin.general || '—')}; Tim mạch: ${escapeHtml(clin.cardiovascular || '—')}; Hô hấp: ${escapeHtml(clin.respiratory || '—')}</div>
@@ -406,6 +441,10 @@ function openPreviewModal() {
     backdrop.querySelector('#examPreviewCloseBtn')?.addEventListener('click', closePreview);
     backdrop.querySelector('#examPreviewDoneBtn')?.addEventListener('click', closePreview);
     backdrop.querySelector('#examPreviewPrintBtn')?.addEventListener('click', () => {
+        if (state.exam?.examStatus !== 'confirmed') {
+            Toast.warning('Bản nháp chưa hoàn tất, không thể in như hồ sơ chính thức. Vui lòng hoàn tất khám trước khi in.');
+            return;
+        }
         closePreview();
         window.print();
     });
@@ -426,46 +465,41 @@ function renderExamWorkspace() {
     root.innerHTML = `
         <div class="admin-page-toolbar no-print">
             <div>
-                <h2 class="admin-section-title">Khám bệnh: ${escapeHtml(e.patientName)} (${escapeHtml(e.code)})</h2>
+                <h2 class="admin-section-title">Khám bệnh: ${escapeHtml(resolveExamPatientName())} (${escapeHtml(e.code)})</h2>
                 <p class="admin-section-desc" style="color: var(--text-secondary);">
                     Lịch: ${escapeHtml(e.appointmentCode)} • ${escapeHtml(formatDate(e.date))} • ${escapeHtml(e.specialty)}
-                    ${isConfirmed ? ' • <span class="badge badge-success">Đã xác nhận (Khóa)</span>' : ' • <span class="badge badge-warning">Nháp</span>'}
+                    ${isConfirmed ? ' • <span class="badge badge-success">Đã xác nhận (Khóa)</span>' : ' • <span class="badge badge-warning">Bản nháp</span>'}
                     <span id="examDraftSyncBadge" class="badge badge-neutral" style="margin-left:6px;">${state.isDirty ? 'Chưa lưu' : 'Đã đồng bộ'}</span>
                 </p>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <a href="history.html?patientId=${e.patientId}" class="btn btn-outline btn-sm" style="min-height: 44px; display: inline-flex; align-items: center;">Lịch sử BN</a>
                 <button type="button" class="btn btn-outline btn-sm" id="btnPreviewExam" style="min-height: 44px;">Xem trước</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnPrintExam" style="min-height: 44px;">In phiếu khám / đơn</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnPrintExam" style="min-height: 44px;" ${!isConfirmed ? 'title="Chỉ in chính thức sau khi hoàn tất khám"' : ''}>${isConfirmed ? 'In phiếu khám / đơn' : 'In (chờ hoàn tất)'}</button>
             </div>
         </div>
 
         <section id="examPatientInfoCard" class="exam-patient-card" aria-label="Thông tin bệnh nhân"></section>
         <div id="examAllergyArea" style="margin-bottom: var(--space-4);"></div>
 
-        <!-- Thanh trạng thái tiến trình khám -->
-        <nav class="exam-stepper no-print" aria-label="Tiến trình khám bệnh">
-            <button type="button" class="exam-step-btn ${state.activeTab === 'exam' && state.activeStep === 1 ? 'is-active' : ''}" data-step-jump="1" data-step-tab="exam" data-scroll-target="secExamInfo">
+        <!-- Thanh 5 bước tích hợp điều hướng Hồ sơ khám & Đơn thuốc -->
+        <nav class="exam-stepper no-print" role="tablist" aria-label="Tiến trình khám bệnh 5 bước">
+            <button type="button" role="tab" class="exam-step-btn ${state.activeTab === 'exam' && state.activeStep === 1 ? 'is-active' : ''}" id="tabClinicalExam" data-step-jump="1" data-step-tab="exam" data-scroll-target="secExamInfo" aria-selected="${state.activeTab === 'exam' && state.activeStep === 1}">
                 <span>1. Sinh tồn & Lý do</span>
             </button>
-            <button type="button" class="exam-step-btn ${state.activeTab === 'exam' && state.activeStep === 2 ? 'is-active' : ''}" data-step-jump="2" data-step-tab="exam" data-scroll-target="secClinicalBody">
+            <button type="button" role="tab" class="exam-step-btn ${state.activeTab === 'exam' && state.activeStep === 2 ? 'is-active' : ''}" data-step-jump="2" data-step-tab="exam" data-scroll-target="secClinicalBody" aria-selected="${state.activeTab === 'exam' && state.activeStep === 2}">
                 <span>2. Khám lâm sàng</span>
             </button>
-            <button type="button" class="exam-step-btn ${state.activeTab === 'exam' && state.activeStep === 3 ? 'is-active' : ''}" data-step-jump="3" data-step-tab="exam" data-scroll-target="secDiagnosisServices">
+            <button type="button" role="tab" class="exam-step-btn ${state.activeTab === 'exam' && state.activeStep === 3 ? 'is-active' : ''}" data-step-jump="3" data-step-tab="exam" data-scroll-target="secDiagnosisServices" aria-selected="${state.activeTab === 'exam' && state.activeStep === 3}">
                 <span>3. Chẩn đoán & DV</span>
             </button>
-            <button type="button" class="exam-step-btn ${state.activeTab === 'rx' ? 'is-active' : ''}" data-step-jump="4" data-step-tab="rx" data-scroll-target="panelClinicalRx">
-                <span>4. Kê đơn thuốc</span>
+            <button type="button" role="tab" class="exam-step-btn ${state.activeTab === 'rx' ? 'is-active' : ''}" id="tabClinicalRx" data-step-jump="4" data-step-tab="rx" data-scroll-target="panelClinicalRx" aria-selected="${state.activeTab === 'rx'}">
+                <span>4. Kê đơn thuốc ${state.prescription ? `(${escapeHtml(state.prescription.code)})` : ''}</span>
             </button>
             <button type="button" class="exam-step-btn ${isConfirmed ? 'is-done' : ''}" id="btnStepPreview" data-step-jump="5">
                 <span>5. Hoàn tất (${isConfirmed ? 'Xong' : 'Chờ'})</span>
             </button>
         </nav>
-
-        <div class="audit-tabs no-print" role="tablist" aria-label="Phân hệ khám bệnh">
-            <button type="button" role="tab" class="audit-tab ${state.activeTab === 'exam' ? 'is-active' : ''}" id="tabClinicalExam" data-exam-tab="exam" aria-selected="${state.activeTab === 'exam'}">Hồ sơ khám</button>
-            <button type="button" role="tab" class="audit-tab ${state.activeTab === 'rx' ? 'is-active' : ''}" id="tabClinicalRx" data-exam-tab="rx" aria-selected="${state.activeTab === 'rx'}">Đơn thuốc ${state.prescription ? `(${escapeHtml(state.prescription.code)})` : ''}</button>
-        </div>
 
         <section id="panelClinicalExam" style="display: ${state.activeTab === 'exam' ? 'block' : 'none'};">
             <!-- Khu vực 1: Thông tin khám hiện tại & Sinh tồn -->
@@ -499,7 +533,8 @@ function renderExamWorkspace() {
                     <div class="form-group" style="margin: 0;"><label for="vitalTemp" class="form-label">Nhiệt độ (°C)</label><input type="number" min="25" max="45" step="0.1" id="vitalTemp" class="form-input" value="${escapeHtml(String(v.temperature ?? ''))}" ${disabledAttr}></div>
                     <div class="form-group" style="margin: 0;"><label for="vitalSpo2" class="form-label">SpO2 (%)</label><input type="number" min="1" max="100" id="vitalSpo2" class="form-input" value="${escapeHtml(String(v.spO2 ?? ''))}" ${disabledAttr}></div>
                     <div class="form-group" style="margin: 0;"><label for="vitalWeight" class="form-label">Cân nặng (kg)</label><input type="number" min="0.5" step="0.1" id="vitalWeight" class="form-input" value="${escapeHtml(String(v.weight ?? ''))}" ${disabledAttr}></div>
-                    <div class="form-group" style="margin: 0;"><label for="vitalHeight" class="form-label">Chiều cao (cm)</label><input type="number" min="20" step="0.5" id="vitalHeight" class="form-input" value="${escapeHtml(String(v.height ?? ''))}" ${disabledAttr}></div>
+                    <div class="form-group" style="margin: 0;"><label for="vitalHeight" class="form-label">Chiều cao (cm)</label><input type="number" min="30" step="0.5" id="vitalHeight" class="form-input" value="${escapeHtml(String(v.height ?? ''))}" ${disabledAttr}></div>
+                    <div class="form-group" style="margin: 0;"><label for="vitalBmiDisplay" class="form-label">BMI (tự tính)</label><input type="text" id="vitalBmiDisplay" class="form-input" value="${escapeHtml(computeBmiInfo(v.weight, v.height).text)}" readonly aria-readonly="true" style="background:var(--bg);font-weight:600;"></div>
                 </div>
                 <div id="examVitalWarnings" style="display: none; background: var(--warning-light); border: 1px solid var(--warning); border-radius: var(--radius-md); padding: var(--space-3); font-size: 13px;"></div>
             </div>
@@ -746,7 +781,14 @@ function bindWorkspaceEvents() {
     });
 
     document.getElementById('btnPreviewExam')?.addEventListener('click', openPreviewModal);
-    document.getElementById('btnPrintExam')?.addEventListener('click', () => window.print());
+    document.getElementById('btnPrintExam')?.addEventListener('click', () => {
+        if (state.exam?.examStatus !== 'confirmed') {
+            Toast.warning('Bản nháp chưa hoàn tất, không thể in như hồ sơ chính thức. Vui lòng hoàn tất khám trước khi in.');
+            return;
+        }
+        window.print();
+    });
+    updateVitalWarnings();
 
     [
         'examReason', 'examSymptomOnset', 'examSymptoms', 'examMedicalHistory',

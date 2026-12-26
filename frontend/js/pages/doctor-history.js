@@ -84,6 +84,10 @@ function renderPrintArea(rec) {
 }
 
 function handlePrintRecord(rec) {
+    if (rec?.examStatus === 'draft') {
+        Toast.warning('Bản nháp chưa hoàn tất, không thể in như hồ sơ chính thức. Hãy bấm "Tiếp tục khám".');
+        return;
+    }
     renderPrintArea(rec);
     window.print();
 }
@@ -171,10 +175,15 @@ function openRecordDetailDrawer(rec, triggerEl) {
             ` : ''}
         </div>
 
-        <div class="admin-drawer-footer" style="display:flex;justify-content:flex-end;gap:var(--space-2);">
-            <button type="button" class="btn btn-primary" id="histDrawerPrintBtn" style="min-height:44px;">
+        <div class="admin-drawer-footer" style="display:flex;justify-content:flex-end;gap:var(--space-2);flex-wrap:wrap;">
+            ${rec.examStatus === 'draft' && rec.appointmentId ? `
+                <a href="exam.html?appointmentId=${encodeURIComponent(String(rec.appointmentId))}" class="btn btn-primary" style="min-height:44px;display:inline-flex;align-items:center;">
+                    <span>Tiếp tục khám</span>
+                </a>
+            ` : ''}
+            <button type="button" class="btn ${rec.examStatus === 'draft' ? 'btn-outline' : 'btn-primary'}" id="histDrawerPrintBtn" style="min-height:44px;">
                 <i data-lucide="printer" style="width:16px;height:16px;"></i>
-                <span>In hồ sơ</span>
+                <span>${rec.examStatus === 'draft' ? 'In (chờ hoàn tất)' : 'In hồ sơ'}</span>
             </button>
         </div>
     `;
@@ -237,6 +246,7 @@ function renderRecordsView() {
                                     </div>
                                     <div style="display:flex;align-items:center;gap:6px;">
                                         ${renderStatusBadge(r.examStatus || 'confirmed', { customMap: RECORD_STATUS_MAP })}
+                                        ${r.examStatus === 'draft' && r.appointmentId ? `<a href="exam.html?appointmentId=${encodeURIComponent(String(r.appointmentId))}" class="btn btn-sm btn-primary">Tiếp tục khám</a>` : ''}
                                         <button type="button" class="btn btn-sm btn-outline hist-btn-detail" data-rec-id="${escapeHtml(String(r.id))}">Chi tiết</button>
                                         <button type="button" class="btn btn-sm btn-outline hist-btn-print" data-rec-id="${escapeHtml(String(r.id))}">In</button>
                                     </div>
@@ -266,7 +276,7 @@ async function loadHistoryData() {
             recordsState = (res.data.records || []).map(r => ({
                 ...r,
                 patientCode: selectedPatientObj?.code || `BN-${r.patientId}`,
-                patientName: selectedPatientObj?.fullName || r.patientName || 'Bệnh nhân',
+                patientName: selectedPatientObj?.fullName || (r.patientName && r.patientName !== 'Bệnh nhân' ? r.patientName : '') || '—',
                 patientPhone: selectedPatientObj?.phone || '',
                 patientDob: selectedPatientObj?.dob || '',
                 patientGender: selectedPatientObj?.gender || '',
@@ -409,7 +419,8 @@ function renderShell() {
                 key: 'actions',
                 label: 'Thao tác',
                 render: (_v, row) => `
-                    <div style="display:flex;gap:6px;flex-wrap:nowrap;">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${row.examStatus === 'draft' && row.appointmentId ? `<a href="exam.html?appointmentId=${encodeURIComponent(String(row.appointmentId))}" class="btn btn-sm btn-primary" style="white-space:nowrap;">Tiếp tục khám</a>` : ''}
                         <button type="button" class="btn btn-sm btn-outline hist-btn-detail" data-rec-id="${escapeHtml(String(row.id))}" style="white-space:nowrap;">Chi tiết</button>
                         <button type="button" class="btn btn-sm btn-outline hist-btn-print" data-rec-id="${escapeHtml(String(row.id))}" style="white-space:nowrap;">In</button>
                     </div>

@@ -932,11 +932,22 @@ body.admin-app {
 
 body.admin-app .main-content,
 body.admin-app .page-content,
+body.admin-app .page-wrapper,
 body.admin-app .admin-datatable,
 body.admin-app .card {
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+}
+
+body.admin-app .page-wrapper {
+  padding: var(--space-5) var(--space-6);
+}
+
+@media (max-width: 768px) {
+  body.admin-app .page-wrapper {
+    padding: var(--space-4);
+  }
 }
 
 body.admin-app .header-toggle,

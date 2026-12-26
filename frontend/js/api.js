@@ -5375,13 +5375,14 @@ async function mockRequest(endpoint, options = {}) {
         if (!existing) {
             const nextId = records.reduce((mx, r) => Math.max(mx, Number(r.id) || 0), 0) + 1;
             const doc = getStoredMockDoctors(data).find(d => Number(d.id) === doctorId);
+            const pat = getStoredMockPatients(data).find(p => Number(p.id) === Number(appt.patientId || 1));
             existing = {
                 id: nextId,
                 code: `BA-${toVnDateStr().slice(0, 4)}-${String(nextId).padStart(3, '0')}`,
                 appointmentId,
                 appointmentCode: appt.code,
                 patientId: Number(appt.patientId || 1),
-                patientName: appt.patientName || 'Bệnh nhân',
+                patientName: pat?.fullName || (appt.patientName && appt.patientName !== 'Bệnh nhân' ? appt.patientName : '') || 'Bệnh nhân',
                 date: appt.date || toVnDateStr(),
                 doctorId,
                 doctorName: doc?.name || appt.doctorName,
@@ -5408,6 +5409,14 @@ async function mockRequest(endpoint, options = {}) {
             };
             records.unshift(existing);
             saveStoredMockMedicalRecords(records);
+        } else {
+            const pat = getStoredMockPatients(data).find(p => Number(p.id) === Number(existing.patientId || appt.patientId));
+            if (pat?.fullName && (!existing.patientName || existing.patientName === 'Bệnh nhân')) {
+                existing.patientName = pat.fullName;
+            }
+            if ((!existing.reason || !String(existing.reason).trim()) && appt.reason) {
+                existing.reason = appt.reason;
+            }
         }
 
         writeAccessLog({
@@ -5648,7 +5657,7 @@ async function mockRequest(endpoint, options = {}) {
                 return {
                     ...detail,
                     patientCode: pat?.code || `BN-${String(r.patientId || 0).padStart(3, '0')}`,
-                    patientName: r.patientName || pat?.fullName || 'Bệnh nhân',
+                    patientName: pat?.fullName || (r.patientName && r.patientName !== 'Bệnh nhân' ? r.patientName : '') || 'Bệnh nhân',
                     patientPhone: pat?.phone || '',
                     patientDob: pat?.dob || '',
                     patientGender: pat?.gender || '',
