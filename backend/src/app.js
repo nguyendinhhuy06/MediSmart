@@ -2,8 +2,23 @@
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
-import router from './routers/authRouter.js';
-import bookingRouter from './routers/bookingRouter.js';
+import authRouter from './modules/auth/authRouter.js';
+import appointmentRouter from './modules/appointments/appointmentRouter.js';
+import clinicSettingRouter from './modules/clinic-settings/clinicSettingRouter.js';
+import patientRouter from './modules/patients/patientRouter.js';
+import notificationRouter from './modules/notifications/notificationRouter.js';
+import specialtyRouter from './modules/specialties/specialtyRouter.js';
+import userRouter from './modules/users/userRouter.js';
+import doctorRouter from './modules/doctors/doctorRouter.js';
+import medicalServiceRouter from './modules/medical-services/medicalServiceRouter.js';
+import logRouter from './modules/logs/logRouter.js';
+import reportRouter from './modules/reports/reportRouter.js';
+import billingRouter from './modules/billing/billingRouter.js';
+import sosRouter from './modules/sos/sosRouter.js';
+import medicalRecordRouter from './modules/medical-records/medicalRecordRouter.js';
+import prescriptionRouter from './modules/pharmacy/prescriptionRouter.js';
+import pharmacyRouter from './modules/pharmacy/pharmacyRouter.js';
+import aiRouter from './modules/ai/aiRouter.js';
 
 const app = express();
 
@@ -21,8 +36,23 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-app.use('/api/auth', router);
-app.use('/api', bookingRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/clinic-settings', clinicSettingRouter);
+app.use('/api/patients', patientRouter);
+app.use('/api/notifications', notificationRouter);
+app.use('/api/specialties', specialtyRouter);
+app.use('/api/users', userRouter);
+app.use('/api/doctors', doctorRouter);
+app.use('/api/services', medicalServiceRouter);
+app.use('/api/invoices', billingRouter);
+app.use('/api/emergency-requests', sosRouter);
+app.use('/api/prescriptions', prescriptionRouter);
+app.use('/api', logRouter);
+app.use('/api', reportRouter);
+app.use('/api', appointmentRouter);
+app.use('/api', medicalRecordRouter);
+app.use('/api', pharmacyRouter);
+app.use('/api', aiRouter);
 
 // 3. 404 handler (đặt sau các route và trước global error handler)
 app.use((req, res) => {

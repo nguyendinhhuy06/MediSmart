@@ -1,0 +1,101 @@
+import { ensureObject } from '../../shared/commonValidators.js';
+
+export const SERVICE_CATEGORIES = ['consultation', 'lab', 'procedure', 'other'];
+const CODE_REGEX = /^[A-Za-z0-9_.-]{2,30}$/;
+
+const isValidNonNegativePrice = (val) => {
+    if (typeof val === 'boolean' || val === null || val === '') return false;
+    const num = Number(val);
+    return Number.isFinite(num) && num >= 0 && num <= 9999999999.99;
+};
+
+/**
+ * Validate dữ liệu tạo mới dịch vụ (POST /api/services)
+ */
+export const validateCreateService = (data = {}) => {
+    const body = ensureObject(data);
+    const errors = [];
+
+    if (body.code !== undefined && body.code !== null && body.code !== '') {
+        if (typeof body.code !== 'string' || !CODE_REGEX.test(body.code.trim())) {
+            errors.push('Mã dịch vụ code phải từ 2–30 ký tự (chỉ gồm chữ, số, _ . -)');
+        }
+    }
+
+    if (typeof body.name !== 'string' || !body.name.trim()) {
+        errors.push('Tên dịch vụ không được để trống');
+    } else if (body.name.trim().length > 160) {
+        errors.push('Tên dịch vụ không được vượt quá 160 ký tự');
+    }
+
+    if (body.category !== undefined && !SERVICE_CATEGORIES.includes(body.category)) {
+        errors.push('Nhóm dịch vụ category phải thuộc: consultation, lab, procedure, other');
+    }
+
+    if (!isValidNonNegativePrice(body.price)) {
+        errors.push('Giá dịch vụ price phải là số lớn hơn hoặc bằng 0');
+    }
+
+    if (body.isActive !== undefined && typeof body.isActive !== 'boolean') {
+        errors.push('Trạng thái isActive phải là kiểu boolean (true/false)');
+    }
+
+    return errors;
+};
+
+const ALLOWED_UPDATE_SERVICE_FIELDS = ['code', 'name', 'category', 'price', 'isActive'];
+
+/**
+ * Validate dữ liệu cập nhật dịch vụ (PATCH /api/services/:id)
+ */
+export const validateUpdateService = (data = {}) => {
+    const body = ensureObject(data);
+    const errors = [];
+
+    const sent = ALLOWED_UPDATE_SERVICE_FIELDS.filter((f) => body[f] !== undefined);
+    if (sent.length === 0) {
+        errors.push('Không có thông tin hợp lệ nào để cập nhật');
+        return errors;
+    }
+
+    if (body.code !== undefined) {
+        if (typeof body.code !== 'string' || !CODE_REGEX.test(body.code.trim())) {
+            errors.push('Mã dịch vụ code phải từ 2–30 ký tự (chỉ gồm chữ, số, _ . -)');
+        }
+    }
+
+    if (body.name !== undefined) {
+        if (typeof body.name !== 'string' || !body.name.trim()) {
+            errors.push('Tên dịch vụ không được để trống');
+        } else if (body.name.trim().length > 160) {
+            errors.push('Tên dịch vụ không được vượt quá 160 ký tự');
+        }
+    }
+
+    if (body.category !== undefined && !SERVICE_CATEGORIES.includes(body.category)) {
+        errors.push('Nhóm dịch vụ category phải thuộc: consultation, lab, procedure, other');
+    }
+
+    if (body.price !== undefined && !isValidNonNegativePrice(body.price)) {
+        errors.push('Giá dịch vụ price phải là số lớn hơn hoặc bằng 0');
+    }
+
+    if (body.isActive !== undefined && typeof body.isActive !== 'boolean') {
+        errors.push('Trạng thái isActive phải là kiểu boolean (true/false)');
+    }
+
+    if (
+        body.priceChangeReason !== undefined &&
+        body.priceChangeReason !== null &&
+        body.priceChangeReason !== ''
+    ) {
+        if (
+            typeof body.priceChangeReason !== 'string' ||
+            body.priceChangeReason.trim().length > 255
+        ) {
+            errors.push('Lý do đổi giá không được vượt quá 255 ký tự');
+        }
+    }
+
+    return errors;
+};
