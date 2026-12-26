@@ -920,3 +920,85 @@ html:not(.is-ready) .admin-app .main-content {
     padding: 0 !important;
   }
 }
+
+/* ============================================================
+   IMPECCABLE STAFF ACCESSIBLE FLOOR (>=16px, >=44px, WCAG AA, 360px/200%)
+   ============================================================ */
+body.admin-app {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+body.admin-app .main-content,
+body.admin-app .page-content,
+body.admin-app .admin-datatable,
+body.admin-app .card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body.admin-app .header-toggle,
+body.admin-app .header-notification,
+body.admin-app .header-user,
+body.admin-app .btn-logout,
+body.admin-app .btn,
+body.admin-app .form-input,
+body.admin-app .form-select,
+body.admin-app .form-textarea {
+  min-height: 44px;
+}
+
+body.admin-app .header-toggle,
+body.admin-app .header-notification,
+body.admin-app .btn-logout {
+  min-width: 44px;
+}
+
+body.admin-app .form-input,
+body.admin-app .form-select,
+body.admin-app .form-textarea {
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+body.admin-app .form-input::placeholder,
+body.admin-app .form-textarea::placeholder {
+  color: #475569;
+  opacity: 1;
+}
+
+@media (max-width: 480px) {
+  body.admin-app .header {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  body.admin-app .header-left {
+    min-width: 0;
+    flex: 1;
+    gap: 6px;
+  }
+  body.admin-app .header-title {
+    min-width: 0;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.admin-app .header-right {
+    flex-shrink: 0;
+    gap: 4px;
+  }
+  body.admin-app .admin-table-toolbar,
+  body.admin-app .admin-table-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body.admin-app .admin-table-search,
+  body.admin-app .admin-table-filters .form-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}

@@ -5,6 +5,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
 import { MoneyInput } from '../components/money-input.js';
 import { renderStatusBadge } from '../components/status-badge.js';
@@ -291,7 +292,7 @@ function openDetailDrawer(inv, triggerEl) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     backdrop.addEventListener('click', closeOverlays);
     panel.querySelector('#invDetailCloseBtn')?.addEventListener('click', closeOverlays);
@@ -370,7 +371,7 @@ function openPaymentModal(inv, triggerEl) {
     `;
 
     document.body.appendChild(backdrop);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     const moneyMount = backdrop.querySelector('#invPayAmountMount');
     const moneyInput = new MoneyInput({
@@ -551,7 +552,7 @@ function openCreateInvoiceDrawer(triggerEl) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     const listEl = panel.querySelector('#invDraftItemsList');
     const totalEl = panel.querySelector('#invCreateTotalPreview');
@@ -881,7 +882,7 @@ function renderShellAndFilters() {
         loadInvoices();
     });
 
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 function updateSummaryCards() {

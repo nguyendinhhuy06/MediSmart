@@ -8,7 +8,7 @@
  */
 
 import { requireAuth, getUserDisplay, logout } from '../auth.js';
-import { initApp } from '../app.js';
+import { initApp, refreshIcons } from '../app.js';
 import { api } from '../api.js';
 import { confirmDialog } from '../components/modal.js';
 import { escapeHtml } from '../utils/helpers.js';
@@ -66,9 +66,7 @@ async function initStaffNotifications() {
     `;
     headerRight.insertBefore(wrapper, headerRight.firstChild);
 
-    if (window.lucide?.createIcons) {
-        window.lucide.createIcons({ root: wrapper });
-    }
+    refreshIcons(wrapper);
 
     const notifBtn = document.getElementById('staffNotifBtn');
     const notifMenu = document.getElementById('staffNotifMenu');

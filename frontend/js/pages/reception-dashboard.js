@@ -5,6 +5,7 @@
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
+import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderQueueTicketBadge } from '../components/queue-ticket-badge.js';
@@ -140,7 +141,7 @@ function openAppointmentDetailModal(appt, triggerEl) {
     `;
 
     document.body.appendChild(backdrop);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 
     const closeBtn = backdrop.querySelector('#recepApptDetailClose');
     const closeBtnFooter = backdrop.querySelector('#recepApptDetailCloseBtn');
@@ -518,7 +519,7 @@ function renderDashboard(data) {
     });
 
     renderRevenueChart(weeklyRevenue);
-    if (window.lucide) window.lucide.createIcons();
+    refreshIcons();
 }
 
 function formatVnTimeOnlyOrDate(isoStr) {
