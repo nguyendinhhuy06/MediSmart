@@ -41,18 +41,23 @@ test.describe('Public Quick Booking Modal (index.html)', () => {
     await tab1.goto('/index.html');
     await tab2.goto('/index.html');
 
-    // Open modal in both tabs for Doctor 1, Date 2026-12-12, Slot 09:00
+    // Open modal in both tabs for Doctor 1, Future date (today + 3 days), Slot 09:00
+    const futureDate = await tab1.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() + 3);
+      return d.toISOString().slice(0, 10);
+    });
     await tab1.locator('[data-open-booking][data-doctor-id="1"]').click();
     await tab1.fill('#bookingName', 'Nguyễn Văn A');
     await tab1.fill('#bookingPhone', '0911111111');
-    await tab1.fill('#bookingDate', '2026-12-12');
+    await tab1.fill('#bookingDate', futureDate);
     await tab1.waitForTimeout(250);
     await tab1.selectOption('#bookingTime', '09:00');
 
     await tab2.locator('[data-open-booking][data-doctor-id="1"]').click();
     await tab2.fill('#bookingName', 'Trần Thị B');
     await tab2.fill('#bookingPhone', '0922222222');
-    await tab2.fill('#bookingDate', '2026-12-12');
+    await tab2.fill('#bookingDate', futureDate);
     await tab2.waitForTimeout(250);
     await tab2.selectOption('#bookingTime', '09:00');
 

@@ -82,6 +82,10 @@ test.describe('Part C (1-4) - Patient Portal E2E Flows', () => {
     }
     await page.locator('.booking-slot-chip:not(:disabled)').first().click();
     await page.click('#btnNextToStep4');
+    const currentReason = await page.inputValue('#bookingReasonInput');
+    if (!currentReason.trim()) {
+      await page.fill('#bookingReasonInput', 'Đổi lịch khám sức khỏe định kỳ');
+    }
     await page.check('#bookingAgreeCheckbox');
     await page.click('#btnSubmitBooking');
     await expect(page.locator('#bookingWizardRoot')).toContainText(/Đã đổi lịch/i);

@@ -66,7 +66,7 @@ test.describe('Staff Foundation & Public Queue Display', () => {
   test('Cross-role guard, legacy cashier redirect, and public queue-display without login/sidebar', async ({ page }, testInfo) => {
     // 1. Public queue-display works without login and has NO sidebar
     await page.goto('/pages/public/queue-display.html');
-    await expect(page.locator('#publicQueueStatus')).toBeVisible();
+    await expect(page.locator('#pubQueueUpdatedAt')).toBeVisible();
     await expect(page.locator('#sidebar')).toHaveCount(0);
     const pubOverflow = await page.evaluate(() => ({
       scrollW: document.documentElement.scrollWidth,
