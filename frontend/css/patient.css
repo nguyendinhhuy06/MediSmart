@@ -1179,7 +1179,18 @@ html:not(.is-ready) .patient-app .patient-footer {
 @media (max-height: 500px) {
   .patient-header {
     position: relative;
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     height: 52px;
+  }
+  .patient-header__left {
+    min-width: 0;
+    flex: 1;
+  }
+  .patient-header__right {
+    flex-shrink: 0;
   }
   .portal-sos-bar {
     position: sticky;
@@ -2562,13 +2573,16 @@ html:not(.is-ready) .patient-app .patient-footer {
   .records-detail-panel.is-mobile-open {
     display: block;
     position: fixed;
-    inset: 0;
-    z-index: var(--z-modal);
+    top: var(--records-mobile-top, 138px);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: calc(var(--z-sticky) - 2);
     border-radius: 0;
     border: none;
     overflow-y: auto;
     padding: var(--space-4);
-    padding-bottom: var(--space-10);
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 16px));
   }
   .records-detail-mobile-back {
     display: inline-flex;
@@ -2630,7 +2644,7 @@ html:not(.is-ready) .patient-app .patient-footer {
 
 .records-vitals-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: var(--space-2);
   margin: var(--space-3) 0;
 }
@@ -3015,18 +3029,21 @@ html:not(.is-ready) .patient-app .patient-footer {
    IMPECCABLE PHASE 1: BOOKING FLOW ACCESSIBILITY & CRAFT POLISH
    (18px body / >=16px labels & inputs / >=44x44px touch / WCAG AA)
    ============================================================ */
-body.patient-booking-page {
+body.patient-booking-page,
+body.patient-records-page {
   font-size: 18px;
   line-height: 1.6;
   color: var(--text-primary);
 }
 
-body.patient-booking-page .portal-page-header__title {
+body.patient-booking-page .portal-page-header__title,
+body.patient-records-page .portal-page-header__title {
   font-size: clamp(24px, 3vw, 32px);
   line-height: 1.25;
 }
 
-body.patient-booking-page .portal-page-header__subtitle {
+body.patient-booking-page .portal-page-header__subtitle,
+body.patient-records-page .portal-page-header__subtitle {
   font-size: 18px;
   color: #475569;
   line-height: 1.5;
@@ -3037,7 +3054,12 @@ body.patient-booking-page .header-toggle,
 body.patient-booking-page .header-user,
 body.patient-booking-page .btn-patient-logout,
 body.patient-booking-page .notif-bell-btn,
-body.patient-booking-page #patientNotifBtn {
+body.patient-booking-page #patientNotifBtn,
+body.patient-records-page .header-toggle,
+body.patient-records-page .header-user,
+body.patient-records-page .btn-patient-logout,
+body.patient-records-page .notif-bell-btn,
+body.patient-records-page #patientNotifBtn {
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
@@ -3045,31 +3067,36 @@ body.patient-booking-page #patientNotifBtn {
   justify-content: center;
 }
 
-body.patient-booking-page .patient-header__brand-mobile {
+body.patient-booking-page .patient-header__brand-mobile,
+body.patient-records-page .patient-header__brand-mobile {
   min-height: 44px;
   padding: 4px 6px;
 }
 
-body.patient-booking-page .patient-header__brand-sub {
+body.patient-booking-page .patient-header__brand-sub,
+body.patient-records-page .patient-header__brand-sub {
   font-size: 11px;
   color: #475569;
   white-space: nowrap;
 }
 
-body.patient-booking-page .patient-header__code-tag {
+body.patient-booking-page .patient-header__code-tag,
+body.patient-records-page .patient-header__code-tag {
   font-size: 14px;
   color: #475569;
 }
 
 /* Buttons & Form controls >= 44px, 16px+ */
-body.patient-booking-page .btn {
+body.patient-booking-page .btn,
+body.patient-records-page .btn {
   min-height: 46px;
   min-width: 44px;
   font-size: 16px;
   padding: 10px 20px;
 }
 
-body.patient-booking-page .form-label {
+body.patient-booking-page .form-label,
+body.patient-records-page .form-label {
   font-size: 16px;
   font-weight: 600;
   color: var(--text-primary);
@@ -3078,24 +3105,31 @@ body.patient-booking-page .form-label {
 
 body.patient-booking-page .form-input,
 body.patient-booking-page .form-select,
-body.patient-booking-page .form-textarea {
+body.patient-booking-page .form-textarea,
+body.patient-records-page .form-input,
+body.patient-records-page .form-select,
+body.patient-records-page .form-textarea {
   font-size: 16px;
   min-height: 48px;
   color: var(--text-primary);
 }
 
 body.patient-booking-page .form-input::placeholder,
-body.patient-booking-page .form-textarea::placeholder {
+body.patient-booking-page .form-textarea::placeholder,
+body.patient-records-page .form-input::placeholder,
+body.patient-records-page .form-textarea::placeholder {
   color: #475569;
   opacity: 1;
 }
 
-body.patient-booking-page .form-hint {
+body.patient-booking-page .form-hint,
+body.patient-records-page .form-hint {
   font-size: 15px;
   color: #475569;
 }
 
-body.patient-booking-page .form-error {
+body.patient-booking-page .form-error,
+body.patient-records-page .form-error {
   font-size: 16px;
   font-weight: 600;
   color: #B91C1C;
@@ -3105,8 +3139,118 @@ body.patient-booking-page .form-error {
   margin-top: 6px;
 }
 
-body.patient-booking-page .form-error:empty {
+body.patient-booking-page .form-error:empty,
+body.patient-records-page .form-error:empty {
   display: none;
+}
+
+body.patient-records-page .badge-danger {
+  color: #B91C1C;
+  background-color: #FEE2E2;
+  font-size: 14px;
+}
+
+body.patient-records-page .badge-warning {
+  color: #92400E;
+  background-color: #FEF3C7;
+  font-size: 14px;
+}
+
+body.patient-records-page .badge-success {
+  color: #166534;
+  background-color: #DCFCE7;
+  font-size: 14px;
+}
+
+body.patient-records-page .badge-info,
+body.patient-records-page .badge-primary {
+  font-size: 14px;
+}
+
+body.patient-records-page .records-privacy-note {
+  font-size: 15px;
+  color: #1E40AF;
+}
+
+body.patient-records-page .records-filter-bar {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body.patient-records-page .records-filter-bar > *,
+.records-filter-field,
+.records-filter-field > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body.patient-records-page .booking-search-wrap {
+  min-width: 0 !important;
+  width: 100%;
+  max-width: 100%;
+}
+
+body.patient-records-page .records-health-tags .badge {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+
+body.patient-records-page .records-layout > *,
+body.patient-records-page .records-detail-panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 900px) {
+  body.patient-records-page .records-filter-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  body.patient-records-page .records-filter-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+body.patient-records-page .records-visit-card {
+  min-height: 48px;
+}
+
+body.patient-records-page .records-visit-card__date,
+body.patient-records-page .records-visit-card__meta {
+  font-size: 15px;
+  color: #475569;
+}
+
+body.patient-records-page .records-visit-card__diag {
+  font-size: 18px;
+}
+
+body.patient-records-page .records-section__title {
+  font-size: 18px;
+}
+
+body.patient-records-page .records-vital-box__label {
+  font-size: 14px;
+  color: #475569;
+}
+
+body.patient-records-page .records-vital-box__value {
+  font-size: 17px;
+}
+
+body.patient-records-page .patient-footer__links a,
+body.patient-records-page .patient-bottom-nav__item {
+  min-height: 44px;
+  font-size: 14px;
 }
 
 /* Stepper: clickable completed steps + readable mobile labels */

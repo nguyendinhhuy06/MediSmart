@@ -240,6 +240,34 @@ function renderVisitList() {
     const listArea = document.getElementById('recordsListArea');
     if (!listArea) return;
 
+    const dateErrEl = document.getElementById('recordsDateError');
+    const fromEl = document.getElementById('recordFromDate');
+    const toEl = document.getElementById('recordToDate');
+    if (state.fromDate && state.toDate && state.fromDate > state.toDate) {
+        if (dateErrEl) {
+            dateErrEl.textContent = 'Ngày bắt đầu ("Từ ngày") không thể sau ngày kết thúc ("Đến ngày"). Vui lòng chọn lại khoảng thời gian.';
+        }
+        fromEl?.setAttribute('aria-invalid', 'true');
+        toEl?.setAttribute('aria-invalid', 'true');
+        renderEmptyState(listArea, {
+            icon: 'calendar-x',
+            title: 'Khoảng ngày lọc chưa hợp lệ',
+            description: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.',
+            actionText: 'Đặt lại ngày',
+            onAction: () => {
+                state.fromDate = '';
+                state.toDate = '';
+                if (fromEl) fromEl.value = '';
+                if (toEl) toEl.value = '';
+                renderVisitList();
+            }
+        });
+        return;
+    }
+    if (dateErrEl) dateErrEl.textContent = '';
+    fromEl?.removeAttribute('aria-invalid');
+    toEl?.removeAttribute('aria-invalid');
+
     if (state.records.length === 0) {
         renderEmptyState(listArea, {
             icon: 'file-text',
@@ -324,7 +352,7 @@ function renderVisitList() {
     listArea.querySelectorAll('[data-record-appt-id]').forEach(btn => {
         btn.addEventListener('click', async () => {
             const apptId = Number(btn.dataset.recordApptId);
-            await openRecordDetail(apptId);
+            await openRecordDetail(apptId, btn);
         });
     });
 
@@ -334,7 +362,31 @@ function renderVisitList() {
     });
 }
 
-async function openRecordDetail(appointmentId) {
+let lastDetailApptId = null;
+
+function closeMobileDetailPanel() {
+    const panel = document.getElementById('recordsDetailPanel');
+    state.mobileDetailOpen = false;
+    panel?.classList.remove('is-mobile-open');
+    if (lastDetailApptId !== null) {
+        const trigger = document.querySelector(`[data-record-appt-id="${lastDetailApptId}"]`);
+        if (trigger && typeof trigger.focus === 'function') {
+            trigger.focus();
+        }
+    }
+}
+
+if (typeof document !== 'undefined') {
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.mobileDetailOpen) {
+            e.preventDefault();
+            closeMobileDetailPanel();
+        }
+    });
+}
+
+async function openRecordDetail(appointmentId, triggerEl = null) {
+    lastDetailApptId = appointmentId;
     const detailArea = document.getElementById('recordsDetailPanel');
     if (detailArea) renderSkeleton(detailArea, 2);
 
@@ -347,6 +399,9 @@ async function openRecordDetail(appointmentId) {
         state.mobileDetailOpen = true;
         renderVisitList();
         renderDetailPanel();
+        if (window.innerWidth < 1024) {
+            setTimeout(() => document.getElementById('btnCloseMobileDetail')?.focus(), 30);
+        }
     } catch (err) {
         state.accessDeniedOrNotFound = true;
         renderUnifiedForbiddenOrNotFound();
@@ -373,7 +428,13 @@ function renderDetailPanel() {
     const panel = document.getElementById('recordsDetailPanel');
     if (!panel) return;
 
-    panel.classList.toggle('is-mobile-open', state.mobileDetailOpen && Boolean(state.selectedRecord));
+    const isMobileOpen = state.mobileDetailOpen && Boolean(state.selectedRecord);
+    if (isMobileOpen) {
+        const sosBar = document.querySelector('.portal-sos-bar');
+        const sosBottom = sosBar ? Math.max(0, Math.round(sosBar.getBoundingClientRect().bottom)) : 138;
+        panel.style.setProperty('--records-mobile-top', `${sosBottom}px`);
+    }
+    panel.classList.toggle('is-mobile-open', isMobileOpen);
 
     if (!state.selectedRecord) {
         renderEmptyState(panel, {
@@ -402,32 +463,32 @@ function renderDetailPanel() {
 
     // Đơn thuốc
     let prescriptionHtml = `
-        <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 0;">
+        <p style="font-size: 16px; color: #475569; margin: 0;">
             Lượt khám này không có chỉ định đơn thuốc.
         </p>
     `;
     if (rec.prescription) {
         const p = rec.prescription;
         prescriptionHtml = `
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: var(--space-3); font-size: var(--font-size-xs); color: var(--text-secondary);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: var(--space-3); font-size: 16px; color: #475569;">
                 <span>Mã đơn: <strong>${escapeHtml(p.code)}</strong> • Thời gian dùng: <strong>${p.daysOfSupply} ngày</strong></span>
                 ${renderDispenseBadge(p.dispenseStatus)}
             </div>
             <div class="records-med-list">
                 ${(p.medicines || []).map((m, idx) => `
                     <div class="records-med-item">
-                        <div class="records-med-item__top">
+                        <div class="records-med-item__top" style="font-size: 17px;">
                             <strong>${idx + 1}. ${escapeHtml(m.name)} ${escapeHtml(m.strength || '')}</strong>
                             <span class="badge badge-primary">${m.quantity} ${escapeHtml(m.unit)} • ${m.days || p.daysOfSupply} ngày</span>
                         </div>
-                        <div style="font-size: var(--font-size-xs); color: var(--text-secondary);">
+                        <div style="font-size: 16px; color: #334155;">
                             <strong>Liều dùng:</strong> ${escapeHtml(m.dosage || '')} — <strong>Cách dùng:</strong> ${escapeHtml(m.frequency || '')}
                         </div>
                     </div>
                 `).join('')}
             </div>
             ${p.instructions ? `
-                <div style="margin-top: var(--space-3); font-size: var(--font-size-xs); color: var(--text-secondary); background-color: var(--bg); padding: var(--space-3); border-radius: var(--radius-md);">
+                <div style="margin-top: var(--space-3); font-size: 16px; color: #334155; background-color: var(--bg); padding: var(--space-3); border-radius: var(--radius-md);">
                     <strong>Lời dặn dùng thuốc:</strong> ${escapeHtml(p.instructions)}
                 </div>
             ` : ''}
@@ -506,8 +567,8 @@ function renderDetailPanel() {
         <!-- 1. Thông tin khám -->
         <section class="records-section" aria-label="Thông tin khám bệnh">
             <h3 class="records-section__title">1. Thông tin khám & Dấu hiệu sinh tồn</h3>
-            <p style="font-size: var(--font-size-sm); margin: 0 0 6px 0;"><strong>Lý do khám:</strong> ${escapeHtml(rec.reason || '')}</p>
-            <p style="font-size: var(--font-size-sm); margin: 0 0 6px 0;"><strong>Triệu chứng:</strong> ${escapeHtml(rec.symptoms || '')}</p>
+            <p style="font-size: 17px; margin: 0 0 8px 0;"><strong>Lý do khám:</strong> ${escapeHtml(rec.reason || '')}</p>
+            <p style="font-size: 17px; margin: 0 0 8px 0;"><strong>Triệu chứng:</strong> ${escapeHtml(rec.symptoms || '')}</p>
 
             <div class="records-vitals-grid">
                 <div class="records-vital-box">
@@ -532,8 +593,8 @@ function renderDetailPanel() {
                 </div>
             </div>
 
-            <p style="font-size: var(--font-size-sm); margin: 8px 0 6px 0;"><strong>Khám lâm sàng & Kết luận:</strong> ${escapeHtml(rec.clinicalNotes || '')}</p>
-            <p style="font-size: var(--font-size-sm); margin: 0;"><strong>Hướng xử trí & Dặn dò:</strong> ${escapeHtml(rec.treatmentPlan || '')}</p>
+            <p style="font-size: 17px; margin: 10px 0 8px 0;"><strong>Khám lâm sàng & Kết luận:</strong> ${escapeHtml(rec.clinicalNotes || '')}</p>
+            <p style="font-size: 17px; margin: 0;"><strong>Hướng xử trí & Dặn dò:</strong> ${escapeHtml(rec.treatmentPlan || '')}</p>
             ${addendumsHtml}
         </section>
 
@@ -543,14 +604,14 @@ function renderDetailPanel() {
             ${prescriptionHtml}
         </section>
 
-        <!-- 3. Cận lâm sàng [S] -->
+        <!-- 3. Cận lâm sàng -->
         <section class="records-section" aria-label="Cận lâm sàng">
             <h3 class="records-section__title">
                 <span>3. Kết quả cận lâm sàng</span>
                 <span class="badge badge-secondary">Sắp có</span>
             </h3>
-            <p style="font-size: var(--font-size-xs); color: var(--text-muted); margin: 0;">
-                [S] Kết quả xét nghiệm và chẩn đoán hình ảnh trực tuyến đang được hoàn thiện – sắp có.
+            <p style="font-size: 16px; color: #475569; margin: 0;">
+                Kết quả xét nghiệm và chẩn đoán hình ảnh trực tuyến đang được phát triển. Hiện tại, bạn có thể nhận bản in trực tiếp tại quầy tiếp đón.
             </p>
         </section>
 
@@ -567,10 +628,7 @@ function renderDetailPanel() {
         window.print();
     });
 
-    document.getElementById('btnCloseMobileDetail')?.addEventListener('click', () => {
-        state.mobileDetailOpen = false;
-        panel.classList.remove('is-mobile-open');
-    });
+    document.getElementById('btnCloseMobileDetail')?.addEventListener('click', closeMobileDetailPanel);
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
