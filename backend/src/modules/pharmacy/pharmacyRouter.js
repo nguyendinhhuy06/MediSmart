@@ -11,6 +11,7 @@ import {
     getMedicineById,
     createMedicine,
     updateMedicine,
+    listAllMedicineBatches,
     listMedicineBatches,
     createMedicineBatch,
     listStockTransactions,
@@ -90,6 +91,12 @@ router.patch(
 );
 
 // 4. Lô thuốc & Sổ kho (medicine_batches & stock_transactions)
+router.get(
+    '/medicine-batches',
+    authenToken,
+    authorizeRoles('pharmacist', 'admin'),
+    listAllMedicineBatches
+);
 router.get(
     '/medicines/:id/batches',
     authenToken,

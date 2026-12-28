@@ -4,6 +4,7 @@ import {
     optionalAuthenToken,
     authorizeRoles
 } from '../../middlewares/authMiddleware.js';
+import { aiPublicRateLimiter } from '../../middlewares/rateLimitMiddleware.js';
 import {
     listClinicKnowledge,
     createClinicKnowledge,
@@ -41,8 +42,8 @@ router.patch(
 );
 
 // 2. Đồng ý sử dụng AI (ai_consents — hỗ trợ cả khách qua sessionKey và tài khoản đăng nhập)
-router.post('/ai/consents', optionalAuthenToken, createConsent);
-router.post('/ai/consents/:id/revoke', optionalAuthenToken, revokeConsent);
+router.post('/ai/consents', aiPublicRateLimiter, optionalAuthenToken, createConsent);
+router.post('/ai/consents/:id/revoke', aiPublicRateLimiter, optionalAuthenToken, revokeConsent);
 
 // 3. Hội thoại, tin nhắn, chuyển lễ tân & đặt lịch trực tiếp từ khung chat (kiểu Shopee)
 router.post(
@@ -57,12 +58,12 @@ router.get(
     authorizeRoles('receptionist', 'admin'),
     listStaffConversations
 );
-router.post('/ai/conversations', optionalAuthenToken, createConversation);
+router.post('/ai/conversations', aiPublicRateLimiter, optionalAuthenToken, createConversation);
 router.get('/ai/conversations', optionalAuthenToken, listConversations);
 router.get('/ai/conversations/:id/messages', optionalAuthenToken, listConversationMessages);
-router.post('/ai/conversations/:id/messages', optionalAuthenToken, sendMessage);
-router.post('/ai/conversations/:id/handoff', optionalAuthenToken, requestReceptionistHandoff);
-router.post('/ai/conversations/:id/book', optionalAuthenToken, bookAppointmentFromConversation);
+router.post('/ai/conversations/:id/messages', aiPublicRateLimiter, optionalAuthenToken, sendMessage);
+router.post('/ai/conversations/:id/handoff', aiPublicRateLimiter, optionalAuthenToken, requestReceptionistHandoff);
+router.post('/ai/conversations/:id/book', aiPublicRateLimiter, optionalAuthenToken, bookAppointmentFromConversation);
 
 // 4. Lễ tân tiếp quản, trao đổi trực tiếp và đóng phiên hỗ trợ
 router.post(

@@ -1,292 +1,157 @@
 /**
- * MediSmart - Trang Cảnh báo Kho Dược (Dược sĩ)
- * Tự động tổng hợp từ HSD, tồn kho, trạng thái thuốc, lô và đơn thuốc; chống trùng lặp.
+ * MediSmart - Trang Cảnh báo Kho Dược (Dược sĩ / Admin)
+ * Nối BE thật: tổng hợp cảnh báo từ GET /api/pharmacist/dashboard.
+ * Lô đã hết hạn còn tồn -> nút "Xuất hủy lô hết hạn" (xác nhận + bắt buộc lý do -> POST /api/stock-transactions txnType='dispose').
  */
 
 import { initStaffShell } from './staff-shell.js';
 import { api } from '../api.js';
 import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
+import { confirmDialog } from '../components/modal.js';
+import { promptReason } from '../components/reason-dialog.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
-import { escapeHtml, formatDate } from '../utils/helpers.js';
+import { escapeHtml, formatDate, formatNumber } from '../utils/helpers.js';
 
 const SEVERITY_MAP = {
-    critical: { label: 'Nguy hiểm (Critical)', variant: 'danger' },
-    warning: { label: 'Cần chú ý (Warning)', variant: 'warning' },
-    info: { label: 'Thông tin (Info)', variant: 'info' }
+    critical: { label: 'Nguy hiểm', variant: 'danger' },
+    warning: { label: 'Cần chú ý', variant: 'warning' },
+    info: { label: 'Thông tin', variant: 'info' }
 };
 
-const ALERT_STATUS_MAP = {
-    pending: { label: 'Chờ xử lý', variant: 'danger' },
-    acknowledged: { label: 'Đã tiếp nhận', variant: 'warning' },
-    resolved: { label: 'Đã hoàn thành', variant: 'success' }
-};
-
-let alertsState = [];
-let summaryState = {};
+let allAlerts = [];
 let dataTableInstance = null;
-let activeTrigger = null;
-let isMutating = false;
+const filterState = { q: '', type: 'all', severity: 'all' };
 
-const filterState = {
-    q: '',
-    type: 'all',
-    severity: 'all',
-    status: 'all'
-};
+function buildAlertsFromDashboard(data) {
+    const list = [];
 
-function formatVnDateTime(isoStr) {
-    if (!isoStr) return '—';
+    for (const b of data?.expiringOrExpiredBatches || []) {
+        const isExpired = Number(b.daysLeft) < 0;
+        list.push({
+            id: `batch_${b.id}`,
+            type: isExpired ? 'expired' : 'expiring',
+            typeLabel: isExpired ? 'Lô đã hết hạn' : 'Lô sắp hết hạn',
+            severity: isExpired ? 'critical' : Number(b.daysLeft) <= 30 ? 'warning' : 'info',
+            medicineName: `${b.medicineName} (${b.medicineCode})`,
+            batchId: b.id,
+            batchNo: b.batchNo,
+            qtyRemaining: Number(b.qtyRemaining || 0),
+            daysLeft: Number(b.daysLeft),
+            expiryDate: b.expiryDate,
+            message: isExpired
+                ? `Lô ${b.batchNo} đã hết hạn ${Math.abs(Number(b.daysLeft))} ngày (HSD ${formatDate(b.expiryDate)}), còn tồn ${formatNumber(b.qtyRemaining)}. BE đã tự chặn xuất cấp phát — cần xuất hủy qua sổ kho.`
+                : `Lô ${b.batchNo} còn ${b.daysLeft} ngày hết hạn (HSD ${formatDate(b.expiryDate)}), tồn ${formatNumber(b.qtyRemaining)}. Ưu tiên xuất theo FEFO.`
+        });
+    }
+
+    for (const m of data?.lowStockMedicines || []) {
+        const isZero = Number(m.usableStock) <= 0;
+        list.push({
+            id: `med_${m.id}`,
+            type: 'low_stock',
+            typeLabel: isZero ? 'Hết hàng khả dụng' : 'Tồn kho dưới định mức',
+            severity: isZero ? 'critical' : 'warning',
+            medicineName: `${m.name} (${m.code})`,
+            batchId: null,
+            batchNo: '—',
+            qtyRemaining: Number(m.usableStock || 0),
+            daysLeft: null,
+            expiryDate: null,
+            message: `Tồn khả dụng hiện còn ${formatNumber(m.usableStock)} (định mức tối thiểu: ${formatNumber(m.minStock)}). Cần lập phiếu nhập lô mới.`
+        });
+    }
+
+    return list;
+}
+
+async function handleDisposeExpiredBatch(item, btn) {
+    const ok = await confirmDialog({
+        title: `Xác nhận xuất hủy lô hết hạn ${item.batchNo}`,
+        message: `Bạn chuẩn bị xuất hủy toàn bộ ${formatNumber(item.qtyRemaining)} đơn vị tồn kho của lô hết hạn ${item.batchNo} (${item.medicineName}). Giao dịch sẽ ghi vào sổ kho stock_transactions (không thể xóa).`,
+        confirmText: 'Tiếp tục nhập lý do',
+        type: 'danger'
+    });
+    if (!ok) return;
+
+    const reason = await promptReason({
+        title: `Lý do xuất hủy lô ${item.batchNo}`,
+        message: 'Bắt buộc nhập lý do xuất hủy lô thuốc hết hạn:',
+        placeholder: 'Ví dụ: Hủy lô hết hạn theo biên bản kiểm kê tháng...',
+        confirmText: 'Xác nhận xuất hủy'
+    });
+    if (!reason) return;
+
+    if (btn) btn.disabled = true;
     try {
-        return new Intl.DateTimeFormat('vi-VN', {
-            timeZone: 'Asia/Ho_Chi_Minh',
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-        }).format(new Date(isoStr));
-    } catch (e) {
-        return formatDate(isoStr);
+        await api.post('/stock-transactions', {
+            batchId: Number(item.batchId),
+            txnType: 'dispose',
+            qtyDelta: -Number(item.qtyRemaining),
+            reason
+        });
+        Toast.success(`Đã xuất hủy thành công lô hết hạn ${item.batchNo}.`);
+        await loadAlerts();
+    } catch (err) {
+        Toast.error(err?.message || 'Không thể xuất hủy lô thuốc.');
+        if (btn) btn.disabled = false;
     }
 }
 
-function closeDrawer() {
-    document.getElementById('alDrawerBackdrop')?.remove();
-    document.getElementById('alDrawerPanel')?.remove();
-    if (activeTrigger && typeof activeTrigger.focus === 'function') {
-        activeTrigger.focus();
-    }
-    activeTrigger = null;
+function applyFilters() {
+    const q = filterState.q.trim().toLowerCase();
+    const filtered = allAlerts.filter((a) => {
+        if (filterState.type !== 'all' && a.type !== filterState.type) return false;
+        if (filterState.severity !== 'all' && a.severity !== filterState.severity) return false;
+        if (q) {
+            return (
+                String(a.medicineName).toLowerCase().includes(q) ||
+                String(a.batchNo).toLowerCase().includes(q) ||
+                String(a.message).toLowerCase().includes(q)
+            );
+        }
+        return true;
+    });
+    dataTableInstance?.setData(filtered);
 }
 
-function openAlertDetailDrawer(alertItem, triggerEl) {
-    closeDrawer();
-    isMutating = false;
-    activeTrigger = triggerEl || document.activeElement;
-
-    const backdrop = document.createElement('div');
-    backdrop.id = 'alDrawerBackdrop';
-    backdrop.className = 'admin-drawer-backdrop show';
-
-    const panel = document.createElement('aside');
-    panel.id = 'alDrawerPanel';
-    panel.className = 'admin-form-drawer show';
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-modal', 'true');
-    panel.setAttribute('aria-labelledby', 'alDetailTitle');
-
-    const notes = Array.isArray(alertItem.notes) ? alertItem.notes.slice().reverse() : [];
-    const needsBatchLock = alertItem.type === 'expired' && alertItem.batchId && !alertItem.exportLocked;
-
-    panel.innerHTML = `
-        <div class="admin-drawer-header">
-            <div>
-                <h3 class="admin-drawer-title" id="alDetailTitle">Chi tiết cảnh báo ${escapeHtml(alertItem.code)}</h3>
-                <p class="admin-drawer-subtitle">${escapeHtml(alertItem.typeLabel)} • ${escapeHtml(formatVnDateTime(alertItem.createdAt))}</p>
-            </div>
-            <button type="button" class="btn-icon" id="alDrawerCloseBtn" aria-label="Đóng chi tiết cảnh báo">
-                <i data-lucide="x" style="width:18px;height:18px;"></i>
-            </button>
-        </div>
-
-        <div class="admin-drawer-body" style="display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--font-size-sm);">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span>${renderStatusBadge(alertItem.severity, { customMap: SEVERITY_MAP })}</span>
-                <span>${renderStatusBadge(alertItem.status, { customMap: ALERT_STATUS_MAP })}</span>
-            </div>
-
-            <div style="background:var(--border-light);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);display:grid;grid-template-columns:120px 1fr;gap:6px;">
-                <span class="text-muted">Mã cảnh báo:</span><strong>${escapeHtml(alertItem.code)}</strong>
-                <span class="text-muted">Loại cảnh báo:</span><strong>${escapeHtml(alertItem.typeLabel)}</strong>
-                <span class="text-muted">Thuốc / Đơn:</span><strong>${escapeHtml(alertItem.medicineName || '—')}</strong>
-                <span class="text-muted">Mã lô:</span><span>${escapeHtml(alertItem.batchCode || 'Không áp dụng')}</span>
-                <span class="text-muted">Người xử lý:</span><span>${escapeHtml(alertItem.handledBy || 'Chưa tiếp nhận')}</span>
-            </div>
-
-            <div style="background:${alertItem.severity === 'critical' ? 'var(--danger-light)' : 'var(--warning-light)'};border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);">
-                <strong>Nội dung cảnh báo:</strong>
-                <div style="margin-top:4px;">${escapeHtml(alertItem.message)}</div>
-            </div>
-
-            ${needsBatchLock ? `
-                <div style="background:var(--danger-light);border:1px solid var(--danger);border-radius:var(--radius-md);padding:var(--space-3);">
-                    <div style="color:var(--danger);font-weight:600;margin-bottom:6px;">Lô hết hạn vẫn đang được phép xuất!</div>
-                    <div style="font-size:12px;margin-bottom:8px;">Theo quy tắc an toàn, cần khóa xuất lô trước khi đánh dấu hoàn thành cảnh báo này.</div>
-                    <button type="button" class="btn btn-danger btn-sm" id="alLockExpiredBatchBtn" style="min-height:40px;">Khóa xuất lô ${escapeHtml(alertItem.batchCode)}</button>
-                </div>
-            ` : ''}
-
-            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                ${alertItem.status === 'pending' ? `
-                    <button type="button" class="btn btn-outline" id="alAckBtn" style="min-height:44px;">Đánh dấu đã tiếp nhận</button>
-                ` : ''}
-                ${alertItem.status !== 'resolved' ? `
-                    <button type="button" class="btn btn-primary" id="alResolveBtn" style="min-height:44px;">Đánh dấu hoàn thành</button>
-                ` : ''}
-                <a href="${escapeHtml(alertItem.targetPage || 'medicines.html')}" class="btn btn-outline" style="min-height:44px;">Mở trang liên quan →</a>
-            </div>
-
-            <div id="alDrawerError" class="form-error" role="alert"></div>
-
-            <div style="border-top:1px solid var(--border);padding-top:var(--space-3);">
-                <form id="alNoteForm" style="display:flex;flex-direction:column;gap:8px;">
-                    <label for="alNoteInput" class="form-label" style="margin:0;">Thêm ghi chú xử lý</label>
-                    <div style="display:flex;gap:8px;">
-                        <input type="text" id="alNoteInput" class="form-input" placeholder="Nhập hướng xử lý, biên bản kiểm kê..." style="min-height:44px;flex:1;">
-                        <button type="submit" class="btn btn-outline" id="alSaveNoteBtn" style="min-height:44px;white-space:nowrap;">Lưu ghi chú</button>
-                    </div>
-                </form>
-
-                <div style="margin-top:var(--space-3);">
-                    <div class="text-muted" style="font-size:11px;font-weight:600;margin-bottom:6px;">LỊCH SỬ GHI CHÚ (${notes.length})</div>
-                    ${notes.length ? `
-                        <div style="display:flex;flex-direction:column;gap:6px;" id="alNotesList">
-                            ${notes.map(n => `
-                                <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 10px;">
-                                    <div>${escapeHtml(n.text)}</div>
-                                    <div class="text-muted" style="font-size:11px;margin-top:4px;">${escapeHtml(n.staffName || 'Dược sĩ')} • ${escapeHtml(formatVnDateTime(n.at))}</div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    ` : '<div class="text-muted" style="font-size:12px;">Chưa có ghi chú xử lý nào.</div>'}
-                </div>
-            </div>
-        </div>
-    `;
-
-    document.body.appendChild(backdrop);
-    document.body.appendChild(panel);
-    refreshIcons();
-
-    backdrop.addEventListener('click', closeDrawer);
-    panel.querySelector('#alDrawerCloseBtn')?.addEventListener('click', closeDrawer);
-
-    const errEl = panel.querySelector('#alDrawerError');
-
-    const runAction = async (action, note = '') => {
-        if (isMutating) return;
-        isMutating = true;
-        if (errEl) errEl.textContent = '';
-        try {
-            const res = await api.patch(`/pharmacy/alerts/${encodeURIComponent(alertItem.key)}`, { action, note });
-            Toast.success(res.message || 'Đã cập nhật cảnh báo.');
-            isMutating = false;
-            await loadAlerts();
-            if (res.data) openAlertDetailDrawer(res.data);
-        } catch (err) {
-            if (errEl) errEl.textContent = err?.message || 'Không thể xử lý cảnh báo.';
-        } finally {
-            isMutating = false;
-        }
-    };
-
-    panel.querySelector('#alAckBtn')?.addEventListener('click', () => runAction('acknowledge'));
-    panel.querySelector('#alResolveBtn')?.addEventListener('click', () => runAction('resolve'));
-
-    panel.querySelector('#alLockExpiredBatchBtn')?.addEventListener('click', async () => {
-        if (isMutating) return;
-        isMutating = true;
-        if (errEl) errEl.textContent = '';
-        try {
-            const res = await api.post(`/pharmacy/batches/${alertItem.batchId}/lock-export`, {});
-            Toast.success(res.message || 'Đã khóa xuất lô hết hạn.');
-            isMutating = false;
-            await loadAlerts();
-            const refreshed = alertsState.find(a => a.key === alertItem.key);
-            if (refreshed) openAlertDetailDrawer(refreshed);
-        } catch (err) {
-            if (errEl) errEl.textContent = err?.message || 'Không thể khóa xuất lô.';
-        } finally {
-            isMutating = false;
-        }
-    });
-
-    panel.querySelector('#alNoteForm')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const txt = panel.querySelector('#alNoteInput')?.value.trim();
-        if (!txt) {
-            if (errEl) errEl.textContent = 'Vui lòng nhập nội dung ghi chú.';
-            return;
-        }
-        runAction('note', txt);
-    });
-
-    panel.querySelector('#alDrawerCloseBtn')?.focus();
-}
-
-function renderShellAndFilters() {
+function renderShell() {
     const root = document.getElementById('pharmacyAlertsRoot');
     if (!root) return;
 
     root.innerHTML = `
-        <section class="al-header">
+        <section style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--space-4);">
             <div>
-                <h2>Cảnh báo Kho Dược</h2>
-                <p class="text-muted" style="margin:0;font-size:var(--font-size-sm);">Cảnh báo được tổng hợp tự động từ hạn sử dụng, tồn kho, trạng thái thuốc, lô và đơn thuốc.</p>
+                <h2 style="margin:0;">Cảnh báo Kho Dược</h2>
+                <p class="text-muted" style="margin:4px 0 0;font-size:13px;">Tổng hợp trực tiếp lô hết hạn, lô sắp hết hạn và thuốc dưới định mức tồn kho.</p>
             </div>
-            <button type="button" class="btn btn-outline" id="alRefreshBtn" style="min-height:44px;">
-                <i data-lucide="refresh-cw" style="width:16px;height:16px;"></i>
-                <span>Làm mới</span>
-            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="alRefreshBtn">Làm mới</button>
         </section>
 
-        <section class="al-kpi-grid" aria-label="Tổng quan cảnh báo">
-            <div class="al-kpi-card">
-                <div class="al-kpi-label">Tổng cảnh báo</div>
-                <div class="al-kpi-val" id="alSumTotal">0</div>
-            </div>
-            <div class="al-kpi-card">
-                <div class="al-kpi-label">Nguy hiểm (Critical)</div>
-                <div class="al-kpi-val" id="alSumCritical" style="color:var(--danger);">0</div>
-            </div>
-            <div class="al-kpi-card">
-                <div class="al-kpi-label">Cần chú ý (Warning)</div>
-                <div class="al-kpi-val" id="alSumWarning" style="color:var(--warning);">0</div>
-            </div>
-            <div class="al-kpi-card">
-                <div class="al-kpi-label">Chờ xử lý</div>
-                <div class="al-kpi-val" id="alSumPending" style="color:var(--primary);">0</div>
-            </div>
-        </section>
-
-        <section class="al-card">
-            <div class="al-filters">
-                <div class="form-group" style="margin:0;">
+        <section class="admin-datatable" style="padding:var(--space-4);">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:var(--space-4);">
+                <div class="form-group" style="margin:0;flex:1;min-width:200px;">
                     <label for="alSearchInput" class="form-label">Tìm kiếm</label>
-                    <input type="text" id="alSearchInput" class="form-input" placeholder="Mã cảnh báo, tên thuốc, mã lô...">
+                    <input type="text" id="alSearchInput" class="form-input" placeholder="Tên thuốc, mã lô...">
                 </div>
                 <div class="form-group" style="margin:0;">
-                    <label for="alTypeFilter" class="form-label">Nhóm cảnh báo</label>
+                    <label for="alTypeFilter" class="form-label">Loại cảnh báo</label>
                     <select id="alTypeFilter" class="form-select">
-                        <option value="all">Tất cả nhóm</option>
-                        <option value="expiring_soon">Thuốc sắp hết hạn</option>
-                        <option value="expired">Thuốc đã hết hạn</option>
-                        <option value="low_stock">Thuốc sắp hết tồn kho</option>
-                        <option value="out_of_stock">Thuốc hết tồn kho</option>
-                        <option value="batch_issue">Lô thuốc có vấn đề</option>
-                        <option value="rx_unavailable">Đơn thuốc không thể cấp phát</option>
+                        <option value="all">Tất cả loại</option>
+                        <option value="expired">Lô đã hết hạn</option>
+                        <option value="expiring">Lô sắp hết hạn</option>
+                        <option value="low_stock">Tồn kho thấp</option>
                     </select>
                 </div>
                 <div class="form-group" style="margin:0;">
                     <label for="alSeverityFilter" class="form-label">Mức độ</label>
                     <select id="alSeverityFilter" class="form-select">
                         <option value="all">Tất cả mức độ</option>
-                        <option value="critical">Critical</option>
-                        <option value="warning">Warning</option>
-                        <option value="info">Info</option>
-                    </select>
-                </div>
-                <div class="form-group" style="margin:0;">
-                    <label for="alStatusFilter" class="form-label">Trạng thái xử lý</label>
-                    <select id="alStatusFilter" class="form-select">
-                        <option value="all">Tất cả trạng thái</option>
-                        <option value="pending">Chờ xử lý</option>
-                        <option value="acknowledged">Đã tiếp nhận</option>
-                        <option value="resolved">Đã hoàn thành</option>
+                        <option value="critical">Nguy hiểm</option>
+                        <option value="warning">Cần chú ý</option>
+                        <option value="info">Thông tin</option>
                     </select>
                 </div>
                 <button type="button" class="btn btn-outline" id="alClearFiltersBtn">Xóa lọc</button>
@@ -295,125 +160,104 @@ function renderShellAndFilters() {
         </section>
     `;
 
-    const tableWrap = document.getElementById('alTableWrap');
+    const wrap = document.getElementById('alTableWrap');
     dataTableInstance = new DataTable({
-        container: tableWrap,
+        container: wrap,
         searchable: false,
-        pageSize: 10,
-        emptyTitle: 'Không có cảnh báo phù hợp',
-        emptyDescription: 'Kho dược hiện đang ổn định theo điều kiện lọc.',
+        pageSize: 12,
+        emptyTitle: 'Không có cảnh báo kho nào',
+        emptyDescription: 'Tồn kho và hạn sử dụng các lô thuốc hiện đang an toàn.',
         columns: [
             {
-                key: 'code',
-                label: 'Mã & Thời gian',
-                render: (_v, row) => `<strong>${escapeHtml(row.code)}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(formatVnDateTime(row.createdAt))}</div>`
+                key: 'severity',
+                label: 'Mức độ',
+                render: (v) => renderStatusBadge(v, { customMap: SEVERITY_MAP })
             },
             {
                 key: 'typeLabel',
                 label: 'Loại cảnh báo',
-                render: (_v, row) => escapeHtml(row.typeLabel)
+                render: (v) => `<strong>${escapeHtml(v)}</strong>`
             },
             {
                 key: 'medicineName',
-                label: 'Thuốc / Lô',
-                render: (_v, row) => `<strong>${escapeHtml(row.medicineName || '—')}</strong>${row.batchCode ? `<div class="text-muted" style="font-size:11px;">Lô: ${escapeHtml(row.batchCode)}</div>` : ''}`
+                label: 'Thuốc & Lô',
+                render: (_v, r) => `<div><strong>${escapeHtml(r.medicineName)}</strong></div><div class="text-muted" style="font-size:12px;">Lô: ${escapeHtml(r.batchNo)}</div>`
             },
             {
                 key: 'message',
                 label: 'Nội dung',
-                render: (_v, row) => `<div style="max-width:260px;">${escapeHtml(row.message)}</div>`
+                render: (v) => `<span style="font-size:13px;">${escapeHtml(v)}</span>`
             },
             {
-                key: 'severity',
-                label: 'Mức độ',
-                render: (_v, row) => renderStatusBadge(row.severity, { customMap: SEVERITY_MAP })
-            },
-            {
-                key: 'status',
-                label: 'Trạng thái',
-                render: (_v, row) => renderStatusBadge(row.status, { customMap: ALERT_STATUS_MAP })
-            },
-            {
-                key: 'actions',
+                key: 'id',
                 label: 'Thao tác',
-                render: (_v, row) => `<button type="button" class="btn btn-sm btn-primary al-btn-detail" data-al-key="${escapeHtml(row.key)}" style="white-space:nowrap;">Xử lý</button>`
+                render: (_v, r) => {
+                    if (r.type === 'expired' && r.batchId && r.qtyRemaining > 0) {
+                        return `<button type="button" class="btn btn-sm btn-danger al-btn-dispose" data-alert-id="${escapeHtml(r.id)}" style="white-space:nowrap;">Xuất hủy lô</button>`;
+                    }
+                    if (r.type === 'low_stock') {
+                        return `<a href="batches.html" class="btn btn-sm btn-outline" style="white-space:nowrap;">Nhập lô mới</a>`;
+                    }
+                    return `<a href="batches.html" class="btn btn-sm btn-outline" style="white-space:nowrap;">Xem lô</a>`;
+                }
             }
         ]
     });
 
-    tableWrap?.addEventListener('click', (e) => {
-        const btn = e.target.closest('.al-btn-detail');
+    wrap?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.al-btn-dispose');
         if (!btn) return;
-        const found = alertsState.find(a => a.key === btn.getAttribute('data-al-key'));
-        if (found) openAlertDetailDrawer(found, btn);
+        const item = allAlerts.find((a) => a.id === btn.dataset.alertId);
+        if (item) handleDisposeExpiredBatch(item, btn);
     });
 
-    document.getElementById('alRefreshBtn')?.addEventListener('click', () => loadAlerts({ showToast: true }));
-    document.getElementById('alSearchInput')?.addEventListener('input', (e) => { filterState.q = e.target.value; loadAlerts(); });
-    document.getElementById('alTypeFilter')?.addEventListener('change', (e) => { filterState.type = e.target.value; loadAlerts(); });
-    document.getElementById('alSeverityFilter')?.addEventListener('change', (e) => { filterState.severity = e.target.value; loadAlerts(); });
-    document.getElementById('alStatusFilter')?.addEventListener('change', (e) => { filterState.status = e.target.value; loadAlerts(); });
+    document.getElementById('alRefreshBtn')?.addEventListener('click', loadAlerts);
+    document.getElementById('alSearchInput')?.addEventListener('input', (e) => {
+        filterState.q = e.target.value;
+        applyFilters();
+    });
+    document.getElementById('alTypeFilter')?.addEventListener('change', (e) => {
+        filterState.type = e.target.value;
+        applyFilters();
+    });
+    document.getElementById('alSeverityFilter')?.addEventListener('change', (e) => {
+        filterState.severity = e.target.value;
+        applyFilters();
+    });
     document.getElementById('alClearFiltersBtn')?.addEventListener('click', () => {
         filterState.q = '';
         filterState.type = 'all';
         filterState.severity = 'all';
-        filterState.status = 'all';
         document.getElementById('alSearchInput').value = '';
         document.getElementById('alTypeFilter').value = 'all';
         document.getElementById('alSeverityFilter').value = 'all';
-        document.getElementById('alStatusFilter').value = 'all';
-        loadAlerts();
+        applyFilters();
     });
-
     refreshIcons();
 }
 
-function updateSummary() {
-    const s = summaryState || {};
-    document.getElementById('alSumTotal').textContent = String(s.total ?? 0);
-    document.getElementById('alSumCritical').textContent = String(s.criticalCount ?? 0);
-    document.getElementById('alSumWarning').textContent = String(s.warningCount ?? 0);
-    document.getElementById('alSumPending').textContent = String(s.pendingCount ?? 0);
-}
-
-async function loadAlerts({ showToast = false } = {}) {
+async function loadAlerts() {
     try {
-        const params = new URLSearchParams();
-        if (filterState.q.trim()) params.set('q', filterState.q.trim());
-        if (filterState.type !== 'all') params.set('type', filterState.type);
-        if (filterState.severity !== 'all') params.set('severity', filterState.severity);
-        if (filterState.status !== 'all') params.set('status', filterState.status);
-
-        const res = await api.get(`/pharmacy/alerts?${params.toString()}`);
-        alertsState = Array.isArray(res.data) ? res.data : [];
-        summaryState = res.summary || {};
-        updateSummary();
-        dataTableInstance?.setData(alertsState);
-        if (showToast) Toast.success('Đã làm mới danh sách cảnh báo.');
+        const res = await api.get('/pharmacist/dashboard');
+        allAlerts = buildAlertsFromDashboard(res?.data || {});
+        applyFilters();
     } catch (err) {
-        dataTableInstance?.setError(err?.message || 'Không thể tải danh sách cảnh báo.');
+        dataTableInstance?.setError(err?.message || 'Không thể tải danh sách cảnh báo kho.');
     }
 }
-
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.getElementById('alDrawerPanel')) {
-        closeDrawer();
-    }
-});
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const shell = initStaffShell({ allowedRoles: ['pharmacist'], activePage: 'pharmacy-alerts' });
+    const shell = await initStaffShell({ allowedRoles: ['pharmacist', 'admin'], activePage: 'pharmacy-alerts' });
     if (!shell) return;
     const root = document.getElementById('pharmacyAlertsRoot');
     if (root) renderSkeleton(root, 4);
-
     try {
-        renderShellAndFilters();
+        renderShell();
         await loadAlerts();
     } catch (err) {
         if (root) {
             renderErrorState(root, {
-                message: err?.message || 'Không thể khởi tạo trang Cảnh báo kho.',
+                message: err?.message || 'Không thể khởi tạo trang Cảnh báo Kho.',
                 onRetry: () => window.location.reload()
             });
         }

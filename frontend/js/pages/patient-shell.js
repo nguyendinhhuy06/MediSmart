@@ -11,6 +11,8 @@ import { api } from '../api.js';
 import { requireAuth, getUserDisplay, logout } from '../auth.js';
 import { initApp, refreshIcons } from '../app.js';
 import { confirmDialog, openModal } from '../components/modal.js';
+import { openAiChatPanel, ensureAiFloatingLauncher } from '../components/ai-chat-panel.js';
+import { openSosRequestModal } from '../components/sos-request-modal.js';
 import { escapeHtml } from '../utils/helpers.js';
 
 let shellInitialized = false;
@@ -23,7 +25,7 @@ let shellInitialized = false;
  */
 export async function initPatientShell({ activePage = '' } = {}) {
     // 1. Auth Guard: chưa đăng nhập -> login; khác role 'patient' -> chặn & điều hướng
-    if (!requireAuth(['patient'])) {
+    if (!(await requireAuth(['patient']))) {
         return false;
     }
 
@@ -49,8 +51,11 @@ export async function initPatientShell({ activePage = '' } = {}) {
         });
     });
 
-    // 5. Gắn chuông thông báo & các sự kiện chung (Dropdown tài khoản, Đăng xuất, Trợ lý AI nếu có)
+    // 5. Gắn chuông thông báo, nút mở Trợ lý AI, nút gửi SOS & các sự kiện chung
     ensureNotificationBell();
+    ensureMobileAiHeaderButton();
+    ensureAiFloatingLauncher();
+    ensurePortalSosFormButton();
     bindCommonEvents();
 
     // 6. Tải cấu hình clinic_settings và thông báo qua lớp API tập trung
@@ -103,6 +108,36 @@ function markActiveNavigation(activePage) {
     });
 }
 
+function ensurePortalSosFormButton() {
+    const actions = document.querySelector('.portal-sos-bar__actions');
+    if (!actions || document.getElementById('portalSosFormBtn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'portalSosFormBtn';
+    btn.className = 'portal-sos-btn portal-sos-btn--clinic';
+    btn.textContent = 'Gửi yêu cầu SOS';
+    btn.addEventListener('click', () => openSosRequestModal({ triggerEl: btn }));
+    actions.appendChild(btn);
+}
+
+function ensureMobileAiHeaderButton() {
+    if (document.getElementById('btnQuickAi') || document.getElementById('mobileAiHeaderBtn')) return;
+    const headerRight = document.querySelector('.patient-header__right');
+    if (!headerRight) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'mobileAiHeaderBtn';
+    btn.className = 'ai-mobile-header-btn';
+    btn.setAttribute('aria-label', 'Mở Trợ lý AI Y Tế');
+    btn.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+        <span class="ai-mobile-header-btn__text">Trợ lý AI</span>
+    `;
+    btn.addEventListener('click', () => openAiChatPanel(btn));
+    headerRight.insertBefore(btn, headerRight.firstChild);
+}
+
 function ensureNotificationBell() {
     const headerRight = document.querySelector('.patient-header__right');
     if (!headerRight || document.getElementById('patientNotifBtn')) return;
@@ -137,8 +172,9 @@ export async function refreshPortalNotifications() {
         const res = await api.get('/notifications');
         if (!res || !res.success) return;
 
-        const notifications = res.data || [];
-        const unreadCount = Number(res.unreadCount ?? notifications.filter(n => !n.isRead).length);
+        const payload = res.data;
+        const notifications = Array.isArray(payload?.items) ? payload.items : (Array.isArray(payload) ? payload : []);
+        const unreadCount = Number(payload?.unreadCount ?? res.unreadCount ?? notifications.filter(n => !n.isRead).length);
 
         if (badgeEl) {
             badgeEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
@@ -156,6 +192,22 @@ export async function refreshPortalNotifications() {
             return;
         }
 
+        const formatNotifTime = (iso) => {
+            if (!iso) return 'Vừa xong';
+            try {
+                return new Intl.DateTimeFormat('vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false
+                }).format(new Date(iso));
+            } catch {
+                return 'Vừa xong';
+            }
+        };
+
         listContainer.innerHTML = notifications.slice(0, 8).map(n => `
             <a href="${escapeHtml(n.link || 'appointments.html')}"
                class="portal-notif-item ${!n.isRead ? 'is-unread' : ''}"
@@ -165,8 +217,8 @@ export async function refreshPortalNotifications() {
                 </div>
                 <div style="flex: 1; min-width: 0;">
                     <div style="font-size: 13px; font-weight: ${!n.isRead ? '600' : '500'}; color: var(--text-primary); margin-bottom: 2px;">${escapeHtml(n.title)}</div>
-                    <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">${escapeHtml(n.message)}</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${escapeHtml(n.time || 'Vừa xong')}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">${escapeHtml(n.body || n.message || '')}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${escapeHtml(formatNotifTime(n.createdAt))}</div>
                 </div>
             </a>
         `).join('');
@@ -177,7 +229,7 @@ export async function refreshPortalNotifications() {
             item.addEventListener('click', async () => {
                 const id = Number(item.dataset.notifId);
                 try {
-                    await api.patch('/notifications', { id });
+                    await api.patch(`/notifications/${id}/read`, {});
                     await refreshPortalNotifications();
                 } catch (e) {}
             });
@@ -204,7 +256,7 @@ function bindCommonEvents() {
         e.preventDefault();
         e.stopPropagation();
         try {
-            await api.patch('/notifications', { markAllRead: true });
+            await api.patch('/notifications/read-all', {});
             await refreshPortalNotifications();
         } catch (err) {}
     });
@@ -247,17 +299,12 @@ function bindCommonEvents() {
     });
 
     document.getElementById('sidebarAiBtn')?.addEventListener('click', (e) => {
-        const aiModal = document.getElementById('aiAssistantModal');
-        if (aiModal) {
-            e.preventDefault();
-            openModal('aiAssistantModal');
-            refreshIcons();
-        }
+        e.preventDefault();
+        openAiChatPanel(e.currentTarget);
     });
 
-    if (window.location.hash === '#ai' && document.getElementById('aiAssistantModal')) {
-        openModal('aiAssistantModal');
-        refreshIcons();
+    if (window.location.hash === '#ai') {
+        openAiChatPanel();
     }
 }
 

@@ -450,6 +450,66 @@ export const listBatchesByMedicineId = async (
     return rows;
 };
 
+/**
+ * Lấy danh sách toàn bộ lô thuốc toàn kho (sắp xếp FEFO: còn tồn & còn hạn xếp trước theo HSD tăng dần)
+ */
+export const listAllBatches = async (
+    { q = null, medicineId = null, supplierId = null } = {},
+    executor = pool
+) => {
+    const conditions = ['m.deleted_at IS NULL'];
+    const params = [];
+
+    if (medicineId) {
+        conditions.push('mb.medicine_id = ?');
+        params.push(medicineId);
+    }
+    if (supplierId) {
+        conditions.push('mb.supplier_id = ?');
+        params.push(supplierId);
+    }
+    if (q) {
+        const kw = `%${q}%`;
+        conditions.push('(mb.batch_no LIKE ? OR m.code LIKE ? OR m.name LIKE ? OR sup.name LIKE ?)');
+        params.push(kw, kw, kw, kw);
+    }
+
+    const [rows] = await executor.execute(
+        `SELECT
+            mb.id,
+            mb.medicine_id,
+            m.code AS medicine_code,
+            m.name AS medicine_name,
+            m.min_stock,
+            (
+                SELECT mu.unit_name
+                FROM medicine_units mu
+                WHERE mu.medicine_id = m.id
+                  AND mu.is_base_unit = 1
+                LIMIT 1
+            ) AS base_unit_name,
+            mb.supplier_id,
+            sup.name AS supplier_name,
+            mb.batch_no,
+            DATE_FORMAT(mb.expiry_date, '%Y-%m-%d') AS expiry_date,
+            DATEDIFF(mb.expiry_date, CURDATE()) AS days_left,
+            mb.qty_received,
+            mb.qty_remaining,
+            mb.import_price,
+            mb.received_at
+         FROM medicine_batches mb
+         JOIN medicines m ON m.id = mb.medicine_id
+         LEFT JOIN suppliers sup ON sup.id = mb.supplier_id
+         WHERE ${conditions.join(' AND ')}
+         ORDER BY
+            (mb.qty_remaining > 0 AND mb.expiry_date >= CURDATE()) DESC,
+            mb.expiry_date ASC,
+            mb.id ASC`,
+        params
+    );
+    return rows;
+};
+
 // =====================================================================
 // 3. LÔ THUỐC & SỔ KHO (medicine_batches & stock_transactions)
 // =====================================================================

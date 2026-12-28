@@ -1,10 +1,6 @@
 /**
  * MediSmart - Receptionist Queue Dispatch Controller (ES Module)
- * Vai trò: receptionist (Lễ tân / Thu ngân)
- * - Check-in từ lịch confirmed hôm nay -> AllergyBanner + rà soát -> cấp số A001...
- * - Điều phối hàng chờ theo bác sĩ: Gọi số (call), Bắt đầu (start), Hoàn thành (done), Bỏ lượt (skip), Đưa lại vào hàng (requeue)
- * - Đổi thứ tự (Lên / Xuống) bắt buộc ReasonDialog + ghi audit trước/sau
- * - Gắn nhãn ưu tiên [S] (Người cao tuổi / Thai phụ / Trẻ nhỏ)
+ * Nối BE thật: GET /api/queues/today, POST /api/queues, PATCH /api/queues/:id/status, PATCH /api/queues/:id/number.
  */
 
 import { initStaffShell } from './staff-shell.js';
@@ -15,6 +11,30 @@ import { promptReason } from '../components/reason-dialog.js';
 import { Toast } from '../components/toast.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { toVnDateStr } from '../utils/reports.js';
+
+const PRIORITY_VALUE_MAP = {
+    normal: 0,
+    child: 5,
+    pregnant: 7,
+    elderly: 8
+};
+
+function getPriorityLabel(priority) {
+    const p = Number(priority || 0);
+    if (p >= 8) return 'Ưu tiên: Người cao tuổi';
+    if (p >= 7) return 'Ưu tiên: Thai phụ';
+    if (p >= 5) return 'Ưu tiên: Trẻ nhỏ';
+    if (p > 0) return `Ưu tiên (${p})`;
+    return '';
+}
+
+const ACTION_TO_STATUS = {
+    call: 'called',
+    start: 'in_progress',
+    done: 'done',
+    skip: 'skipped',
+    requeue: 'waiting'
+};
 
 const state = {
     todayStr: toVnDateStr(),
@@ -38,25 +58,40 @@ function closeDrawer() {
 
 async function loadQueueData() {
     try {
+        const qParams = new URLSearchParams({ date: state.todayStr });
+        if (state.doctorFilter && state.doctorFilter !== 'all') {
+            qParams.set('doctorId', state.doctorFilter);
+        }
+
         const [apptRes, queueRes, docRes, patRes] = await Promise.all([
-            api.get('/appointments'),
-            api.get(`/queue?date=${encodeURIComponent(state.todayStr)}&doctorId=${encodeURIComponent(state.doctorFilter)}`),
+            api.get(`/appointments?date=${encodeURIComponent(state.todayStr)}&status=confirmed`),
+            api.get(`/queues/today?${qParams.toString()}`),
             api.get('/doctors'),
-            api.get('/patients?includeInactive=1')
+            api.get('/patients?limit=200')
         ]);
 
-        state.doctors = docRes?.data || [];
-        state.patients = patRes?.data || [];
-        state.confirmedToday = (apptRes?.data || []).filter(
-            (a) => a.date === state.todayStr && a.status === 'confirmed'
-        );
+        state.doctors = (docRes?.data || []).map((d) => ({
+            ...d,
+            name: d.displayName || d.fullName || d.name || '',
+            specialty: d.specialtyName || d.specialty || ''
+        }));
+        state.patients = (patRes?.data || []).map((p) => ({
+            ...p,
+            code: p.patientCode || p.code || ''
+        }));
+        state.confirmedToday = (apptRes?.data || []).map((a) => ({
+            ...a,
+            code: a.code || a.appointmentCode || '',
+            time: a.slotStart || a.time || '',
+            specialty: a.specialtyName || a.specialty || ''
+        }));
         state.tickets = queueRes?.data || [];
 
         const docSel = document.getElementById('recQueueDoctorFilter');
         if (docSel && docSel.options.length <= 1) {
             docSel.innerHTML = [
                 '<option value="all">Tất cả bác sĩ</option>',
-                ...state.doctors.map((d) => `<option value="${d.id}">${escapeHtml(d.name)} (${escapeHtml(d.room || 'Phòng khám')})</option>`)
+                ...state.doctors.map((d) => `<option value="${d.id}">${escapeHtml(d.name)} (${escapeHtml(d.specialty || 'Phòng khám')})</option>`)
             ].join('');
             docSel.value = state.doctorFilter;
         }
@@ -91,33 +126,42 @@ function renderContent() {
         if (!state.tickets.length) {
             queueEl.innerHTML = `<div class="admin-placeholder-card"><p>Chưa có bệnh nhân nào trong hàng chờ hôm nay.</p></div>`;
         } else {
-            queueEl.innerHTML = state.tickets.map((t, idx) => {
+            queueEl.innerHTML = state.tickets.map((t) => {
                 const isWaiting = t.status === 'waiting';
                 const isCalled = t.status === 'called';
                 const isInProg = t.status === 'in_progress';
                 const isSkipped = t.status === 'skipped';
+                const prioLabel = getPriorityLabel(t.priority);
+                const sameDocWaiting = state.tickets.filter(
+                    (x) => Number(x.doctorId) === Number(t.doctorId) && x.status === 'waiting'
+                );
+                const waitIdx = sameDocWaiting.findIndex((x) => Number(x.id) === Number(t.id));
+                const pat = state.patients.find((p) => Number(p.id) === Number(t.patientId));
+                const hasAllergies = Number(pat?.allergyCount || 0) > 0;
+
                 return `
                     <article class="admin-mobile-card" style="display: flex; flex-direction: column; gap: var(--space-2);">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap;">
                             <div style="display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;">
-                                ${renderQueueTicketBadge(t.ticketCode, t.status)}
-                                ${t.priority !== 'normal' ? `<span class="badge badge-warning">${escapeHtml(t.priorityLabel)}</span>` : ''}
-                                ${t.hasAllergies ? `<span class="badge badge-danger">Có dị ứng</span>` : ''}
+                                ${renderQueueTicketBadge(t.ticketCode || `#${t.ticketNumber}`, t.status)}
+                                ${prioLabel ? `<span class="badge badge-warning">${escapeHtml(prioLabel)}</span>` : ''}
+                                ${hasAllergies ? `<span class="badge badge-danger">Có dị ứng</span>` : ''}
+                                ${!t.appointmentId ? `<span class="badge badge-info">Khách trực tiếp</span>` : ''}
                             </div>
-                            <span style="font-size: 12px; color: var(--text-secondary);">Đã gọi: <strong>${t.callCount || 0}/3</strong></span>
+                            <span style="font-size: 12px; color: var(--text-secondary);">STT: <strong>#${t.ticketNumber}</strong></span>
                         </div>
                         <div style="font-size: 14px;">
-                            <strong>${escapeHtml(t.patientName)}</strong> (${escapeHtml(t.appointmentCode)})
-                            <div style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(t.doctorName)} • ${escapeHtml(t.room)}</div>
+                            <strong>${escapeHtml(t.patientName || '')}</strong>${t.appointmentCode ? ` (${escapeHtml(t.appointmentCode)})` : ''}
+                            <div style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(t.doctorName || '')} • ${escapeHtml(t.specialtyName || '')}</div>
                         </div>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px;">
                             ${(isWaiting || isCalled) ? `<button type="button" class="btn btn-primary btn-sm" style="min-height: 44px;" data-q-action="call" data-q-id="${t.id}">Gọi số</button>` : ''}
                             ${(isWaiting || isCalled) ? `<button type="button" class="btn btn-secondary btn-sm" style="min-height: 44px;" data-q-action="start" data-q-id="${t.id}">Vào khám</button>` : ''}
                             ${isInProg ? `<button type="button" class="btn btn-primary btn-sm" style="min-height: 44px;" data-q-action="done" data-q-id="${t.id}">Hoàn thành</button>` : ''}
-                            ${(isWaiting || isCalled) ? `<button type="button" class="btn btn-danger btn-sm" style="min-height: 44px;" data-q-action="skip" data-q-id="${t.id}" data-q-calls="${t.callCount || 0}">Bỏ lượt</button>` : ''}
+                            ${(isWaiting || isCalled) ? `<button type="button" class="btn btn-danger btn-sm" style="min-height: 44px;" data-q-action="skip" data-q-id="${t.id}">Bỏ lượt</button>` : ''}
                             ${isSkipped ? `<button type="button" class="btn btn-outline btn-sm" style="min-height: 44px;" data-q-action="requeue" data-q-id="${t.id}">Đưa lại vào hàng</button>` : ''}
-                            ${isWaiting && idx > 0 ? `<button type="button" class="btn btn-outline btn-sm" style="min-height: 44px;" data-q-move="up" data-q-id="${t.id}">Lên</button>` : ''}
-                            ${isWaiting && idx < state.tickets.length - 1 ? `<button type="button" class="btn btn-outline btn-sm" style="min-height: 44px;" data-q-move="down" data-q-id="${t.id}">Xuống</button>` : ''}
+                            ${isWaiting && waitIdx > 0 ? `<button type="button" class="btn btn-outline btn-sm" style="min-height: 44px;" data-q-move="up" data-q-id="${t.id}">Lên</button>` : ''}
+                            ${isWaiting && waitIdx >= 0 && waitIdx < sameDocWaiting.length - 1 ? `<button type="button" class="btn btn-outline btn-sm" style="min-height: 44px;" data-q-move="down" data-q-id="${t.id}">Xuống</button>` : ''}
                         </div>
                     </article>
                 `;
@@ -126,9 +170,22 @@ function renderContent() {
     }
 }
 
-function openCheckInDrawer(appt) {
+async function openCheckInDrawer(appt) {
     closeDrawer();
-    const patient = state.patients.find((p) => Number(p.id) === Number(appt.patientId));
+    let patient = state.patients.find((p) => Number(p.id) === Number(appt.patientId));
+    try {
+        const res = await api.get(`/patients/${appt.patientId}`);
+        if (res?.data) patient = res.data;
+    } catch {}
+
+    const bannerAllergies = (patient?.allergies || []).map((a) => ({
+        name: a.allergen || a.name,
+        severity: a.severity || 'moderate'
+    }));
+    const bannerConditions = (patient?.conditions || []).map((c) => ({
+        name: c.conditionName || c.name
+    }));
+
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop admin-drawer-backdrop show';
 
@@ -148,20 +205,20 @@ function openCheckInDrawer(appt) {
         </div>
         <div class="admin-drawer-body">
             <div style="margin-bottom: var(--space-4);">
-                ${buildAllergyBannerHtml({ allergies: patient?.allergies || [], chronicDiseases: patient?.chronicDiseases || [] })}
+                ${buildAllergyBannerHtml({ allergies: bannerAllergies, chronicDiseases: bannerConditions })}
             </div>
             <div style="background: var(--bg); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--space-3); margin-bottom: var(--space-4); font-size: 14px;">
-                <div><strong>Bệnh nhân:</strong> ${escapeHtml(patient?.fullName || appt.patientName)} (${escapeHtml(patient?.code || `BN-${appt.patientId}`)})</div>
+                <div><strong>Bệnh nhân:</strong> ${escapeHtml(patient?.fullName || appt.patientName)} (${escapeHtml(patient?.patientCode || patient?.code || `BN-${appt.patientId}`)})</div>
                 <div><strong>Số điện thoại:</strong> ${escapeHtml(patient?.phone || '—')}</div>
-                <div><strong>Giờ hẹn:</strong> ${escapeHtml(appt.time)} • ${escapeHtml(appt.room || 'Phòng khám')}</div>
+                <div><strong>Giờ hẹn:</strong> ${escapeHtml(appt.time)} • ${escapeHtml(appt.specialty || 'Phòng khám')}</div>
             </div>
             <div class="form-group">
                 <label for="checkinPrioritySelect" class="form-label">Nhóm ưu tiên (tùy chọn)</label>
                 <select id="checkinPrioritySelect" class="form-select">
-                    <option value="normal">Thường</option>
-                    <option value="elderly">Ưu tiên: Người cao tuổi</option>
-                    <option value="pregnant">Ưu tiên: Thai phụ</option>
-                    <option value="child">Ưu tiên: Trẻ nhỏ</option>
+                    <option value="normal">Thường (0)</option>
+                    <option value="child">Ưu tiên: Trẻ nhỏ (5)</option>
+                    <option value="pregnant">Ưu tiên: Thai phụ (7)</option>
+                    <option value="elderly">Ưu tiên: Người cao tuổi (8)</option>
                 </select>
             </div>
         </div>
@@ -183,8 +240,9 @@ function openCheckInDrawer(appt) {
     document.getElementById('checkinDrawerCancelBtn')?.addEventListener('click', closeDrawer);
     document.getElementById('checkinConfirmBtn')?.addEventListener('click', async () => {
         try {
-            const priority = document.getElementById('checkinPrioritySelect')?.value || 'normal';
-            const res = await api.post('/queue/check-in', { appointmentId: appt.id, priority });
+            const rawPrio = document.getElementById('checkinPrioritySelect')?.value || 'normal';
+            const priority = PRIORITY_VALUE_MAP[rawPrio] ?? 0;
+            const res = await api.post('/queues', { appointmentId: appt.id, priority });
             Toast.success(res?.message || 'Đã cấp số thứ tự.');
             closeDrawer();
             await loadQueueData();
@@ -194,19 +252,24 @@ function openCheckInDrawer(appt) {
     });
 }
 
-async function handleQueueAction(id, action, callCount = 0) {
-    let reason = '';
-    if (action === 'skip' && Number(callCount) < 3) {
+async function handleQueueAction(id, action) {
+    const status = ACTION_TO_STATUS[action];
+    if (!status) return;
+    let reason = null;
+    if (action === 'skip') {
         reason = await promptReason({
-            title: 'Bỏ lượt trước 3 lần gọi',
-            message: 'Nhập lý do bỏ lượt (hoặc gọi đủ 3 lần trước khi bỏ lượt):',
-            placeholder: 'Ví dụ: Bệnh nhân xin dời sang cuối buổi...',
+            title: 'Bỏ lượt bệnh nhân',
+            message: 'Nhập lý do bỏ lượt:',
+            placeholder: 'Ví dụ: Đã gọi nhiều lần không có mặt / Bệnh nhân xin dời lượt...',
             confirmText: 'Xác nhận bỏ lượt'
         });
         if (!reason) return;
+    } else if (action === 'requeue') {
+        reason = 'Đưa lại vào hàng chờ';
     }
+
     try {
-        await api.patch(`/queue/${id}/status`, { action, reason });
+        await api.patch(`/queues/${id}/status`, { status, ...(reason ? { reason } : {}) });
         Toast.success('Đã cập nhật trạng thái hàng chờ.');
         await loadQueueData();
     } catch (err) {
@@ -217,28 +280,26 @@ async function handleQueueAction(id, action, callCount = 0) {
 async function handleReorder(ticketId, direction) {
     const target = state.tickets.find((t) => Number(t.id) === Number(ticketId));
     if (!target) return;
-    const sameDoc = state.tickets.filter((t) => Number(t.doctorId) === Number(target.doctorId));
-    const idx = sameDoc.findIndex((t) => Number(t.id) === Number(ticketId));
+    const sameDocWaiting = state.tickets.filter(
+        (t) => Number(t.doctorId) === Number(target.doctorId) && t.status === 'waiting'
+    );
+    const idx = sameDocWaiting.findIndex((t) => Number(t.id) === Number(ticketId));
     const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (swapIdx < 0 || swapIdx >= sameDoc.length) return;
+    if (swapIdx < 0 || swapIdx >= sameDocWaiting.length) return;
+    const neighbor = sameDocWaiting[swapIdx];
 
     const reason = await promptReason({
         title: 'Lý do đổi thứ tự hàng chờ',
-        message: `Đổi vị trí số ${target.ticketCode} (${direction === 'up' ? 'lên trước' : 'xuống sau'}) bắt buộc ghi nhận lý do:`,
+        message: `Đổi số #${target.ticketNumber} với số #${neighbor.ticketNumber} (${direction === 'up' ? 'lên trước' : 'xuống sau'}) bắt buộc ghi nhận lý do:`,
         placeholder: 'Ví dụ: Ưu tiên ca cấp cứu / người cao tuổi...',
         confirmText: 'Lưu thứ tự'
     });
     if (!reason) return;
 
-    const reordered = [...sameDoc];
-    const [moved] = reordered.splice(idx, 1);
-    reordered.splice(swapIdx, 0, moved);
-
     try {
-        await api.patch('/queue/reorder', {
-            doctorId: target.doctorId,
-            date: state.todayStr,
-            orderedIds: reordered.map((x) => x.id),
+        await api.patch(`/queues/${target.id}/number`, {
+            ticketNumber: Number(neighbor.ticketNumber),
+            swap: true,
             reason
         });
         Toast.success('Đã cập nhật thứ tự hàng chờ.');
@@ -249,7 +310,7 @@ async function handleReorder(ticketId, direction) {
 }
 
 async function initReceptionQueuePage() {
-    if (!initStaffShell({ allowedRoles: ['receptionist'], activePage: 'queue' })) return;
+    if (!(await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'queue' }))) return;
 
     const root = document.getElementById('staffPageContent');
     if (!root) return;
@@ -298,7 +359,7 @@ async function initReceptionQueuePage() {
         }
         const actBtn = e.target.closest('[data-q-action]');
         if (actBtn) {
-            return handleQueueAction(Number(actBtn.dataset.qId), actBtn.dataset.qAction, actBtn.dataset.qCalls);
+            return handleQueueAction(Number(actBtn.dataset.qId), actBtn.dataset.qAction);
         }
         const moveBtn = e.target.closest('[data-q-move]');
         if (moveBtn) {

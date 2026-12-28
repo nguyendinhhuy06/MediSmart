@@ -89,6 +89,23 @@ export const validateCreateInvoice = (rawBody = {}) => {
         errors.push('Tham số autoImportFromRecord phải là kiểu boolean');
     }
 
+    if (
+        body.skipMedicinePurchase !== undefined &&
+        typeof body.skipMedicinePurchase !== 'boolean'
+    ) {
+        errors.push('Tham số skipMedicinePurchase phải là kiểu boolean');
+    }
+
+    if (
+        body.skipMedicineReason !== undefined &&
+        body.skipMedicineReason !== null &&
+        body.skipMedicineReason !== ''
+    ) {
+        if (typeof body.skipMedicineReason !== 'string' || body.skipMedicineReason.trim().length > 255) {
+            errors.push('Lý do bỏ qua mua thuốc (skipMedicineReason) không được vượt quá 255 ký tự');
+        }
+    }
+
     const hasItemsArray = Array.isArray(body.items) && body.items.length > 0;
     const willAutoImport = hasRecordId && (body.autoImportFromRecord === true || !hasItemsArray);
 

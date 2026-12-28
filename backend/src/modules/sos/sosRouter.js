@@ -4,6 +4,7 @@ import {
     optionalAuthenToken,
     authorizeRoles
 } from '../../middlewares/authMiddleware.js';
+import { sosRateLimiter } from '../../middlewares/rateLimitMiddleware.js';
 import {
     createSosRequest,
     listSosRequests,
@@ -13,8 +14,8 @@ import {
 
 const router = express.Router();
 
-// Tiếp nhận SOS (công khai cho cả khách vãng lai và bệnh nhân đã đăng nhập)
-router.post('/', optionalAuthenToken, createSosRequest);
+// Tiếp nhận SOS (công khai cho cả khách vãng lai và bệnh nhân đã đăng nhập, có rate limit nới lỏng)
+router.post('/', sosRateLimiter, optionalAuthenToken, createSosRequest);
 
 // Tra cứu & xem chi tiết yêu cầu SOS (bệnh nhân chỉ xem yêu cầu của chính mình)
 router.get(

@@ -9,7 +9,9 @@ const formatSpecialty = (row) => ({
     id: row.id,
     name: row.name,
     description: row.description,
-    isActive: Boolean(row.is_active)
+    isActive: Boolean(row.is_active),
+    doctorCount: Number(row.doctor_count || 0),
+    activeDoctorCount: Number(row.active_doctor_count || 0)
 });
 
 /**
@@ -85,6 +87,12 @@ export const updateSpecialty = async (specialtyId, data, { userId, ip }) => {
                 : null;
     }
     if (data.isActive !== undefined) {
+        if (data.isActive === false && Number(existing.active_doctor_count || 0) > 0) {
+            throw createHttpError(
+                `Không thể ngừng chuyên khoa khi vẫn còn ${existing.active_doctor_count} bác sĩ đang hoạt động`,
+                409
+            );
+        }
         updates.isActive = data.isActive;
     }
 
@@ -97,12 +105,15 @@ export const updateSpecialty = async (specialtyId, data, { userId, ip }) => {
         throw error;
     }
 
+    const reason =
+        typeof data.reason === 'string' && data.reason.trim() ? data.reason.trim() : null;
+
     await auditLogModel.create(pool, {
         userId,
         action: 'update_specialty',
         entityType: 'specialty',
         entityId: specialtyId,
-        detail: updates,
+        detail: reason ? { ...updates, reason } : updates,
         ipAddress: ip
     });
 

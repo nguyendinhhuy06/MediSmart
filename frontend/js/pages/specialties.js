@@ -11,16 +11,15 @@ import { promptReason } from '../components/reason-dialog.js';
 import { confirmDialog } from '../components/modal.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { Toast } from '../components/toast.js';
-import { formatCurrency, escapeHtml } from '../utils/helpers.js';
+import { escapeHtml } from '../utils/helpers.js';
 
 const state = {
     specialties: [],
-    services: [],
     table: null
 };
 
 export async function initSpecialtiesPage() {
-    if (!initAdminShell({ activePage: 'specialties' })) return;
+    if (!(await initAdminShell({ activePage: 'specialties' }))) return;
 
     const root = document.getElementById('adminPageContent');
     if (!root) return;
@@ -29,7 +28,7 @@ export async function initSpecialtiesPage() {
         <div class="admin-page-toolbar">
             <div>
                 <h2 class="admin-section-title">Danh sách chuyên khoa</h2>
-                <p class="admin-section-desc">Quản lý chuyên khoa, dịch vụ khám mặc định và trạng thái hiển thị trên cổng đặt lịch.</p>
+                <p class="admin-section-desc">Quản lý chuyên khoa, mô tả phạm vi khám và trạng thái hiển thị trên cổng đặt lịch.</p>
             </div>
             <button type="button" class="btn btn-primary" id="btnAddSpecialty">+ Thêm chuyên khoa</button>
         </div>
@@ -55,17 +54,6 @@ export async function initSpecialtiesPage() {
                     <div>
                         <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(val)}</div>
                         <div style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(row.description || '—')}</div>
-                    </div>
-                `
-            },
-            {
-                key: 'serviceName',
-                label: 'Dịch vụ mặc định',
-                sortable: true,
-                render: (val, row) => `
-                    <div>
-                        <div>${escapeHtml(val || '—')}</div>
-                        <div style="font-size: 12px; color: var(--primary); font-weight: 600;">${formatCurrency(row.price || 0)}</div>
                     </div>
                 `
             },
@@ -122,12 +110,11 @@ export async function initSpecialtiesPage() {
 async function loadData() {
     state.table.setLoading(true);
     try {
-        const [specRes, svcRes] = await Promise.all([
-            api.get('/specialties?includeInactive=1'),
-            api.get('/services')
-        ]);
-        state.specialties = specRes?.data || [];
-        state.services = svcRes?.data || [];
+        const specRes = await api.get('/specialties?includeInactive=1');
+        state.specialties = (specRes?.data || []).map(s => ({
+            ...s,
+            status: s.isActive ? 'active' : 'inactive'
+        }));
         state.table.setData(state.specialties);
     } catch (err) {
         state.table.setError(err?.message || 'Không thể tải danh sách chuyên khoa.');
@@ -136,25 +123,19 @@ async function loadData() {
 
 function openSpecialtyDrawer(spec) {
     const isEdit = Boolean(spec);
-    const serviceOptions = state.services.map(sv => ({
-        value: String(sv.id),
-        label: `${sv.name} (${formatCurrency(sv.price)})`
-    }));
 
     openFormDrawer({
-        title: isEdit ? `Chỉnh sửa chuyên khoa` : 'Thêm chuyên khoa mới',
+        title: isEdit ? 'Chỉnh sửa chuyên khoa' : 'Thêm chuyên khoa mới',
         subtitle: isEdit ? spec.name : 'Thông tin hiển thị ở bước chọn chuyên khoa khi đặt lịch.',
         submitText: isEdit ? 'Lưu thay đổi' : 'Tạo chuyên khoa',
         initialValues: isEdit
             ? {
                 name: spec.name || '',
-                description: spec.description || '',
-                serviceId: String(spec.serviceId || (state.services[0]?.id ?? 1))
+                description: spec.description || ''
             }
             : {
                 name: '',
-                description: '',
-                serviceId: String(state.services[0]?.id ?? 1)
+                description: ''
             },
         fields: [
             {
@@ -163,38 +144,29 @@ function openSpecialtyDrawer(spec) {
                 type: 'text',
                 required: true,
                 minLength: 2,
-                maxLength: 80,
+                maxLength: 100,
                 placeholder: 'VD: Nội tổng quát'
-            },
-            {
-                name: 'serviceId',
-                label: 'Dịch vụ khám mặc định',
-                type: 'select',
-                required: true,
-                options: serviceOptions
             },
             {
                 name: 'description',
                 label: 'Mô tả ngắn',
                 type: 'textarea',
                 rows: 3,
-                maxLength: 250,
+                maxLength: 255,
                 placeholder: 'Mô tả phạm vi khám bệnh của chuyên khoa...'
             }
         ],
         onSubmit: async (values) => {
             if (isEdit) {
                 await api.patch(`/specialties/${spec.id}`, {
-                    name: values.name,
-                    description: values.description,
-                    serviceId: Number(values.serviceId)
+                    name: values.name.trim(),
+                    description: values.description?.trim() || null
                 });
                 Toast.success('Đã cập nhật chuyên khoa.');
             } else {
                 await api.post('/specialties', {
-                    name: values.name,
-                    description: values.description,
-                    serviceId: Number(values.serviceId)
+                    name: values.name.trim(),
+                    description: values.description?.trim() || null
                 });
                 Toast.success('Đã thêm chuyên khoa mới.');
             }
@@ -204,7 +176,7 @@ function openSpecialtyDrawer(spec) {
 }
 
 async function handleToggleSpecialty(spec) {
-    const isActive = (spec.status || 'active') === 'active';
+    const isActive = Boolean(spec.isActive);
     if (isActive) {
         if (Number(spec.activeDoctorCount || 0) > 0) {
             Toast.error(`Không thể ngừng chuyên khoa "${spec.name}" vì vẫn còn ${spec.activeDoctorCount} bác sĩ đang hoạt động thuộc khoa này.`);
@@ -220,7 +192,7 @@ async function handleToggleSpecialty(spec) {
         if (!reason) return;
 
         try {
-            await api.patch(`/specialties/${spec.id}`, { status: 'inactive', auditReason: reason });
+            await api.patch(`/specialties/${spec.id}`, { isActive: false, reason });
             Toast.success(`Đã ngừng chuyên khoa "${spec.name}".`);
             await loadData();
         } catch (err) {
@@ -238,7 +210,7 @@ async function handleToggleSpecialty(spec) {
     if (!ok) return;
 
     try {
-        await api.patch(`/specialties/${spec.id}`, { status: 'active', auditReason: 'Kích hoạt lại chuyên khoa' });
+        await api.patch(`/specialties/${spec.id}`, { isActive: true, reason: 'Kích hoạt lại chuyên khoa' });
         Toast.success(`Đã kích hoạt chuyên khoa "${spec.name}".`);
         await loadData();
     } catch (err) {

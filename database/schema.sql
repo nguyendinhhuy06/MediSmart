@@ -1,8 +1,8 @@
 -- =====================================================================
 -- MediSmart - Hệ thống quản lý phòng khám tư nhân tích hợp AI và SOS
 -- Schema MySQL 8.0.16+ (cần CHECK constraint và generated column)
--- Charset utf8mb4, engine InnoDB. Thời gian lưu dạng DATETIME theo một
--- chuẩn thống nhất (khuyến nghị UTC), hiển thị theo Asia/Ho_Chi_Minh.
+-- Charset utf8mb4, engine InnoDB. Thời gian lưu dạng DATETIME thống nhất theo
+-- múi giờ Việt Nam Asia/Ho_Chi_Minh (+07:00); pool kết nối tự SET time_zone = '+07:00'.
 -- Ghi chú ưu tiên: [M] bắt buộc, [S] nên có, [C] để sau.
 -- Phiên bản 1.1: đã chỉnh theo rà soát (bỏ tham chiếu đa hình, thêm đơn vị
 -- thuốc, hoạt chất, phiếu cấp phát, nhật ký trạng thái, đồng ý dùng AI).
@@ -36,9 +36,11 @@ CREATE TABLE users (
   password_hash  VARCHAR(255) NOT NULL,          -- bcrypt, không lưu mật khẩu thô
   full_name      VARCHAR(120) NOT NULL,
   is_active      TINYINT(1)   NOT NULL DEFAULT 1,
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0, -- bắt buộc đổi mật khẩu ở lần đăng nhập đầu
   failed_logins  SMALLINT UNSIGNED NOT NULL DEFAULT 0,   -- [S] khóa tạm khi sai nhiều lần
   locked_until   DATETIME NULL,                           -- [S]
   last_login_at  DATETIME NULL,
+  chat_last_seen_at DATETIME NULL,                -- heartbeat xác định lễ tân đang online trực chat
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at     DATETIME NULL,
@@ -46,7 +48,8 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_email (email),
   CONSTRAINT fk_users_role FOREIGN KEY (role_id) REFERENCES roles(id),
   INDEX idx_users_phone (phone),
-  INDEX idx_users_role (role_id)
+  INDEX idx_users_role (role_id),
+  INDEX idx_users_chat_seen (chat_last_seen_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE login_logs (
@@ -71,8 +74,8 @@ CREATE TABLE patients (
   patient_code VARCHAR(20)  NOT NULL,             -- ví dụ BN000123, do Backend sinh
   user_id      BIGINT UNSIGNED NULL,              -- NULL nếu lễ tân tạo hộ, chưa có tài khoản
   full_name    VARCHAR(120) NOT NULL,
-  date_of_birth DATE        NOT NULL,
-  gender       ENUM('male','female','other') NOT NULL,
+  date_of_birth DATE        NULL,                 -- NULL khi khách vãng lai đặt nhanh, lễ tân bổ sung khi check-in
+  gender       ENUM('male','female','other') NULL,
   phone        VARCHAR(20)  NULL,
   address      VARCHAR(255) NULL,
   emergency_contact_name  VARCHAR(120) NULL,
@@ -205,7 +208,7 @@ CREATE TABLE appointments (
   source       ENUM('online','receptionist','walk_in') NOT NULL DEFAULT 'online',
   reason       VARCHAR(255) NULL,
   cancel_reason VARCHAR(255) NULL,
-  created_by   BIGINT UNSIGNED NOT NULL,          -- bệnh nhân hoặc lễ tân đặt hộ
+  created_by   BIGINT UNSIGNED NULL,              -- NULL nếu khách vãng lai đặt trực tuyến không đăng nhập
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
@@ -229,7 +232,7 @@ CREATE TABLE appointments (
 CREATE TABLE appointment_status_logs (
   id             BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   appointment_id BIGINT UNSIGNED NOT NULL,
-  changed_by     BIGINT UNSIGNED NOT NULL,
+  changed_by     BIGINT UNSIGNED NULL,            -- NULL nếu hệ thống ghi nhận từ khách vãng lai đặt trực tuyến
   old_status     ENUM('pending','confirmed','checked_in','in_progress','completed','cancelled','no_show') NULL,
   new_status     ENUM('pending','confirmed','checked_in','in_progress','completed','cancelled','no_show') NOT NULL,
   old_start_time DATETIME NULL,                   -- chỉ điền khi đổi lịch
@@ -675,25 +678,35 @@ CREATE TABLE ai_consents (
 ) ENGINE=InnoDB;
 
 CREATE TABLE ai_conversations (
-  id          BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  user_id     BIGINT UNSIGNED NULL,               -- NULL nếu người dùng chưa đăng nhập
-  session_key VARCHAR(64) NULL,
-  consent_id  BIGINT UNSIGNED NULL,               -- đồng ý đã xác nhận trước khi bắt đầu
-  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  expires_at  DATETIME NULL,                      -- chính sách lưu tối thiểu, xóa khi hết hạn
-  CONSTRAINT fk_aiconv_user FOREIGN KEY (user_id) REFERENCES users(id),
-  CONSTRAINT fk_aiconv_consent FOREIGN KEY (consent_id) REFERENCES ai_consents(id),
-  INDEX idx_aiconv_user (user_id, created_at)
+  id                BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  user_id           BIGINT UNSIGNED NULL,               -- NULL nếu người dùng chưa đăng nhập
+  session_key       VARCHAR(64) NULL,
+  consent_id        BIGINT UNSIGNED NULL,               -- đồng ý đã xác nhận trước khi bắt đầu
+  mode              ENUM('bot','waiting_staff','staff','callback_pending','closed') NOT NULL DEFAULT 'bot',
+  assigned_staff_id BIGINT UNSIGNED NULL,               -- lễ tân tiếp quản cuộc trò chuyện
+  contact_name      VARCHAR(120) NULL,                  -- tên khách để lễ tân gọi lại ngoài giờ
+  contact_phone     VARCHAR(20)  NULL,                  -- SĐT khách để lễ tân gọi lại ngoài giờ
+  handoff_reason    VARCHAR(255) NULL,                  -- tóm tắt câu hỏi/lý do chuyển lễ tân
+  handoff_at        DATETIME NULL,
+  created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at        DATETIME NULL,                      -- chính sách lưu tối thiểu, xóa khi hết hạn
+  CONSTRAINT fk_aiconv_user    FOREIGN KEY (user_id)           REFERENCES users(id),
+  CONSTRAINT fk_aiconv_consent FOREIGN KEY (consent_id)        REFERENCES ai_consents(id),
+  CONSTRAINT fk_aiconv_staff   FOREIGN KEY (assigned_staff_id) REFERENCES users(id),
+  INDEX idx_aiconv_user (user_id, created_at),
+  INDEX idx_aiconv_mode (mode, handoff_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE ai_messages (
   id              BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   conversation_id BIGINT UNSIGNED NOT NULL,
-  role            ENUM('user','assistant') NOT NULL,
+  role            ENUM('user','assistant','staff','system') NOT NULL,
+  sender_user_id  BIGINT UNSIGNED NULL,                 -- user_id của lễ tân khi role = 'staff'
   content         TEXT NOT NULL,
   safety_flag     ENUM('none','warning','emergency') NOT NULL DEFAULT 'none',  -- kết quả lớp quy tắc
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_aimsg_conv FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id),
+  CONSTRAINT fk_aimsg_conv   FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id),
+  CONSTRAINT fk_aimsg_sender FOREIGN KEY (sender_user_id)  REFERENCES users(id),
   INDEX idx_aimsg_conv (conversation_id, created_at),
   INDEX idx_aimsg_flag (safety_flag, created_at)   -- thống kê tỷ lệ cảnh báo/bỏ sót khi kiểm thử
 ) ENGINE=InnoDB;
@@ -812,7 +825,8 @@ INSERT INTO clinic_settings (setting_key, setting_value, description) VALUES
   ('sos_duty_hours',       '07:00-21:00',           'Giờ có người trực SOS'),
   ('sos_response_minutes', '5',                     'Quá số phút này mà chưa ai nhận thì cảnh báo'),
   ('cancel_before_hours',  '2',                     'Cho phép hủy/đổi lịch trước giờ hẹn tối thiểu'),
-  ('default_slot_minutes', '20',                    'Thời lượng mặc định mỗi lượt khám');
+  ('default_slot_minutes', '20',                    'Thời lượng mặc định mỗi lượt khám'),
+  ('working_weekdays',     '1,2,3,4,5,6',           'Các thứ làm việc mặc định của phòng khám (1=Thứ 2 ... 7=Chủ nhật)');
 CREATE TABLE password_reset_tokens (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,

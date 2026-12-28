@@ -421,3 +421,100 @@ export const deleteException = async (exceptionId, doctorId, executor = pool) =>
     );
     return result.affectedRows > 0;
 };
+
+/**
+ * Thay thế toàn bộ lịch làm việc theo tuần của bác sĩ trong transaction
+ */
+export const replaceSchedules = async (executor, doctorId, schedules = []) => {
+    await executor.execute(`DELETE FROM doctor_schedules WHERE doctor_id = ?`, [doctorId]);
+
+    for (const item of schedules) {
+        await executor.execute(
+            `INSERT INTO doctor_schedules
+             (doctor_id, weekday, start_time, end_time, slot_minutes, is_active)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [
+                doctorId,
+                item.weekday,
+                `${item.startTime}:00`,
+                `${item.endTime}:00`,
+                item.slotMinutes,
+                item.isActive ? 1 : 0
+            ]
+        );
+    }
+};
+
+/**
+ * Tìm các lịch hẹn pending/confirmed tương lai của bác sĩ (có thể lọc theo khoảng ngày)
+ */
+export const findUpcomingPendingOrConfirmedAppointments = async (
+    doctorId,
+    { startDate = null, endDate = null } = {},
+    executor = pool
+) => {
+    const conditions = [
+        'a.doctor_id = ?',
+        "a.status IN ('pending', 'confirmed')",
+        'DATE(a.start_time) >= CURDATE()'
+    ];
+    const params = [doctorId];
+
+    if (startDate) {
+        conditions.push('DATE(a.start_time) >= ?');
+        params.push(startDate);
+    }
+    if (endDate) {
+        conditions.push('DATE(a.start_time) <= ?');
+        params.push(endDate);
+    }
+
+    const [rows] = await executor.execute(
+        `SELECT
+            a.id,
+            a.appointment_code,
+            a.patient_id,
+            p.full_name AS patient_name,
+            p.phone AS patient_phone,
+            p.user_id AS patient_user_id,
+            DATE_FORMAT(a.start_time, '%Y-%m-%d') AS appointment_date,
+            DATE_FORMAT(a.start_time, '%H:%i') AS start_time,
+            DATE_FORMAT(a.end_time, '%H:%i') AS end_time,
+            a.status
+         FROM appointments a
+         JOIN patients p ON p.id = a.patient_id
+         WHERE ${conditions.join(' AND ')}
+         ORDER BY a.start_time ASC`,
+        params
+    );
+    return rows;
+};
+
+/**
+ * Lấy danh sách lịch hẹn theo ID thuộc đúng bác sĩ kèm user_id của bệnh nhân để gửi thông báo
+ */
+export const findAppointmentsForRescheduleNotice = async (
+    doctorId,
+    appointmentIds,
+    executor = pool
+) => {
+    if (!Array.isArray(appointmentIds) || appointmentIds.length === 0) return [];
+    const placeholders = appointmentIds.map(() => '?').join(', ');
+    const [rows] = await executor.execute(
+        `SELECT
+            a.id,
+            a.appointment_code,
+            a.patient_id,
+            p.full_name AS patient_name,
+            p.user_id AS patient_user_id,
+            DATE_FORMAT(a.start_time, '%Y-%m-%d') AS appointment_date,
+            DATE_FORMAT(a.start_time, '%H:%i') AS start_time
+         FROM appointments a
+         JOIN patients p ON p.id = a.patient_id
+         WHERE a.doctor_id = ?
+           AND a.id IN (${placeholders})
+           AND a.status IN ('pending', 'confirmed')`,
+        [doctorId, ...appointmentIds]
+    );
+    return rows;
+};

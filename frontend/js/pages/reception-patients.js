@@ -1,11 +1,7 @@
 /**
  * MediSmart - Receptionist Patients Management (ES Module)
- * Vai trò: receptionist (Lễ tân / Thu ngân). Admin KHÔNG được truy cập.
- * - Tra cứu theo mã BN-xxx, SĐT (ưu tiên khớp chính xác), họ tên
- * - Tạo hồ sơ kèm kiểm tra trùng (cùng SĐT hoặc cùng họ tên + ngày sinh)
- * - Sửa thông tin liên hệ / dị ứng (nguồn "lễ tân nhập"); sửa định danh cần ReasonDialog
- * - Đánh dấu trùng / ngừng sử dụng (không xóa cứng)
- * - Drawer chi tiết: AllergyBanner, lịch hẹn (không bệnh án), hóa đơn, cấp tài khoản cổng BN 1 lần
+ * Nối BE thật: GET/POST /api/patients, GET /api/patients/duplicates,
+ * GET/PATCH /api/patients/:id, POST/DELETE /api/patients/:id/allergies & /conditions.
  */
 
 import { initStaffShell } from './staff-shell.js';
@@ -17,50 +13,65 @@ import { confirmDialog } from '../components/modal.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { buildAllergyBannerHtml } from '../components/allergy-banner.js';
 import { Toast } from '../components/toast.js';
-import { escapeHtml, formatCurrency, formatDate } from '../utils/helpers.js';
+import { escapeHtml, formatDate } from '../utils/helpers.js';
+
+const GENDER_OPTIONS = [
+    { value: 'male', label: 'Nam' },
+    { value: 'female', label: 'Nữ' },
+    { value: 'other', label: 'Khác' }
+];
+
+const GENDER_LABELS = {
+    male: 'Nam',
+    female: 'Nữ',
+    other: 'Khác'
+};
+
+const SEVERITY_LABELS = {
+    mild: { label: 'Nhẹ', cls: 'badge-info' },
+    moderate: { label: 'Trung bình', cls: 'badge-warning' },
+    severe: { label: 'Nặng', cls: 'badge-danger' }
+};
 
 const state = {
     patients: [],
-    includeInactive: false,
     table: null,
     activeDetailDrawer: null
 };
 
-function parseCsvTags(str) {
-    return String(str || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-}
-
-function formatTagsCsv(list = []) {
-    return (Array.isArray(list) ? list : [])
-        .map((x) => (typeof x === 'string' ? x : x?.name || ''))
-        .filter(Boolean)
-        .join(', ');
-}
-
 function validatePatientForm(values) {
     const errors = {};
-    if (!String(values.fullName || '').trim()) errors.fullName = 'Vui lòng nhập họ tên.';
-    const phone = String(values.phone || '').replace(/\s+/g, '');
-    if (!/^(0|\+84)\d{8,10}$/.test(phone)) errors.phone = 'Số điện thoại Việt Nam không hợp lệ.';
-    if (!String(values.dob || '').trim()) errors.dob = 'Vui lòng nhập ngày sinh.';
-    if (!String(values.gender || '').trim()) errors.gender = 'Vui lòng chọn giới tính.';
+    if (!String(values.fullName || '').trim() || String(values.fullName).trim().length < 2) {
+        errors.fullName = 'Vui lòng nhập họ tên (ít nhất 2 ký tự).';
+    }
+    const phone = String(values.phone || '').replace(/[\s.-]/g, '');
+    if (phone && !/^(0|\+84)\d{8,10}$/.test(phone)) {
+        errors.phone = 'Số điện thoại Việt Nam không hợp lệ.';
+    }
+    if (!String(values.dateOfBirth || '').trim()) {
+        errors.dateOfBirth = 'Vui lòng nhập ngày sinh.';
+    }
+    if (!['male', 'female', 'other'].includes(String(values.gender || ''))) {
+        errors.gender = 'Vui lòng chọn giới tính.';
+    }
     return errors;
 }
 
 function showDuplicateWarningModal(duplicates, onUseExisting, onForceCreate) {
+    document.getElementById('patientDuplicateModal')?.remove();
+    document.getElementById('patientDuplicateBackdrop')?.remove();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'patientDuplicateBackdrop';
+    backdrop.className = 'modal-backdrop show';
+    backdrop.style.zIndex = 'calc(var(--z-modal) - 1)';
+
     const modal = document.createElement('div');
     modal.className = 'modal show';
     modal.id = 'patientDuplicateModal';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.style.zIndex = 'var(--z-modal)';
-
-    const backdrop = document.createElement('div');
-    backdrop.className = 'modal-backdrop show';
-    backdrop.style.zIndex = 'calc(var(--z-modal) - 1)';
 
     modal.innerHTML = `
         <div class="modal-dialog" style="max-width: 560px; margin: 40px auto; background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg); overflow: hidden;">
@@ -76,8 +87,10 @@ function showDuplicateWarningModal(duplicates, onUseExisting, onForceCreate) {
                     ${duplicates.map((d) => `
                         <div style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap;">
                             <div>
-                                <strong>${escapeHtml(d.code)} – ${escapeHtml(d.fullName || d.name)}</strong>
-                                <div style="font-size: 12px; color: var(--text-secondary);">SĐT: ${escapeHtml(d.phone)} • Ngày sinh: ${escapeHtml(formatDate(d.dob))}</div>
+                                <strong>${escapeHtml(d.patientCode || '')} – ${escapeHtml(d.fullName || '')}</strong>
+                                <div style="font-size: 12px; color: var(--text-secondary);">
+                                    SĐT: ${escapeHtml(d.phone || '—')} • Ngày sinh: ${escapeHtml(d.dateOfBirth ? formatDate(d.dateOfBirth) : 'Chưa cập nhật')} • ${escapeHtml(GENDER_LABELS[d.gender] || '—')}
+                                </div>
                             </div>
                             <button type="button" class="btn btn-primary btn-sm" data-use-existing="${escapeHtml(String(d.id))}">Dùng hồ sơ có sẵn</button>
                         </div>
@@ -86,7 +99,7 @@ function showDuplicateWarningModal(duplicates, onUseExisting, onForceCreate) {
             </div>
             <div class="modal-footer" style="padding: var(--space-4) var(--space-5); border-top: 1px solid var(--border-light); display: flex; justify-content: flex-end; gap: var(--space-2);">
                 <button type="button" class="btn btn-outline" id="dupModalCancelBtn">Quay lại chỉnh sửa</button>
-                <button type="button" class="btn btn-warning" id="dupForceCreateBtn">Vẫn tạo mới (nhập lý do)</button>
+                <button type="button" class="btn btn-warning" id="dupForceCreateBtn">Vẫn tạo mới</button>
             </div>
         </div>
     `;
@@ -101,6 +114,7 @@ function showDuplicateWarningModal(duplicates, onUseExisting, onForceCreate) {
 
     document.getElementById('dupModalCloseBtn')?.addEventListener('click', cleanup);
     document.getElementById('dupModalCancelBtn')?.addEventListener('click', cleanup);
+    backdrop.addEventListener('click', cleanup);
 
     modal.querySelectorAll('[data-use-existing]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -116,82 +130,33 @@ function showDuplicateWarningModal(duplicates, onUseExisting, onForceCreate) {
     });
 }
 
-function showPortalTempPasswordModal(email, tempPassword) {
-    const backdrop = document.createElement('div');
-    backdrop.className = 'modal-backdrop show';
-    backdrop.style.zIndex = 'calc(var(--z-modal) - 1)';
-
-    const modal = document.createElement('div');
-    modal.className = 'modal show';
-    modal.id = 'patientOtpModal';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.style.zIndex = 'var(--z-modal)';
-
-    modal.innerHTML = `
-        <div class="modal-dialog" style="max-width: 460px; margin: 60px auto; background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg); overflow: hidden;">
-            <div class="modal-header" style="padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-light);">
-                <h3 style="margin: 0; font-size: var(--font-size-lg);">Tài khoản Cổng Bệnh Nhân đã tạo</h3>
-            </div>
-            <div class="modal-body" style="padding: var(--space-5);">
-                <p style="font-size: var(--font-size-sm); color: var(--text-secondary); margin-bottom: var(--space-3);">
-                    Mật khẩu tạm chỉ hiển thị <strong>một lần duy nhất</strong>. Bệnh nhân sẽ bị buộc đổi mật khẩu ở lần đăng nhập đầu tiên.
-                </p>
-                <div class="form-group">
-                    <label for="patOtpEmail" class="form-label">Tài khoản đăng nhập</label>
-                    <input type="text" id="patOtpEmail" class="form-input" value="${escapeHtml(email)}" readonly>
-                </div>
-                <div class="form-group">
-                    <label for="patOtpValue" class="form-label">Mật khẩu tạm</label>
-                    <input type="text" id="patOtpValue" class="form-input" value="${escapeHtml(tempPassword)}" readonly style="font-weight: 700;">
-                </div>
-            </div>
-            <div class="modal-footer" style="padding: var(--space-4) var(--space-5); border-top: 1px solid var(--border-light); display: flex; justify-content: flex-end;">
-                <button type="button" class="btn btn-primary" id="patOtpDoneBtn">Đã ghi nhận &amp; Đóng</button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(backdrop);
-    document.body.appendChild(modal);
-    document.getElementById('patOtpDoneBtn')?.addEventListener('click', () => {
-        backdrop.remove();
-        modal.remove();
-    });
-}
-
 function getPatientFormFields(isEdit = false) {
     return [
-        { name: 'fullName', label: 'Họ và tên', type: 'text', required: true },
-        { name: 'dob', label: 'Ngày sinh', type: 'date', required: true },
+        { name: 'fullName', label: 'Họ và tên', type: 'text', required: true, minLength: 2, maxLength: 120 },
+        { name: 'dateOfBirth', label: 'Ngày sinh', type: 'date', required: true },
         {
             name: 'gender',
             label: 'Giới tính',
             type: 'select',
             required: true,
-            options: [
-                { value: 'Nam', label: 'Nam' },
-                { value: 'Nữ', label: 'Nữ' },
-                { value: 'Khác', label: 'Khác' }
-            ]
+            options: GENDER_OPTIONS
         },
-        { name: 'phone', label: 'Số điện thoại', type: 'tel', required: true },
-        { name: 'email', label: 'Email (tùy chọn)', type: 'email' },
-        { name: 'address', label: 'Địa chỉ', type: 'text' },
-        { name: 'ecName', label: 'Người liên hệ khẩn cấp', type: 'text' },
-        { name: 'ecPhone', label: 'SĐT liên hệ khẩn cấp', type: 'tel' },
-        { name: 'ecRelationship', label: 'Mối quan hệ', type: 'text', placeholder: 'VD: Vợ, Chồng, Con...' },
-        { name: 'allergies', label: 'Dị ứng (phân cách bằng dấu phẩy)', type: 'text', placeholder: 'VD: Penicillin, Hải sản' },
-        { name: 'chronicDiseases', label: 'Bệnh nền (phân cách bằng dấu phẩy)', type: 'text', placeholder: 'VD: Tăng huyết áp, Tiểu đường' }
+        { name: 'phone', label: 'Số điện thoại', type: 'tel', placeholder: '09xxxxxxxx' },
+        ...(isEdit ? [{ name: 'email', label: 'Email (nếu đã gắn tài khoản)', type: 'email' }] : []),
+        { name: 'address', label: 'Địa chỉ', type: 'text', maxLength: 255 },
+        { name: 'emergencyContactName', label: 'Người liên hệ khẩn cấp', type: 'text', maxLength: 120 },
+        { name: 'emergencyContactPhone', label: 'SĐT liên hệ khẩn cấp', type: 'tel' },
+        { name: 'note', label: 'Ghi chú hành chính', type: 'textarea', rows: 2, maxLength: 500 }
     ];
 }
 
 function openCreatePatientDrawer() {
     const drawer = openFormDrawer({
         title: 'Tạo hồ sơ bệnh nhân mới',
-        subtitle: 'Hệ thống tự động kiểm tra trùng SĐT hoặc họ tên + ngày sinh',
+        subtitle: 'Hệ thống tự động kiểm tra trùng SĐT hoặc họ tên + ngày sinh trước khi lưu',
         submitText: 'Tạo hồ sơ',
         fields: getPatientFormFields(false),
-        initialValues: { gender: 'Nữ' },
+        initialValues: { gender: 'female' },
         onSubmit: async (values) => {
             const errors = validatePatientForm(values);
             if (Object.keys(errors).length > 0) {
@@ -201,75 +166,89 @@ function openCreatePatientDrawer() {
 
             const payload = {
                 fullName: values.fullName.trim(),
-                dob: values.dob,
+                dateOfBirth: values.dateOfBirth,
                 gender: values.gender,
-                phone: values.phone.trim(),
-                email: (values.email || '').trim(),
-                address: (values.address || '').trim(),
-                emergencyContact: {
-                    name: (values.ecName || '').trim(),
-                    phone: (values.ecPhone || '').trim(),
-                    relationship: (values.ecRelationship || '').trim()
-                },
-                allergies: parseCsvTags(values.allergies),
-                chronicDiseases: parseCsvTags(values.chronicDiseases)
+                phone: values.phone?.trim() || null,
+                address: values.address?.trim() || null,
+                emergencyContactName: values.emergencyContactName?.trim() || null,
+                emergencyContactPhone: values.emergencyContactPhone?.trim() || null,
+                note: values.note?.trim() || null
+            };
+
+            const doCreate = async (forceCreate = false) => {
+                const res = await api.post('/patients', { ...payload, forceCreate });
+                Toast.success(res?.message || 'Đã tạo hồ sơ bệnh nhân mới.');
+                await loadPatients();
+                if (res?.data?.id) {
+                    await openPatientDetailDrawer(res.data.id);
+                }
             };
 
             try {
-                const res = await api.post('/patients', payload);
-                Toast.success(res?.message || 'Đã tạo hồ sơ bệnh nhân mới.');
-                await loadPatients();
-                return true;
-            } catch (err) {
-                if (err?.statusCode === 409 && Array.isArray(err.duplicates)) {
+                // Kiểm tra cảnh báo trùng trước khi tạo
+                const params = new URLSearchParams({
+                    fullName: payload.fullName,
+                    dateOfBirth: payload.dateOfBirth
+                });
+                if (payload.phone) params.set('phone', payload.phone);
+
+                const dupRes = await api.get(`/patients/duplicates?${params.toString()}`);
+                const duplicates = Array.isArray(dupRes?.data) ? dupRes.data : [];
+
+                if (duplicates.length > 0) {
                     showDuplicateWarningModal(
-                        err.duplicates,
+                        duplicates,
                         async (existingId) => {
                             drawer.close(true);
                             await openPatientDetailDrawer(existingId);
                         },
                         async () => {
-                            const reason = await promptReason({
-                                title: 'Xác nhận vẫn tạo hồ sơ mới',
-                                message: 'Nhập lý do tạo hồ sơ mới dù phát hiện nghi trùng:',
-                                placeholder: 'Ví dụ: Bệnh nhân dùng chung SĐT gia đình...',
-                                confirmText: 'Tạo hồ sơ mới'
-                            });
-                            if (!reason) return;
-                            await api.post('/patients', { ...payload, forceCreate: true, reason });
-                            Toast.success('Đã tạo hồ sơ bệnh nhân mới.');
-                            drawer.close(true);
-                            await loadPatients();
+                            try {
+                                await doCreate(true);
+                                drawer.close(true);
+                            } catch (err2) {
+                                Toast.error(err2?.message || 'Không thể tạo hồ sơ.');
+                            }
                         }
                     );
                     return false;
                 }
-                if (err?.field) drawer.setFieldErrors({ [err.field]: err.message });
-                else Toast.error(err?.message || 'Không thể tạo hồ sơ.');
+
+                await doCreate(false);
+                return true;
+            } catch (err) {
+                Toast.error(err?.message || 'Không thể tạo hồ sơ bệnh nhân.');
                 return false;
             }
         }
     });
 }
 
-function openEditPatientDrawer(patient) {
+async function openEditPatientDrawer(patientSummary) {
+    let patient = patientSummary;
+    try {
+        const res = await api.get(`/patients/${patientSummary.id}`);
+        if (res?.data) patient = res.data;
+    } catch (err) {
+        Toast.error(err?.message || 'Không thể tải thông tin hồ sơ bệnh nhân.');
+        return;
+    }
+
     const drawer = openFormDrawer({
-        title: `Cập nhật hồ sơ ${patient.code}`,
-        subtitle: 'Sửa họ tên, ngày sinh hoặc giới tính sẽ yêu cầu nhập lý do',
+        title: `Cập nhật hồ sơ ${patient.patientCode || ''}`,
+        subtitle: 'Thay đổi họ tên, ngày sinh hoặc giới tính sẽ yêu cầu nhập lý do ghi nhật ký',
         submitText: 'Lưu thay đổi',
         fields: getPatientFormFields(true),
         initialValues: {
-            fullName: patient.fullName || patient.name || '',
-            dob: patient.dob || '',
-            gender: patient.gender || 'Khác',
+            fullName: patient.fullName || '',
+            dateOfBirth: patient.dateOfBirth || '',
+            gender: patient.gender || 'other',
             phone: patient.phone || '',
             email: patient.email || '',
             address: patient.address || '',
-            ecName: patient.emergencyContact?.name || '',
-            ecPhone: patient.emergencyContact?.phone || '',
-            ecRelationship: patient.emergencyContact?.relationship || '',
-            allergies: formatTagsCsv(patient.allergies),
-            chronicDiseases: formatTagsCsv(patient.chronicDiseases)
+            emergencyContactName: patient.emergencyContactName || '',
+            emergencyContactPhone: patient.emergencyContactPhone || '',
+            note: patient.note || ''
         },
         onSubmit: async (values) => {
             const errors = validatePatientForm(values);
@@ -279,65 +258,47 @@ function openEditPatientDrawer(patient) {
             }
 
             const identityChanged =
-                values.fullName.trim() !== (patient.fullName || patient.name || '') ||
-                values.dob !== (patient.dob || '') ||
+                values.fullName.trim() !== (patient.fullName || '') ||
+                values.dateOfBirth !== (patient.dateOfBirth || '') ||
                 values.gender !== (patient.gender || '');
 
-            let reason = 'Cập nhật thông tin liên hệ / dị ứng bệnh nhân';
+            let reason = 'Cập nhật thông tin hồ sơ bệnh nhân';
             if (identityChanged) {
                 reason = await promptReason({
                     title: 'Lý do sửa thông tin định danh',
-                    message: 'Thay đổi họ tên, ngày sinh hoặc giới tính bắt buộc ghi nhận lý do vào nhật ký:',
-                    placeholder: 'Ví dụ: Hiệu chỉnh sai chính tả theo CCCD...',
+                    message: 'Thay đổi họ tên, ngày sinh hoặc giới tính cần ghi nhận lý do vào nhật ký:',
+                    placeholder: 'Ví dụ: Bổ sung thông tin theo CCCD khi check-in...',
                     confirmText: 'Xác nhận lưu'
                 });
                 if (!reason) return false;
             }
 
-            await api.patch(`/patients/${patient.id}`, {
-                fullName: values.fullName.trim(),
-                dob: values.dob,
-                gender: values.gender,
-                phone: values.phone.trim(),
-                email: (values.email || '').trim(),
-                address: (values.address || '').trim(),
-                emergencyContact: {
-                    name: (values.ecName || '').trim(),
-                    phone: (values.ecPhone || '').trim(),
-                    relationship: (values.ecRelationship || '').trim()
-                },
-                allergies: parseCsvTags(values.allergies),
-                chronicDiseases: parseCsvTags(values.chronicDiseases),
-                reason
-            });
+            try {
+                const payload = {
+                    fullName: values.fullName.trim(),
+                    dateOfBirth: values.dateOfBirth,
+                    gender: values.gender,
+                    phone: values.phone?.trim() || null,
+                    address: values.address?.trim() || null,
+                    emergencyContactName: values.emergencyContactName?.trim() || null,
+                    emergencyContactPhone: values.emergencyContactPhone?.trim() || null,
+                    note: values.note?.trim() || null,
+                    reason
+                };
+                if (patient.userId && values.email !== undefined) {
+                    payload.email = values.email?.trim() || null;
+                }
 
-            Toast.success(`Đã cập nhật hồ sơ ${patient.code}.`);
-            await loadPatients();
-            return true;
+                await api.patch(`/patients/${patient.id}`, payload);
+                Toast.success(`Đã cập nhật hồ sơ ${patient.patientCode || ''}.`);
+                await loadPatients();
+                return true;
+            } catch (err) {
+                Toast.error(err?.message || 'Không thể cập nhật hồ sơ.');
+                return false;
+            }
         }
     });
-}
-
-async function handleDeactivatePatient(patient) {
-    const reason = await promptReason({
-        title: `Ngừng sử dụng hồ sơ ${patient.code}`,
-        message: 'Hồ sơ không bị xóa cứng để giữ lịch sử. Nhập lý do đánh dấu trùng / ngừng sử dụng:',
-        placeholder: 'Ví dụ: Trùng hồ sơ với BN-001...',
-        confirmText: 'Tiếp tục'
-    });
-    if (!reason) return;
-
-    const ok = await confirmDialog({
-        title: 'Xác nhận ngừng sử dụng hồ sơ',
-        message: `Đánh dấu ngừng sử dụng hồ sơ ${patient.code} (${patient.fullName})?`,
-        confirmText: 'Ngừng sử dụng',
-        type: 'danger'
-    });
-    if (!ok) return;
-
-    await api.patch(`/patients/${patient.id}`, { status: 'inactive', reason });
-    Toast.success(`Đã đánh dấu ngừng sử dụng ${patient.code}.`);
-    await loadPatients();
 }
 
 function closeDetailDrawer() {
@@ -352,120 +313,276 @@ function closeDetailDrawer() {
 
 async function openPatientDetailDrawer(patientId) {
     closeDetailDrawer();
-    try {
-        const res = await api.get(`/patients/${patientId}/detail`);
-        const { patient, appointments, invoices } = res.data;
 
-        const backdrop = document.createElement('div');
-        backdrop.className = 'modal-backdrop admin-drawer-backdrop show';
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop admin-drawer-backdrop show';
 
-        const drawer = document.createElement('aside');
-        drawer.className = 'admin-form-drawer show';
-        drawer.id = 'patientDetailDrawer';
-        drawer.setAttribute('role', 'dialog');
-        drawer.setAttribute('aria-modal', 'true');
+    const drawer = document.createElement('aside');
+    drawer.className = 'admin-form-drawer show';
+    drawer.id = 'patientDetailDrawer';
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
+    drawer.innerHTML = `
+        <div class="admin-drawer-header">
+            <div>
+                <h2 class="admin-drawer-title">Đang tải hồ sơ...</h2>
+            </div>
+            <button type="button" class="modal-close" id="patDetailCloseBtn" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="admin-drawer-body">
+            <div class="text-muted">Đang tải thông tin bệnh nhân, dị ứng và bệnh nền...</div>
+        </div>
+    `;
 
-        const sourceNotes = [
-            ...(patient.allergies || []).map((a) => `${a.name} (${a.source || 'lễ tân nhập'})`),
-            ...(patient.chronicDiseases || []).map((c) => `${c.name} (${c.source || 'lễ tân nhập'})`)
-        ];
+    document.body.appendChild(backdrop);
+    document.body.appendChild(drawer);
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e) => {
+        if (e.key === 'Escape') closeDetailDrawer();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    state.activeDetailDrawer = { backdrop, drawer, onKeyDown };
+    backdrop.addEventListener('click', closeDetailDrawer);
+    drawer.querySelector('#patDetailCloseBtn')?.addEventListener('click', closeDetailDrawer);
+
+    const renderDetailContent = async () => {
+        let patient;
+        try {
+            const res = await api.get(`/patients/${patientId}`);
+            patient = res?.data;
+        } catch (err) {
+            drawer.querySelector('.admin-drawer-body').innerHTML =
+                `<div class="form-error" role="alert">${escapeHtml(err?.message || 'Không thể tải chi tiết bệnh nhân.')}</div>`;
+            return;
+        }
+
+        const allergies = Array.isArray(patient.allergies) ? patient.allergies : [];
+        const conditions = Array.isArray(patient.conditions) ? patient.conditions : [];
+
+        const bannerAllergies = allergies.map((a) => ({
+            name: a.allergen,
+            severity: a.severity || 'moderate'
+        }));
+        const bannerConditions = conditions.map((c) => ({
+            name: c.conditionName
+        }));
 
         drawer.innerHTML = `
             <div class="admin-drawer-header">
                 <div>
-                    <h2 class="admin-drawer-title">${escapeHtml(patient.code)} – ${escapeHtml(patient.fullName || patient.name)}</h2>
-                    <p class="admin-drawer-subtitle">SĐT: ${escapeHtml(patient.phone)} • Ngày sinh: ${escapeHtml(formatDate(patient.dob))} • ${escapeHtml(patient.gender)}</p>
+                    <h2 class="admin-drawer-title">${escapeHtml(patient.patientCode || '')} – ${escapeHtml(patient.fullName || '')}</h2>
+                    <p class="admin-drawer-subtitle">
+                        SĐT: ${escapeHtml(patient.phone || '—')} • Ngày sinh: ${escapeHtml(patient.dateOfBirth ? formatDate(patient.dateOfBirth) : 'Chưa cập nhật')} • ${escapeHtml(GENDER_LABELS[patient.gender] || 'Chưa cập nhật')}
+                    </p>
                 </div>
                 <button type="button" class="modal-close" id="patDetailCloseBtn" aria-label="Đóng">&times;</button>
             </div>
-            <div class="admin-drawer-body">
-                <div style="margin-bottom: var(--space-4);">
-                    ${buildAllergyBannerHtml({ allergies: patient.allergies, chronicDiseases: patient.chronicDiseases })}
-                    ${sourceNotes.length ? `<div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;">Nguồn ghi nhận: ${escapeHtml(sourceNotes.join(' • '))}</div>` : ''}
+            <div class="admin-drawer-body" style="display:flex;flex-direction:column;gap:var(--space-4);">
+                <div>
+                    ${buildAllergyBannerHtml({ allergies: bannerAllergies, chronicDiseases: bannerConditions })}
                 </div>
 
-                <div style="background: var(--bg); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--space-3); margin-bottom: var(--space-4); font-size: var(--font-size-sm);">
+                <div style="background: var(--bg); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--space-3); font-size: var(--font-size-sm); display:flex; flex-direction:column; gap:4px;">
                     <div><strong>Địa chỉ:</strong> ${escapeHtml(patient.address || '—')}</div>
-                    <div><strong>Email:</strong> ${escapeHtml(patient.email || '—')}</div>
-                    <div><strong>Liên hệ khẩn cấp:</strong> ${escapeHtml(patient.emergencyContact?.name || '—')} (${escapeHtml(patient.emergencyContact?.relationship || '—')}) – ${escapeHtml(patient.emergencyContact?.phone || '—')}</div>
-                    <div style="margin-top: var(--space-2);">
-                        <strong>Tài khoản cổng bệnh nhân:</strong>
-                        ${patient.portalUserId
-                            ? `<span class="badge badge-success">Đã liên kết (#${escapeHtml(String(patient.portalUserId))})</span>`
-                            : `<span class="badge badge-neutral">Chưa có</span>`
-                        }
-                    </div>
-                    ${!patient.portalUserId && patient.status !== 'inactive' ? `
-                        <div style="margin-top: var(--space-3);">
-                            <button type="button" class="btn btn-primary btn-sm" id="btnCreatePortalAccount">Tạo tài khoản cổng bệnh nhân</button>
+                    <div><strong>Email tài khoản:</strong> ${escapeHtml(patient.email || '—')}</div>
+                    <div><strong>Liên hệ khẩn cấp:</strong> ${escapeHtml(patient.emergencyContactName || '—')}${patient.emergencyContactPhone ? ` – ${escapeHtml(patient.emergencyContactPhone)}` : ''}</div>
+                    <div><strong>Ghi chú:</strong> ${escapeHtml(patient.note || '—')}</div>
+                    <div style="margin-top: 6px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                        <div>
+                            <strong>Cổng bệnh nhân:</strong>
+                            ${patient.userId
+                                ? `<span class="badge badge-success">Đã liên kết tài khoản (#${escapeHtml(String(patient.userId))})</span>`
+                                : `<span class="badge badge-neutral">Chưa liên kết tài khoản</span>`
+                            }
                         </div>
-                    ` : ''}
+                        ${!patient.userId ? `
+                            <button type="button" class="btn btn-primary btn-sm" id="patProvisionAccountBtn">
+                                Cấp / Liên kết tài khoản
+                            </button>
+                        ` : ''}
+                    </div>
                 </div>
 
-                <h3 style="font-size: var(--font-size-base); font-weight: 600; margin-bottom: var(--space-2);">Lịch hẹn gần đây (Không hiển thị bệnh án)</h3>
-                ${appointments.length === 0
-                    ? `<p style="font-size: 13px; color: var(--text-secondary); margin-bottom: var(--space-4);">Chưa có lịch hẹn nào.</p>`
-                    : `<div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-4);">
-                        ${appointments.map((a) => `
-                            <div style="border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; display: flex; justify-content: space-between; gap: 8px;">
-                                <div><strong>${escapeHtml(a.code || '')}</strong> ${escapeHtml(formatDate(a.date))} ${escapeHtml(a.time)} • ${escapeHtml(a.specialty)} (${escapeHtml(a.doctorName)})</div>
-                                <span>${escapeHtml(a.status)}</span>
-                            </div>
-                        `).join('')}
-                    </div>`
-                }
+                <!-- Quản lý Dị ứng -->
+                <div style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3);">
+                    <h3 style="font-size: var(--font-size-base); font-weight: 600; margin: 0 0 var(--space-2);">
+                        Dị ứng (${allergies.length})
+                    </h3>
+                    ${allergies.length === 0
+                        ? `<p style="font-size: 13px; color: var(--text-secondary); margin: 0 0 var(--space-3);">Chưa ghi nhận dị ứng nào.</p>`
+                        : `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:var(--space-3);">
+                            ${allergies.map((a) => {
+                                const sev = SEVERITY_LABELS[a.severity] || { label: 'Chưa rõ', cls: 'badge-neutral' };
+                                return `
+                                    <div style="border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                                        <div>
+                                            <strong>${escapeHtml(a.allergen)}</strong>
+                                            <span class="badge ${sev.cls}" style="margin-left:6px;">${escapeHtml(sev.label)}</span>
+                                            ${a.reaction ? `<div style="font-size:12px;color:var(--text-secondary);">Phản ứng: ${escapeHtml(a.reaction)}</div>` : ''}
+                                        </div>
+                                        <button type="button" class="btn btn-outline btn-sm" data-del-allergy="${a.id}">Xóa</button>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>`
+                    }
+                    <form id="patAddAllergyForm" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+                        <div style="display:grid;grid-template-columns:1fr 120px;gap:8px;">
+                            <input type="text" id="patAllergenInput" class="form-input" placeholder="Tác nhân dị ứng (VD: Penicillin, Hải sản)..." maxlength="120" required>
+                            <select id="patAllergySevSelect" class="form-select">
+                                <option value="mild">Nhẹ</option>
+                                <option value="moderate" selected>Trung bình</option>
+                                <option value="severe">Nặng</option>
+                            </select>
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <input type="text" id="patAllergyReactionInput" class="form-input" placeholder="Biểu hiện phản ứng (tùy chọn)..." maxlength="255" style="flex:1;">
+                            <button type="submit" class="btn btn-primary btn-sm" id="patAddAllergyBtn">+ Thêm dị ứng</button>
+                        </div>
+                    </form>
+                </div>
 
-                <h3 style="font-size: var(--font-size-base); font-weight: 600; margin-bottom: var(--space-2);">Hóa đơn của bệnh nhân</h3>
-                ${invoices.length === 0
-                    ? `<p style="font-size: 13px; color: var(--text-secondary);">Chưa có hóa đơn nào.</p>`
-                    : `<div style="display: flex; flex-direction: column; gap: 6px;">
-                        ${invoices.map((inv) => `
-                            <div style="border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; display: flex; justify-content: space-between; gap: 8px;">
-                                <div><strong>${escapeHtml(inv.code)}</strong> • ${escapeHtml(formatCurrency(inv.total))}</div>
-                                <span>${escapeHtml(inv.status)}</span>
-                            </div>
-                        `).join('')}
-                    </div>`
-                }
+                <!-- Quản lý Bệnh nền -->
+                <div style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3);">
+                    <h3 style="font-size: var(--font-size-base); font-weight: 600; margin: 0 0 var(--space-2);">
+                        Bệnh nền (${conditions.length})
+                    </h3>
+                    ${conditions.length === 0
+                        ? `<p style="font-size: 13px; color: var(--text-secondary); margin: 0 0 var(--space-3);">Chưa ghi nhận bệnh nền nào.</p>`
+                        : `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:var(--space-3);">
+                            ${conditions.map((c) => `
+                                <div style="border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                                    <div>
+                                        <strong>${escapeHtml(c.conditionName)}</strong>
+                                        ${c.note ? `<div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(c.note)}</div>` : ''}
+                                    </div>
+                                    <button type="button" class="btn btn-outline btn-sm" data-del-condition="${c.id}">Xóa</button>
+                                </div>
+                            `).join('')}
+                        </div>`
+                    }
+                    <form id="patAddConditionForm" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+                        <input type="text" id="patConditionNameInput" class="form-input" placeholder="Tên bệnh nền (VD: Tăng huyết áp, Đái tháo đường)..." maxlength="160" required>
+                        <div style="display:flex;gap:8px;">
+                            <input type="text" id="patConditionNoteInput" class="form-input" placeholder="Ghi chú thêm (tùy chọn)..." maxlength="255" style="flex:1;">
+                            <button type="submit" class="btn btn-secondary btn-sm" id="patAddConditionBtn">+ Thêm bệnh nền</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <div class="admin-drawer-footer">
+            <div class="admin-drawer-footer" style="display:flex;justify-content:space-between;gap:8px;">
+                <button type="button" class="btn btn-secondary" id="patDetailEditBtn">Sửa hồ sơ</button>
                 <button type="button" class="btn btn-outline" id="patDetailFooterCloseBtn">Đóng</button>
             </div>
         `;
 
-        document.body.appendChild(backdrop);
-        document.body.appendChild(drawer);
-        document.body.style.overflow = 'hidden';
+        drawer.querySelector('#patDetailCloseBtn')?.addEventListener('click', closeDetailDrawer);
+        drawer.querySelector('#patDetailFooterCloseBtn')?.addEventListener('click', closeDetailDrawer);
+        drawer.querySelector('#patDetailEditBtn')?.addEventListener('click', () => {
+            closeDetailDrawer();
+            openEditPatientDrawer(patient);
+        });
 
-        const onKeyDown = (e) => {
-            if (e.key === 'Escape') closeDetailDrawer();
-        };
-        document.addEventListener('keydown', onKeyDown);
-        state.activeDetailDrawer = { backdrop, drawer, onKeyDown };
-
-        backdrop.addEventListener('click', closeDetailDrawer);
-        document.getElementById('patDetailCloseBtn')?.addEventListener('click', closeDetailDrawer);
-        document.getElementById('patDetailFooterCloseBtn')?.addEventListener('click', closeDetailDrawer);
-        document.getElementById('btnCreatePortalAccount')?.addEventListener('click', async () => {
+        drawer.querySelector('#patAddAllergyForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const allergen = drawer.querySelector('#patAllergenInput')?.value.trim();
+            const severity = drawer.querySelector('#patAllergySevSelect')?.value || 'moderate';
+            const reaction = drawer.querySelector('#patAllergyReactionInput')?.value.trim() || null;
+            if (!allergen) {
+                Toast.warning('Vui lòng nhập tác nhân dị ứng.');
+                return;
+            }
+            const btn = drawer.querySelector('#patAddAllergyBtn');
+            if (btn) btn.disabled = true;
             try {
-                const resAcc = await api.post(`/patients/${patient.id}/portal-account`, {});
-                closeDetailDrawer();
-                showPortalTempPasswordModal(resAcc.data.email, resAcc.tempPassword);
-                await loadPatients();
+                await api.post(`/patients/${patientId}/allergies`, { allergen, severity, reaction });
+                Toast.success('Đã thêm thông tin dị ứng.');
+                await Promise.all([renderDetailContent(), loadPatients()]);
             } catch (err) {
-                Toast.error(err?.message || 'Không thể tạo tài khoản cổng bệnh nhân.');
+                Toast.error(err?.message || 'Không thể thêm dị ứng.');
+                if (btn) btn.disabled = false;
             }
         });
-    } catch (err) {
-        Toast.error(err?.message || 'Không thể tải chi tiết bệnh nhân.');
-    }
+
+        drawer.querySelectorAll('[data-del-allergy]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const ok = await confirmDialog({
+                    title: 'Xóa thông tin dị ứng',
+                    message: 'Xác nhận xóa dòng dị ứng này khỏi hồ sơ bệnh nhân?',
+                    confirmText: 'Xóa',
+                    type: 'danger'
+                });
+                if (!ok) return;
+                try {
+                    await api.delete(`/patients/${patientId}/allergies/${btn.dataset.delAllergy}`);
+                    Toast.success('Đã xóa dị ứng.');
+                    await Promise.all([renderDetailContent(), loadPatients()]);
+                } catch (err) {
+                    Toast.error(err?.message || 'Không thể xóa dị ứng.');
+                }
+            });
+        });
+
+        drawer.querySelector('#patAddConditionForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const conditionName = drawer.querySelector('#patConditionNameInput')?.value.trim();
+            const note = drawer.querySelector('#patConditionNoteInput')?.value.trim() || null;
+            if (!conditionName) {
+                Toast.warning('Vui lòng nhập tên bệnh nền.');
+                return;
+            }
+            const btn = drawer.querySelector('#patAddConditionBtn');
+            if (btn) btn.disabled = true;
+            try {
+                await api.post(`/patients/${patientId}/conditions`, { conditionName, note });
+                Toast.success('Đã thêm thông tin bệnh nền.');
+                await renderDetailContent();
+            } catch (err) {
+                Toast.error(err?.message || 'Không thể thêm bệnh nền.');
+                if (btn) btn.disabled = false;
+            }
+        });
+
+        drawer.querySelector('#patProvisionAccountBtn')?.addEventListener('click', () => {
+            openProvisionAccountModal(patient, async () => {
+                await Promise.all([renderDetailContent(), loadPatients()]);
+            });
+        });
+
+        drawer.querySelectorAll('[data-del-condition]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const ok = await confirmDialog({
+                    title: 'Xóa thông tin bệnh nền',
+                    message: 'Xác nhận xóa bệnh nền này khỏi hồ sơ bệnh nhân?',
+                    confirmText: 'Xóa',
+                    type: 'danger'
+                });
+                if (!ok) return;
+                try {
+                    await api.delete(`/patients/${patientId}/conditions/${btn.dataset.delCondition}`);
+                    Toast.success('Đã xóa bệnh nền.');
+                    await renderDetailContent();
+                } catch (err) {
+                    Toast.error(err?.message || 'Không thể xóa bệnh nền.');
+                }
+            });
+        });
+    };
+
+    await renderDetailContent();
 }
 
 async function loadPatients() {
     state.table?.setLoading(true);
     try {
-        const res = await api.get(`/patients?includeInactive=${state.includeInactive ? '1' : '0'}`);
-        state.patients = res?.data || [];
+        const res = await api.get('/patients?limit=200');
+        state.patients = (res?.data || []).map((p) => ({
+            ...p,
+            code: p.patientCode,
+            dob: p.dateOfBirth,
+            genderLabel: GENDER_LABELS[p.gender] || 'Chưa cập nhật'
+        }));
         state.table?.setData(state.patients);
     } catch (err) {
         state.table?.setError(err?.message || 'Không thể tải danh sách bệnh nhân.');
@@ -473,7 +590,7 @@ async function loadPatients() {
 }
 
 async function initReceptionPatientsPage() {
-    if (!initStaffShell({ allowedRoles: ['receptionist'], activePage: 'patients' })) return;
+    if (!(await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'patients' }))) return;
 
     const root = document.getElementById('staffPageContent');
     if (!root) return;
@@ -482,13 +599,9 @@ async function initReceptionPatientsPage() {
         <div class="admin-page-toolbar">
             <div>
                 <h2 class="admin-section-title">Quản lý Hồ sơ Bệnh nhân</h2>
-                <p class="admin-section-desc" style="color: var(--text-secondary);">Tra cứu, tiếp nhận hồ sơ hành chính, kiểm tra trùng lặp và cấp tài khoản cổng bệnh nhân.</p>
+                <p class="admin-section-desc" style="color: var(--text-secondary);">Tra cứu, tiếp nhận hồ sơ hành chính, kiểm tra trùng lặp và cập nhật dị ứng / bệnh nền.</p>
             </div>
             <div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
-                <label class="admin-checkbox-label">
-                    <input type="checkbox" id="chkIncludeInactivePatients">
-                    <span>Hiện hồ sơ đã ngừng</span>
-                </label>
                 <button type="button" class="btn btn-primary" id="btnAddPatient">+ Tạo hồ sơ</button>
             </div>
         </div>
@@ -497,12 +610,12 @@ async function initReceptionPatientsPage() {
 
     state.table = new DataTable({
         container: '#patientsTableContainer',
-        searchPlaceholder: 'Tìm mã BN-xxx, SĐT chính xác hoặc họ tên...',
+        searchPlaceholder: 'Tìm mã BN, SĐT hoặc họ tên...',
         pageSize: 10,
         onRetry: loadPatients,
         columns: [
             {
-                key: 'code',
+                key: 'patientCode',
                 label: 'Mã BN',
                 render: (v) => `<strong>${escapeHtml(v || '—')}</strong>`
             },
@@ -511,22 +624,27 @@ async function initReceptionPatientsPage() {
                 label: 'Họ và tên',
                 render: (_v, row) => `
                     <div>
-                        <strong>${escapeHtml(row.fullName || row.name)}</strong>
-                        ${row.status === 'inactive' ? `<span class="badge badge-danger" style="margin-left: 6px;">Đã ngừng</span>` : ''}
+                        <strong>${escapeHtml(row.fullName || '—')}</strong>
+                        ${row.isIncompleteProfile ? `<span class="badge badge-warning" style="margin-left: 6px;">Thiếu NS/GT</span>` : ''}
+                        ${Number(row.allergyCount || 0) > 0 ? `<span class="badge badge-danger" style="margin-left: 6px;">${row.allergyCount} dị ứng</span>` : ''}
                     </div>
                 `
             },
-            { key: 'phone', label: 'Số điện thoại' },
             {
-                key: 'dob',
-                label: 'Ngày sinh / Giới tính',
-                render: (_v, row) => `${escapeHtml(formatDate(row.dob))} • ${escapeHtml(row.gender || '—')}`
+                key: 'phone',
+                label: 'Số điện thoại',
+                render: (v) => escapeHtml(v || '—')
             },
             {
-                key: 'portalUserId',
+                key: 'dateOfBirth',
+                label: 'Ngày sinh / Giới tính',
+                render: (_v, row) => `${escapeHtml(row.dateOfBirth ? formatDate(row.dateOfBirth) : 'Chưa có')} • ${escapeHtml(row.genderLabel)}`
+            },
+            {
+                key: 'hasAccount',
                 label: 'Cổng bệnh nhân',
                 render: (v) => v
-                    ? renderStatusBadge('active', { active: { label: 'Đã liên kết', variant: 'success' } })
+                    ? renderStatusBadge('active', { customMap: { active: { label: 'Đã liên kết', variant: 'success' } } })
                     : `<span class="badge badge-neutral">Chưa có</span>`
             },
             {
@@ -535,9 +653,8 @@ async function initReceptionPatientsPage() {
                 align: 'right',
                 render: (_v, row) => `
                     <div class="admin-row-actions">
-                        <button type="button" class="btn btn-outline btn-sm" data-pat-detail="${escapeHtml(String(row.id))}">Chi tiết</button>
+                        <button type="button" class="btn btn-outline btn-sm" data-pat-detail="${escapeHtml(String(row.id))}">Chi tiết / Dị ứng</button>
                         <button type="button" class="btn btn-secondary btn-sm" data-pat-edit="${escapeHtml(String(row.id))}">Sửa</button>
-                        ${row.status !== 'inactive' ? `<button type="button" class="btn btn-outline btn-sm" data-pat-deactivate="${escapeHtml(String(row.id))}">Ngừng</button>` : ''}
                     </div>
                 `
             }
@@ -545,10 +662,6 @@ async function initReceptionPatientsPage() {
     });
 
     document.getElementById('btnAddPatient')?.addEventListener('click', openCreatePatientDrawer);
-    document.getElementById('chkIncludeInactivePatients')?.addEventListener('change', (e) => {
-        state.includeInactive = e.target.checked;
-        loadPatients();
-    });
 
     document.getElementById('patientsTableContainer')?.addEventListener('click', (e) => {
         const detailBtn = e.target.closest('[data-pat-detail]');
@@ -560,16 +673,253 @@ async function initReceptionPatientsPage() {
         if (editBtn) {
             const p = state.patients.find((x) => Number(x.id) === Number(editBtn.dataset.patEdit));
             if (p) openEditPatientDrawer(p);
-            return;
-        }
-        const deactBtn = e.target.closest('[data-pat-deactivate]');
-        if (deactBtn) {
-            const p = state.patients.find((x) => Number(x.id) === Number(deactBtn.dataset.patDeactivate));
-            if (p) handleDeactivatePatient(p);
         }
     });
 
     await loadPatients();
+}
+
+function showOneTimeCredentialsModal({ patientCode, fullName, username, tempPassword }) {
+    document.getElementById('patCredModal')?.remove();
+    document.getElementById('patCredBackdrop')?.remove();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'patCredBackdrop';
+    backdrop.className = 'modal-backdrop show';
+    backdrop.style.zIndex = 'calc(var(--z-modal) + 10)';
+
+    const modal = document.createElement('div');
+    modal.id = 'patCredModal';
+    modal.className = 'modal show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.zIndex = 'calc(var(--z-modal) + 11)';
+
+    modal.innerHTML = `
+        <div class="modal-dialog" style="max-width:480px;margin:48px auto;background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);box-shadow:var(--shadow-lg);overflow:hidden;">
+            <div class="modal-header" style="padding:var(--space-4) var(--space-5);border-bottom:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;">
+                <h3 style="margin:0;font-size:var(--font-size-lg);color:var(--success);">Cấp tài khoản thành công</h3>
+                <button type="button" class="modal-close" id="patCredCloseBtn" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body" style="padding:var(--space-5);display:flex;flex-direction:column;gap:12px;font-size:var(--font-size-sm);">
+                <div style="background:var(--warning-light);border:1px solid var(--warning);border-radius:var(--radius-md);padding:10px 12px;">
+                    <strong>Lưu ý bảo mật:</strong> Mật khẩu tạm dưới đây <strong>chỉ hiển thị duy nhất một lần</strong>. Bệnh nhân sẽ bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên.
+                </div>
+                <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:12px;display:grid;grid-template-columns:120px 1fr;gap:6px;">
+                    <span class="text-muted">Hồ sơ:</span><strong>${escapeHtml(patientCode)} – ${escapeHtml(fullName)}</strong>
+                    <span class="text-muted">Tên đăng nhập:</span><code style="font-size:14px;font-weight:700;">${escapeHtml(username)}</code>
+                    <span class="text-muted">Mật khẩu tạm:</span><code id="patTempPwCode" style="font-size:15px;font-weight:700;color:var(--primary);">${escapeHtml(tempPassword)}</code>
+                </div>
+            </div>
+            <div class="modal-footer" style="padding:var(--space-4) var(--space-5);border-top:1px solid var(--border-light);display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" class="btn btn-outline" id="patCredCopyBtn">Sao chép thông tin</button>
+                <button type="button" class="btn btn-primary" id="patCredDoneBtn">Đã giao cho bệnh nhân</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(modal);
+
+    const cleanup = () => {
+        backdrop.remove();
+        modal.remove();
+    };
+    modal.querySelector('#patCredCloseBtn')?.addEventListener('click', cleanup);
+    modal.querySelector('#patCredDoneBtn')?.addEventListener('click', cleanup);
+    modal.querySelector('#patCredCopyBtn')?.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(
+                `Tài khoản MediSmart (${patientCode})\nTên đăng nhập: ${username}\nMật khẩu tạm: ${tempPassword}\n(Vui lòng đổi mật khẩu khi đăng nhập lần đầu)`
+            );
+            Toast.success('Đã sao chép thông tin đăng nhập tạm.');
+        } catch {
+            Toast.info('Vui lòng chọn và sao chép trực tiếp mật khẩu tạm trên màn hình.');
+        }
+    });
+}
+
+function openProvisionAccountModal(patient, onSuccess) {
+    document.getElementById('patProvModal')?.remove();
+    document.getElementById('patProvBackdrop')?.remove();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'patProvBackdrop';
+    backdrop.className = 'modal-backdrop show';
+    backdrop.style.zIndex = 'calc(var(--z-modal) + 5)';
+
+    const modal = document.createElement('div');
+    modal.id = 'patProvModal';
+    modal.className = 'modal show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.zIndex = 'calc(var(--z-modal) + 6)';
+
+    const defaultUsername = (patient.phone || patient.patientCode || '').replace(/[\s.-]/g, '').toLowerCase();
+
+    modal.innerHTML = `
+        <div class="modal-dialog" style="max-width:560px;margin:32px auto;background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);box-shadow:var(--shadow-lg);overflow:hidden;">
+            <div class="modal-header" style="padding:var(--space-4) var(--space-5);border-bottom:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                    <h3 style="margin:0;font-size:var(--font-size-lg);">Cấp / Liên kết tài khoản Bệnh nhân</h3>
+                    <div class="text-muted" style="font-size:12px;">${escapeHtml(patient.patientCode || '')} – ${escapeHtml(patient.fullName || '')} • SĐT: ${escapeHtml(patient.phone || '—')}</div>
+                </div>
+                <button type="button" class="modal-close" id="patProvCloseBtn" aria-label="Đóng">&times;</button>
+            </div>
+            <form id="patProvForm" novalidate>
+                <div class="modal-body" style="padding:var(--space-5);display:flex;flex-direction:column;gap:14px;font-size:var(--font-size-sm);">
+                    <div class="form-group" style="margin:0;">
+                        <label for="patProvMode" class="form-label">Chế độ xử lý</label>
+                        <select id="patProvMode" class="form-select">
+                            <option value="create">1. Tạo tài khoản mới &amp; sinh mật khẩu tạm</option>
+                            <option value="link_existing">2. Chuyển liên kết từ tài khoản khách đã lỡ tự đăng ký</option>
+                            <option value="link_relation">3. Gắn người thân vào tài khoản người nhà (dùng chung SĐT)</option>
+                        </select>
+                    </div>
+
+                    <!-- Mode: create -->
+                    <div id="patProvCreateFields" style="display:flex;flex-direction:column;gap:10px;">
+                        <div class="form-group" style="margin:0;">
+                            <label for="patProvUsername" class="form-label">Tên đăng nhập (Username)</label>
+                            <input type="text" id="patProvUsername" class="form-input" value="${escapeHtml(defaultUsername)}" placeholder="4–50 ký tự, không dấu">
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                            <div class="form-group" style="margin:0;">
+                                <label for="patProvPhone" class="form-label">Số điện thoại</label>
+                                <input type="tel" id="patProvPhone" class="form-input" value="${escapeHtml(patient.phone || '')}" placeholder="09xxxxxxxx">
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label for="patProvEmail" class="form-label">Email (tùy chọn)</label>
+                                <input type="email" id="patProvEmail" class="form-input" placeholder="ten@email.com">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mode: link_existing -->
+                    <div id="patProvLinkExistingFields" style="display:none;flex-direction:column;gap:10px;">
+                        <div style="background:var(--border-light);border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 10px;font-size:12px;">
+                            Chỉ chuyển liên kết được khi <strong>SĐT và ngày sinh</strong> của hai hồ sơ khớp nhau và hồ sơ mới chưa phát sinh lịch hẹn, bệnh án hay hóa đơn.
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="patProvExistingAccount" class="form-label">Username / Email / SĐT của tài khoản khách đã đăng ký <span class="required">*</span></label>
+                            <input type="text" id="patProvExistingAccount" class="form-input" placeholder="Nhập chính xác username, email hoặc SĐT...">
+                        </div>
+                    </div>
+
+                    <!-- Mode: link_relation -->
+                    <div id="patProvLinkRelationFields" style="display:none;flex-direction:column;gap:10px;">
+                        <div class="form-group" style="margin:0;">
+                            <label for="patProvOwnerAccount" class="form-label">Username / Email / SĐT của chủ tài khoản người nhà <span class="required">*</span></label>
+                            <input type="text" id="patProvOwnerAccount" class="form-input" placeholder="Ví dụ: SĐT hoặc username của bố/mẹ...">
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="patProvRelationship" class="form-label">Mối quan hệ <span class="required">*</span></label>
+                            <input type="text" id="patProvRelationship" class="form-input" placeholder="Ví dụ: Con, Cha, Mẹ, Vợ/Chồng..." maxlength="40">
+                        </div>
+                        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+                            <input type="checkbox" id="patProvOwnerConsent" style="margin-top:3px;">
+                            <span>Tôi xác nhận <strong>chủ tài khoản đang có mặt tại quầy và đồng ý</strong> liên kết hồ sơ người thân này.</span>
+                        </label>
+                    </div>
+
+                    <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;padding-top:6px;border-top:1px solid var(--border-light);">
+                        <input type="checkbox" id="patProvIdVerified" style="margin-top:3px;">
+                        <span>Tôi xác nhận đã <strong>đối chiếu giấy tờ tùy thân</strong> với người đứng tại quầy. <span class="required">*</span></span>
+                    </label>
+
+                    <div id="patProvError" class="form-error" role="alert"></div>
+                </div>
+                <div class="modal-footer" style="padding:var(--space-4) var(--space-5);border-top:1px solid var(--border-light);display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" class="btn btn-outline" id="patProvCancelBtn">Hủy</button>
+                    <button type="submit" class="btn btn-primary" id="patProvSubmitBtn">Xác nhận thực hiện</button>
+                </div>
+            </form>
+        </div>
+    `;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(modal);
+
+    const cleanup = () => {
+        backdrop.remove();
+        modal.remove();
+    };
+    backdrop.addEventListener('click', cleanup);
+    modal.querySelector('#patProvCloseBtn')?.addEventListener('click', cleanup);
+    modal.querySelector('#patProvCancelBtn')?.addEventListener('click', cleanup);
+
+    const modeSel = modal.querySelector('#patProvMode');
+    const createBox = modal.querySelector('#patProvCreateFields');
+    const linkExistingBox = modal.querySelector('#patProvLinkExistingFields');
+    const linkRelBox = modal.querySelector('#patProvLinkRelationFields');
+    const errEl = modal.querySelector('#patProvError');
+
+    const syncModeUi = () => {
+        const m = modeSel.value;
+        createBox.style.display = m === 'create' ? 'flex' : 'none';
+        linkExistingBox.style.display = m === 'link_existing' ? 'flex' : 'none';
+        linkRelBox.style.display = m === 'link_relation' ? 'flex' : 'none';
+        if (errEl) errEl.textContent = '';
+    };
+    modeSel?.addEventListener('change', syncModeUi);
+
+    modal.querySelector('#patProvForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (errEl) errEl.textContent = '';
+
+        const mode = modeSel.value;
+        const identityVerified = Boolean(modal.querySelector('#patProvIdVerified')?.checked);
+        if (!identityVerified) {
+            if (errEl) errEl.textContent = 'Vui lòng tích xác nhận đã đối chiếu giấy tờ tùy thân tại quầy.';
+            return;
+        }
+
+        const payload = { mode, identityVerified };
+        if (mode === 'create') {
+            payload.username = modal.querySelector('#patProvUsername')?.value.trim() || undefined;
+            payload.phone = modal.querySelector('#patProvPhone')?.value.trim() || undefined;
+            payload.email = modal.querySelector('#patProvEmail')?.value.trim() || undefined;
+        } else if (mode === 'link_existing') {
+            payload.existingAccount = modal.querySelector('#patProvExistingAccount')?.value.trim() || '';
+            if (!payload.existingAccount) {
+                if (errEl) errEl.textContent = 'Vui lòng nhập tài khoản cần chuyển liên kết.';
+                return;
+            }
+        } else if (mode === 'link_relation') {
+            payload.accountIdentifier = modal.querySelector('#patProvOwnerAccount')?.value.trim() || '';
+            payload.relationship = modal.querySelector('#patProvRelationship')?.value.trim() || '';
+            payload.accountOwnerConsent = Boolean(modal.querySelector('#patProvOwnerConsent')?.checked);
+            if (!payload.accountIdentifier || !payload.relationship) {
+                if (errEl) errEl.textContent = 'Vui lòng nhập tài khoản chủ và mối quan hệ.';
+                return;
+            }
+            if (!payload.accountOwnerConsent) {
+                if (errEl) errEl.textContent = 'Chủ tài khoản phải có mặt tại quầy và xác nhận đồng ý.';
+                return;
+            }
+        }
+
+        const submitBtn = modal.querySelector('#patProvSubmitBtn');
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const res = await api.post(`/patients/${patient.id}/account`, payload);
+            cleanup();
+            Toast.success(res.message || 'Thao tác thành công.');
+            if (res.data?.mode === 'create' && res.data?.tempPassword) {
+                showOneTimeCredentialsModal({
+                    patientCode: res.data.patientCode || patient.patientCode,
+                    fullName: patient.fullName,
+                    username: res.data.username,
+                    tempPassword: res.data.tempPassword
+                });
+            }
+            await onSuccess?.();
+        } catch (err) {
+            if (errEl) errEl.textContent = err?.message || 'Không thể thực hiện thao tác.';
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    });
 }
 
 if (typeof document !== 'undefined') {

@@ -46,8 +46,8 @@ function markActiveAdminNav(activePage) {
     });
 }
 
-export function initAdminShell({ activePage = '' } = {}) {
-    if (!requireAuth(['admin'])) {
+export async function initAdminShell({ activePage = '' } = {}) {
+    if (!(await requireAuth(['admin']))) {
         return false;
     }
 

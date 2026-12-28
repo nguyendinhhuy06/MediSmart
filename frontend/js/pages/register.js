@@ -50,10 +50,10 @@ export function initRegister() {
 
     if (!registerForm) return;
 
-    // Giới hạn ngày sinh tối đa là ngày hôm nay
+    // Giới hạn ngày sinh tối đa là ngày hôm nay (theo giờ Việt Nam Asia/Ho_Chi_Minh)
+    const getTodayVnDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
     if (dateOfBirthInput) {
-        const todayStr = new Date().toISOString().split('T')[0];
-        dateOfBirthInput.max = todayStr;
+        dateOfBirthInput.max = getTodayVnDate();
     }
 
     function setupPasswordToggle(button, input) {
@@ -77,7 +77,10 @@ export function initRegister() {
     function showFieldError(input, errorEl, message) {
         if (input) input.classList.add('error');
         if (errorEl) {
-            errorEl.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
+            errorEl.innerHTML = '<i data-lucide="alert-circle"></i>';
+            const span = document.createElement('span');
+            span.textContent = String(message || '');
+            errorEl.appendChild(span);
             refreshIcons(errorEl);
         }
     }
@@ -235,7 +238,7 @@ export function initRegister() {
             showFieldError(dateOfBirthInput, dateOfBirthError, 'Vui lòng chọn ngày sinh hợp lệ.');
             isValid = false;
         } else {
-            const todayStr = new Date().toISOString().split('T')[0];
+            const todayStr = getTodayVnDate();
             if (date_of_birth > todayStr) {
                 showFieldError(dateOfBirthInput, dateOfBirthError, 'Ngày sinh không được vượt quá ngày hiện tại.');
                 isValid = false;

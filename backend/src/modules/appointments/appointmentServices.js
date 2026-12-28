@@ -98,16 +98,18 @@ const isDoctorFreeForSlot = ({
     });
     if (inPartialException) return false;
 
-    // 2. Kiểm tra ca làm việc: nếu bác sĩ đã có doctor_schedules riêng thì theo ca đó;
-    //    nếu chưa cấu hình ca riêng thì đối chiếu workingWeekdays từ clinic_settings
+    // 2. Kiểm tra ngày làm việc chung của phòng khám (workingWeekdays từ clinic_settings)
+    if (!workingWeekdays.includes(weekday)) {
+        return false;
+    }
+
+    // 3. Nếu bác sĩ có cấu hình doctor_schedules riêng thì slot phải nằm trong ca làm việc đó
     if (customScheduleDocSet.has(docId)) {
         const docSchedules = schedules.filter((s) => Number(s.doctor_id) === docId);
         const withinShift = docSchedules.some(
             (s) => slotStartMin >= toMinutes(s.start_time) && slotEndMin <= toMinutes(s.end_time)
         );
         if (!withinShift) return false;
-    } else if (!workingWeekdays.includes(weekday)) {
-        return false;
     }
 
     // 3. Kiểm tra giao thời gian với các lịch hẹn đã đặt
@@ -1263,6 +1265,31 @@ export const createQueueTicket = async (body, currentUser) => {
         const lockedDoc = await appointmentModel.lockDoctorForBooking(targetDoctorId, connection);
         if (!lockedDoc) {
             throw createHttpError('Bác sĩ không tồn tại hoặc tạm ngừng hoạt động', 400);
+        }
+
+        // Với khách đến trực tiếp (walk-in), kiểm tra phòng khám & bác sĩ có làm việc hôm nay không
+        if (!hasApptId) {
+            const clinicSettings = await clinicSettingServices.getClinicSettings();
+            const workingWeekdays = clinicSettings.workingWeekdays || [1, 2, 3, 4, 5, 6];
+            const todayIsoWeekday = getWeekdayIso(todayStr);
+            if (!workingWeekdays.includes(todayIsoWeekday)) {
+                throw createHttpError(
+                    'Hôm nay là ngày nghỉ của phòng khám, không tiếp nhận khách khám trực tiếp',
+                    400
+                );
+            }
+
+            const todayExceptions = await appointmentModel.listExceptionsForDoctorsOnDate(
+                [targetDoctorId],
+                todayStr,
+                connection
+            );
+            if (todayExceptions.some((e) => !e.start_time && !e.end_time)) {
+                throw createHttpError(
+                    'Bác sĩ đang nghỉ phép hôm nay, vui lòng chọn bác sĩ khác',
+                    400
+                );
+            }
         }
 
         const activeDup = await appointmentModel.findActiveQueueDuplicateToday(

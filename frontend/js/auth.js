@@ -195,31 +195,51 @@ export async function resetPassword({ email, otp, newPassword, confirmPassword }
 }
 
 /**
- * Đăng xuất: Xóa session và điều hướng về trang Login
+ * Kiểm tra môi trường phát triển cục bộ (dev) để quyết định hiển thị tài khoản demo
  */
-export function logout() {
-    try {
-        const current = getUser();
-        if (current) {
-            writeAccessLog({
-                actor: { id: current.id ?? null, name: current.full_name || current.name || current.email, role: current.role || 'user' },
-                action: 'LOGOUT',
-                entity: 'auth',
-                entityId: current.id ?? null,
-                reason: 'Đăng xuất khỏi hệ thống'
-            });
-        }
-    } catch (e) {}
+export function isDevEnvironment() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const host = String(window.location.hostname || '').toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '';
+}
+
+/**
+ * Xóa toàn bộ dữ liệu phiên đăng nhập khỏi trình duyệt
+ */
+function clearLocalSession() {
     if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_KEY);
     }
-    // MOCK ONLY – xóa bản chỉnh sửa hồ sơ tạm khi đăng xuất để reset dữ liệu mock
     if (typeof sessionStorage !== 'undefined') {
         sessionStorage.removeItem('medismart_mock_patient_profile');
     }
+}
+
+/**
+ * Điều hướng về trang đăng nhập phù hợp theo đường dẫn hiện tại
+ */
+function redirectToLogin() {
+    if (typeof window === 'undefined' || !window.location) return;
     const isInsidePages = window.location.pathname.includes('/pages/');
     window.location.href = isInsidePages ? '../auth/login.html' : 'pages/auth/login.html';
+}
+
+/**
+ * Đăng xuất: gọi POST /api/auth/logout để thu hồi JWT, luôn xóa localStorage kể cả khi API lỗi
+ */
+export async function logout() {
+    const token = getToken();
+    try {
+        if (token) {
+            await api.post('/auth/logout', {});
+        }
+    } catch (e) {
+        console.warn('[Auth] API đăng xuất gặp lỗi, vẫn xóa phiên cục bộ:', e?.message || e);
+    } finally {
+        clearLocalSession();
+        redirectToLogin();
+    }
 }
 
 /**
@@ -254,35 +274,224 @@ export const ROLE_DASHBOARDS = {
 };
 
 /**
- * Route Guard phía Frontend (UI Level)
+ * Hiển thị màn hình báo lỗi kết nối / máy chủ (không đăng xuất người dùng khi gặp lỗi mạng hoặc 500)
  */
-export function requireAuth(allowedRoles = null) {
-    if (!isLoggedIn()) {
-        console.warn('[Auth Guard] Chưa đăng nhập. Điều hướng về Login.');
-        logout();
+function renderAuthNetworkError(message) {
+    if (typeof document === 'undefined' || !document.body) return;
+    let overlay = document.getElementById('medismartAuthErrorOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'medismartAuthErrorOverlay';
+        overlay.setAttribute('role', 'alert');
+        overlay.style.cssText =
+            'position:fixed;inset:0;z-index:9999;background:var(--bg,#F8FAFC);display:flex;align-items:center;justify-content:center;padding:24px;';
+        document.body.appendChild(overlay);
+    }
+    overlay.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.style.cssText =
+        'max-width:420px;width:100%;background:var(--surface,#FFFFFF);border:1px solid var(--border,#E2E8F0);border-radius:16px;padding:24px;text-align:center;box-shadow:0 10px 25px rgba(15,23,42,0.08);';
+
+    const title = document.createElement('h2');
+    title.style.cssText = 'margin:0 0 8px 0;font-size:18px;color:var(--text-primary,#0F172A);';
+    title.textContent = 'Không thể xác thực phiên làm việc';
+
+    const desc = document.createElement('p');
+    desc.style.cssText = 'margin:0 0 18px 0;font-size:14px;color:var(--text-secondary,#475569);line-height:1.5;';
+    desc.textContent = message || 'Không thể kết nối tới máy chủ. Vui lòng thử lại.';
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'btn btn-primary';
+    retryBtn.textContent = 'Thử lại';
+    retryBtn.addEventListener('click', () => window.location.reload());
+
+    card.appendChild(title);
+    card.appendChild(desc);
+    card.appendChild(retryBtn);
+    overlay.appendChild(card);
+}
+
+/**
+ * Route Guard bất đồng bộ phía Frontend:
+ * - Ẩn nội dung trang cho đến khi GET /api/auth/me xác thực xong
+ * - Chỉ xóa phiên khi BE trả 401; lỗi mạng / 500 thì báo lỗi, không đăng xuất
+ */
+export async function requireAuth(allowedRoles = null) {
+    if (!getToken()) {
+        console.warn('[Auth Guard] Chưa có token. Điều hướng về Login.');
+        clearLocalSession();
+        redirectToLogin();
         return false;
     }
 
-    const user = getUser();
-    if (user?.mustChangePassword) {
-        console.warn('[Auth Guard] Tài khoản cần đổi mật khẩu tạm trước khi sử dụng.');
-        if (typeof window !== 'undefined' && window.location && !String(window.location.pathname || '').includes('/auth/login.html')) {
-            window.location.href = '../auth/login.html?mustChangePassword=1';
+    const bodyEl = typeof document !== 'undefined' ? document.body : null;
+    if (bodyEl) {
+        bodyEl.style.visibility = 'hidden';
+    }
+
+    let freshUser = null;
+    try {
+        freshUser = await fetchCurrentUser();
+    } catch (err) {
+        if (err?.statusCode === 401) {
+            return false;
         }
+        // Lỗi mạng hoặc 500: giữ nguyên phiên đăng nhập, hiển thị thông báo lỗi + nút Thử lại
+        console.error('[Auth Guard] Lỗi xác thực /auth/me (giữ nguyên phiên):', err);
+        if (bodyEl) bodyEl.style.visibility = '';
+        renderAuthNetworkError(err?.message);
+        return false;
+    }
+
+    if (!freshUser) {
+        clearLocalSession();
+        redirectToLogin();
         return false;
     }
 
     if (allowedRoles && !hasRole(allowedRoles)) {
-        const currentRole = getRole();
+        const currentRole = freshUser.role;
         console.warn(`[Auth Guard] Vai trò '${currentRole}' không có quyền truy cập trang này.`);
-
         const targetDashboard = ROLE_DASHBOARDS[currentRole] || '../auth/login.html';
-        alert(`Tài khoản của bạn (${currentRole}) không có quyền truy cập khu vực này. Hệ thống sẽ chuyển hướng về trang làm việc phù hợp.`);
         window.location.href = targetDashboard;
         return false;
     }
 
+    if (freshUser.mustChangePassword) {
+        if (bodyEl) bodyEl.style.visibility = '';
+        renderMustChangePasswordOverlay(freshUser);
+        return false;
+    }
+
+    if (bodyEl) {
+        bodyEl.style.visibility = '';
+    }
     return true;
+}
+
+/**
+ * Màn hình bắt buộc đổi mật khẩu tạm ở lần đăng nhập đầu tiên (khi mustChangePassword = true)
+ */
+function renderMustChangePasswordOverlay(user) {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.getElementById('medismartMustChangePwOverlay')?.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'medismartMustChangePwOverlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText =
+        'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:24px;';
+
+    const card = document.createElement('div');
+    card.style.cssText =
+        'max-width:440px;width:100%;background:var(--surface,#FFFFFF);border:1px solid var(--border,#E2E8F0);border-radius:16px;padding:24px;box-shadow:0 20px 40px rgba(15,23,42,0.18);';
+
+    const title = document.createElement('h2');
+    title.style.cssText = 'margin:0 0 6px;font-size:18px;color:var(--text-primary,#0F172A);';
+    title.textContent = 'Đổi mật khẩu lần đăng nhập đầu tiên';
+
+    const desc = document.createElement('p');
+    desc.style.cssText = 'margin:0 0 16px;font-size:13px;color:var(--text-secondary,#475569);line-height:1.5;';
+    desc.textContent = `Xin chào ${user.name || user.username}. Tài khoản của bạn đang dùng mật khẩu tạm do phòng khám cấp. Vui lòng đổi sang mật khẩu mới trước khi tiếp tục.`;
+
+    const form = document.createElement('form');
+    form.noValidate = true;
+    form.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
+
+    const makeField = (id, labelText, placeholder) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'form-group';
+        wrap.style.margin = '0';
+        const label = document.createElement('label');
+        label.className = 'form-label';
+        label.htmlFor = id;
+        label.textContent = labelText;
+        const input = document.createElement('input');
+        input.type = 'password';
+        input.id = id;
+        input.className = 'form-input';
+        input.placeholder = placeholder;
+        input.required = true;
+        wrap.appendChild(label);
+        wrap.appendChild(input);
+        return { wrap, input };
+    };
+
+    const oldF = makeField('mcOldPw', 'Mật khẩu tạm hiện tại *', 'Nhập mật khẩu tạm phòng khám đã cấp');
+    const newF = makeField('mcNewPw', 'Mật khẩu mới *', 'Tối thiểu 8 ký tự, khác mật khẩu tạm');
+    const cfmF = makeField('mcCfmPw', 'Xác nhận mật khẩu mới *', 'Nhập lại mật khẩu mới');
+
+    const errBox = document.createElement('div');
+    errBox.className = 'form-error';
+    errBox.setAttribute('role', 'alert');
+    errBox.style.cssText = 'font-size:13px;color:var(--danger,#DC2626);min-height:18px;';
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;';
+
+    const logoutBtn = document.createElement('button');
+    logoutBtn.type = 'button';
+    logoutBtn.className = 'btn btn-outline';
+    logoutBtn.textContent = 'Đăng xuất';
+    logoutBtn.addEventListener('click', () => logout());
+
+    const submitBtn = document.createElement('button');
+    submitBtn.type = 'submit';
+    submitBtn.className = 'btn btn-primary';
+    submitBtn.textContent = 'Cập nhật mật khẩu';
+
+    actions.appendChild(logoutBtn);
+    actions.appendChild(submitBtn);
+
+    form.appendChild(oldF.wrap);
+    form.appendChild(newF.wrap);
+    form.appendChild(cfmF.wrap);
+    form.appendChild(errBox);
+    form.appendChild(actions);
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errBox.textContent = '';
+        const oldPassword = oldF.input.value;
+        const newPassword = newF.input.value;
+        const confirmPassword = cfmF.input.value;
+
+        if (!oldPassword || !newPassword || !confirmPassword) {
+            errBox.textContent = 'Vui lòng nhập đầy đủ các trường mật khẩu.';
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            errBox.textContent = 'Mật khẩu xác nhận không khớp.';
+            return;
+        }
+        if (oldPassword === newPassword) {
+            errBox.textContent = 'Mật khẩu mới không được trùng với mật khẩu tạm.';
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Đang cập nhật...';
+        try {
+            await changePassword({ oldPassword, newPassword, confirmPassword });
+            await fetchCurrentUser();
+            overlay.remove();
+            window.location.reload();
+        } catch (err) {
+            errBox.textContent = err?.message || 'Không thể đổi mật khẩu. Vui lòng thử lại.';
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Cập nhật mật khẩu';
+        }
+    });
+
+    card.appendChild(title);
+    card.appendChild(desc);
+    card.appendChild(form);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    oldF.input.focus();
 }
 
 /**
@@ -350,6 +559,7 @@ export const auth = {
     getRole,
     hasRole,
     requireAuth,
+    isDevEnvironment,
     getUserDisplay,
     ROLE_DASHBOARDS
 };

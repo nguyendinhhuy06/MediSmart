@@ -176,13 +176,57 @@ function renderBoards(boards = []) {
     `).join('');
 }
 
+function buildBoardsFromDisplayItems(items = []) {
+    const map = new Map();
+    for (const item of items) {
+        const key = String(item.doctorId);
+        if (!map.has(key)) {
+            map.set(key, {
+                doctorId: item.doctorId,
+                room: item.specialtyName ? `Phòng ${item.specialtyName}` : `Phòng khám #${item.doctorId}`,
+                doctorName: item.doctorName || 'Bác sĩ',
+                specialty: item.specialtyName || '',
+                current: null,
+                next: []
+            });
+        }
+        const board = map.get(key);
+        if (item.status === 'called' || item.status === 'in_progress') {
+            if (!board.current || item.status === 'called') {
+                board.current = {
+                    ticketCode: item.ticketCode || `#${item.ticketNumber}`,
+                    patientInitials: item.displayPatientName || 'Bệnh nhân',
+                    calledAt: item.calledAt || ''
+                };
+            }
+        } else if (item.status === 'waiting') {
+            board.next.push({
+                ticketCode: item.ticketCode || `#${item.ticketNumber}`,
+                patientInitials: item.displayPatientName || 'Bệnh nhân',
+                priorityLabel: Number(item.priority || 0) > 0 ? 'Ưu tiên' : ''
+            });
+        }
+    }
+    return Array.from(map.values());
+}
+
 async function fetchDisplay() {
     const banner = document.getElementById('pubQueueReconnectBanner');
     const updatedEl = document.getElementById('pubQueueUpdatedAt');
     try {
-        const res = await api.get('/queue/display');
+        const res = await api.get('/queues/display');
         if (banner) banner.style.display = 'none';
-        renderBoards(res?.data?.boards || []);
+        const boards = Array.isArray(res?.data)
+            ? buildBoardsFromDisplayItems(res.data)
+            : (res?.data?.boards || []);
+        if (boards.length === 0) {
+            const container = document.getElementById('pubQueueBoards');
+            if (container) {
+                container.innerHTML = `<div class="pub-room-card" style="grid-column: 1 / -1; text-align: center; padding: 40px;"><strong>Hiện chưa có bệnh nhân nào trong hàng chờ hôm nay.</strong></div>`;
+            }
+        } else {
+            renderBoards(boards);
+        }
         if (updatedEl) updatedEl.textContent = `Cập nhật lúc ${getVnTimeHms()}`;
     } catch (err) {
         if (banner) banner.style.display = 'block';

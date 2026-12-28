@@ -201,6 +201,56 @@ export const validateCreateRelation = (data = {}) => {
     return errors;
 };
 
+/**
+ * Validate dữ liệu cấp / liên kết tài khoản cho hồ sơ bệnh nhân tại quầy (POST /api/patients/:id/account)
+ * Hỗ trợ 3 chế độ: 'create' (mặc định), 'link_existing' (khách lỡ tự đăng ký), 'link_relation' (người thân dùng chung SĐT)
+ */
+export const validateProvisionPatientAccount = (data = {}) => {
+    const body = ensureObject(data);
+    const errors = [];
+
+    const mode = body.mode ? String(body.mode).trim() : 'create';
+    if (!['create', 'link_existing', 'link_relation'].includes(mode)) {
+        errors.push("Chế độ xử lý (mode) phải là 'create', 'link_existing' hoặc 'link_relation'");
+        return errors;
+    }
+
+    if (body.identityVerified !== true) {
+        errors.push('Lễ tân phải xác nhận đã đối chiếu giấy tờ tùy thân với bệnh nhân tại quầy');
+    }
+
+    if (mode === 'create') {
+        if (body.username !== undefined && body.username !== null && String(body.username).trim() !== '') {
+            const u = String(body.username).trim();
+            if (!/^[a-zA-Z0-9._-]{4,50}$/.test(u)) {
+                errors.push('Username phải dài 4–50 ký tự, chỉ gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới');
+            }
+        }
+        checkOptionalEmailField(body.email, errors);
+        checkOptionalPhoneField(body.phone, errors);
+    } else if (mode === 'link_existing') {
+        const identifier = body.existingAccount ?? body.existingUserId ?? body.username ?? body.phone;
+        if (identifier === undefined || identifier === null || String(identifier).trim() === '') {
+            errors.push('Vui lòng nhập tài khoản (username, email hoặc SĐT) cần chuyển liên kết');
+        }
+    } else if (mode === 'link_relation') {
+        if (body.accountOwnerConsent !== true) {
+            errors.push('Chủ tài khoản phải có mặt tại quầy và xác nhận đồng ý liên kết hồ sơ người thân');
+        }
+        const identifier = body.accountIdentifier ?? body.accountUserId ?? body.phone;
+        if (identifier === undefined || identifier === null || String(identifier).trim() === '') {
+            errors.push('Vui lòng nhập tài khoản chủ (username, email hoặc SĐT) để liên kết người thân');
+        }
+        if (typeof body.relationship !== 'string' || !body.relationship.trim()) {
+            errors.push('Vui lòng nhập mối quan hệ với chủ tài khoản (vd: Con, Cha, Mẹ...)');
+        } else if (body.relationship.trim().length > 40) {
+            errors.push('Mối quan hệ không được vượt quá 40 ký tự');
+        }
+    }
+
+    return errors;
+};
+
 export const APPOINTMENT_STATUSES = [
     'pending',
     'confirmed',

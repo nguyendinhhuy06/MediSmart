@@ -10,7 +10,7 @@ export function filterPatientsList(patients = [], query = '') {
     const q = String(query || '').trim().toLowerCase();
     if (!q) return patients.slice(0, 8);
     return patients.filter((p) => {
-        const code = String(p.code || '').toLowerCase();
+        const code = String(p.patientCode || p.code || '').toLowerCase();
         const name = String(p.fullName || p.name || '').toLowerCase();
         const phone = String(p.phone || '').toLowerCase();
         return code.includes(q) || name.includes(q) || phone.includes(q);
@@ -60,12 +60,13 @@ export class PatientPicker {
             return;
         }
         listEl.innerHTML = matches.map((p) => {
-            const hasAllergy = Array.isArray(p.allergies) && p.allergies.length > 0;
+            const hasAllergy = Number(p.allergyCount || 0) > 0 || (Array.isArray(p.allergies) && p.allergies.length > 0);
+            const code = p.patientCode || p.code || `BN-${p.id}`;
             return `
                 <button type="button" class="patient-picker__item" role="option" data-patient-id="${escapeHtml(String(p.id))}">
                     <div>
                         <strong>${escapeHtml(p.fullName || p.name)}</strong>
-                        <span style="font-size: 12px; color: var(--text-secondary);">(${escapeHtml(p.code || `BN-${p.id}`)} • ${escapeHtml(p.phone || '—')})</span>
+                        <span style="font-size: 12px; color: var(--text-secondary);">(${escapeHtml(code)} • ${escapeHtml(p.phone || '—')})</span>
                     </div>
                     ${hasAllergy ? `<span class="badge badge-danger">Có dị ứng</span>` : ''}
                 </button>

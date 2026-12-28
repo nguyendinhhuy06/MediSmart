@@ -40,12 +40,33 @@ export const authenToken = async (req, res, next) => {
 
         req.user = {
             id: user.id,
-            role: user.role
+            role: user.role,
+            mustChangePassword: Boolean(user.must_change_password)
         };
         req.auth = {
             token,
             exp: decoded.exp
         };
+
+        // Bắt buộc đổi mật khẩu tạm ở lần đăng nhập đầu: chỉ cho gọi /auth/me, /auth/change-password, /auth/logout
+        if (req.user.mustChangePassword) {
+            const pathOnly = String(req.originalUrl || '').split('?')[0].replace(/\/+$/, '');
+            const method = String(req.method || '').toUpperCase();
+            const allowed =
+                (method === 'GET' && pathOnly === '/api/auth/me') ||
+                (method === 'PATCH' && pathOnly === '/api/auth/change-password') ||
+                (method === 'POST' && pathOnly === '/api/auth/logout');
+
+            if (!allowed) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'MUST_CHANGE_PASSWORD',
+                    message:
+                        'Bạn cần đổi mật khẩu tạm ở lần đăng nhập đầu tiên trước khi sử dụng hệ thống'
+                });
+            }
+        }
+
         return next();
     } catch (error) {
         return res.status(401).json({
@@ -68,6 +89,9 @@ export const authorizeRoles = (...allowedRoles) => (req, res, next) => {
     }
     return next();
 };
+
+// Alias ngắn gọn cho middleware phân quyền theo vai trò
+export const requireRole = authorizeRoles;
 
 /**
  * Middleware xác thực tùy chọn:

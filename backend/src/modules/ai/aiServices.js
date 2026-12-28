@@ -701,14 +701,17 @@ const generateGeminiReply = async ({
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) return null;
 
-    const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
     const contents = [
-        ...historyMessages.slice(-8).map((m) => ({
-            role: m.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: String(m.content || '') }]
-        })),
+        ...historyMessages
+            .filter((m) => ['user', 'assistant', 'staff'].includes(m.role))
+            .slice(-8)
+            .map((m) => ({
+                role: m.role === 'user' ? 'user' : 'model',
+                parts: [{ text: String(m.content || '') }]
+            })),
         {
             role: 'user',
             parts: [{ text: userContent }]
@@ -739,7 +742,11 @@ const generateGeminiReply = async ({
         });
 
         if (!res.ok) {
-            console.warn(`[AI Gemini] HTTP ${res.status} — chuyển sang fallback nội bộ`);
+            const errJson = await res.json().catch(() => ({}));
+            const errMsg = errJson?.error?.message || errJson?.error?.status || 'Unknown error';
+            console.warn(
+                `[AI Gemini] model=${model} HTTP ${res.status} (${errMsg}) — chuyển sang fallback nội bộ`
+            );
             return null;
         }
 

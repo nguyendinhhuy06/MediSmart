@@ -89,7 +89,7 @@ export const createUser = async (req, res, next) => {
             });
         }
 
-        const data = await userServices.createUser(req.body, {
+        const { user, tempPassword } = await userServices.createUser(req.body, {
             adminUserId: req.user.id,
             ip: req.ip
         });
@@ -97,7 +97,8 @@ export const createUser = async (req, res, next) => {
         return res.status(201).json({
             success: true,
             message: 'Tạo tài khoản thành công',
-            data
+            data: user,
+            ...(tempPassword ? { tempPassword } : {})
         });
     } catch (error) {
         return next(error);
@@ -165,7 +166,8 @@ export const updateUserStatus = async (req, res, next) => {
 
         const data = await userServices.updateUserStatus(userId, req.body.isActive, {
             adminUserId: req.user.id,
-            ip: req.ip
+            ip: req.ip,
+            reason: req.body.reason
         });
 
         return res.status(200).json({
@@ -174,6 +176,62 @@ export const updateUserStatus = async (req, res, next) => {
                 ? 'Mở khóa tài khoản thành công'
                 : 'Khóa tài khoản thành công',
             data
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Admin đặt lại mật khẩu tạm 1 lần cho tài khoản (POST /api/users/:id/reset-password)
+ */
+export const resetUserPassword = async (req, res, next) => {
+    try {
+        const userId = parsePositiveIntId(req.params.id);
+        if (!userId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Mã tài khoản không hợp lệ'
+            });
+        }
+
+        const { user, tempPassword } = await userServices.resetUserPassword(userId, {
+            adminUserId: req.user.id,
+            ip: req.ip
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Đã đặt lại mật khẩu tạm thành công',
+            data: user,
+            tempPassword
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Admin xóa mềm tài khoản chưa phát sinh hoạt động (DELETE /api/users/:id)
+ */
+export const deleteUser = async (req, res, next) => {
+    try {
+        const userId = parsePositiveIntId(req.params.id);
+        if (!userId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Mã tài khoản không hợp lệ'
+            });
+        }
+
+        await userServices.deleteUser(userId, {
+            adminUserId: req.user.id,
+            ip: req.ip
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Đã xóa tài khoản thành công'
         });
     } catch (error) {
         return next(error);

@@ -93,15 +93,49 @@ export const getAppointmentsReport = async ({ from, to }) => {
 };
 
 /**
- * Báo cáo thống kê doanh thu
+ * Báo cáo thống kê doanh thu (tiền thực thu trừ hoàn tiền, không tính hóa đơn hủy, gom theo ngày VN UTC+7)
  */
 export const getRevenueReport = async ({ from, to }) => {
-    const { byMethod, byDate, byItemType } = await reportModel.getRevenueReport({ from, to });
-    const totalCollected = byMethod.reduce((sum, r) => sum + Number(r.amount), 0);
+    const { byMethod, collectedByDate, refundedByDate, byItemType } =
+        await reportModel.getRevenueReport({ from, to });
+
+    const grossCollected = byMethod.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    const totalRefunded = refundedByDate.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    const netRevenue = Math.round((grossCollected - totalRefunded) * 100) / 100;
+
+    const dateMap = new Map();
+    for (const r of collectedByDate) {
+        dateMap.set(r.date, {
+            date: r.date,
+            collected: Number(r.amount || 0),
+            refunded: 0
+        });
+    }
+    for (const r of refundedByDate) {
+        const entry = dateMap.get(r.date) || { date: r.date, collected: 0, refunded: 0 };
+        entry.refunded = Number(r.amount || 0);
+        dateMap.set(r.date, entry);
+    }
+
+    const byDate = Array.from(dateMap.values())
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .map((d) => {
+            const net = Math.round((d.collected - d.refunded) * 100) / 100;
+            return {
+                date: d.date,
+                collected: d.collected,
+                refunded: d.refunded,
+                netRevenue: net,
+                amount: net
+            };
+        });
 
     return {
         range: { from, to },
-        totalCollected,
+        grossCollected,
+        totalRefunded,
+        netRevenue,
+        totalCollected: netRevenue,
         byPaymentMethod: byMethod.map((r) => ({
             method: r.method,
             amount: Number(r.amount),
@@ -111,10 +145,7 @@ export const getRevenueReport = async ({ from, to }) => {
             itemType: r.item_type,
             amount: Number(r.amount)
         })),
-        byDate: byDate.map((r) => ({
-            date: r.date,
-            amount: Number(r.amount)
-        }))
+        byDate
     };
 };
 

@@ -161,6 +161,7 @@ export const listAllergiesByPatientId = async (patientId, executor = pool) => {
             active_ingredient_id,
             reaction,
             severity,
+            created_by,
             created_at
          FROM patient_allergies
          WHERE patient_id = ?
@@ -180,6 +181,7 @@ export const listConditionsByPatientId = async (patientId, executor = pool) => {
             id,
             condition_name,
             note,
+            created_by,
             created_at
          FROM patient_conditions
          WHERE patient_id = ?
@@ -231,7 +233,7 @@ export const createAllergy = async (executor, {
  */
 export const findAllergyById = async (allergyId, executor = pool) => {
     const [rows] = await executor.execute(
-        `SELECT id, patient_id, allergen, active_ingredient_id, reaction, severity, created_at
+        `SELECT id, patient_id, allergen, active_ingredient_id, reaction, severity, created_by, created_at
          FROM patient_allergies
          WHERE id = ?
            AND deleted_at IS NULL
@@ -329,7 +331,7 @@ export const createCondition = async (executor, {
  */
 export const findConditionById = async (conditionId, executor = pool) => {
     const [rows] = await executor.execute(
-        `SELECT id, patient_id, condition_name, note, created_at
+        `SELECT id, patient_id, condition_name, note, created_by, created_at
          FROM patient_conditions
          WHERE id = ?
            AND deleted_at IS NULL
@@ -535,4 +537,137 @@ export const findPotentialDuplicates = async (
         params
     );
     return rows;
+};
+
+/**
+ * Khóa dòng hồ sơ bệnh nhân theo ID (FOR UPDATE) trong transaction để tránh cấp tài khoản trùng
+ */
+export const findByIdForUpdate = async (executor, patientId) => {
+    const [rows] = await executor.execute(
+        `SELECT
+            id,
+            patient_code,
+            user_id,
+            full_name,
+            DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth,
+            gender,
+            phone,
+            address
+         FROM patients
+         WHERE id = ?
+           AND deleted_at IS NULL
+         LIMIT 1
+         FOR UPDATE`,
+        [patientId]
+    );
+    return rows[0] || null;
+};
+
+/**
+ * Khóa dòng hồ sơ bệnh nhân theo user_id (FOR UPDATE) trong transaction
+ */
+export const findByUserIdForUpdate = async (executor, userId) => {
+    const [rows] = await executor.execute(
+        `SELECT
+            id,
+            patient_code,
+            user_id,
+            full_name,
+            DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth,
+            gender,
+            phone,
+            address
+         FROM patients
+         WHERE user_id = ?
+           AND deleted_at IS NULL
+         LIMIT 1
+         FOR UPDATE`,
+        [userId]
+    );
+    return rows[0] || null;
+};
+
+/**
+ * Đếm dữ liệu phát sinh gắn với 1 hồ sơ bệnh nhân (chỉ cho chuyển liên kết khi tổng = 0)
+ */
+export const countPatientActivity = async (executor, patientId) => {
+    const [rows] = await executor.execute(
+        `SELECT
+            (SELECT COUNT(*) FROM appointments WHERE patient_id = ?) AS appointments,
+            (SELECT COUNT(*) FROM queue_tickets WHERE patient_id = ?) AS queue_tickets,
+            (SELECT COUNT(*) FROM medical_records WHERE patient_id = ?) AS medical_records,
+            (SELECT COUNT(*) FROM prescriptions WHERE patient_id = ?) AS prescriptions,
+            (SELECT COUNT(*) FROM invoices WHERE patient_id = ?) AS invoices,
+            (SELECT COUNT(*) FROM patient_allergies WHERE patient_id = ? AND deleted_at IS NULL) AS allergies,
+            (SELECT COUNT(*) FROM patient_conditions WHERE patient_id = ? AND deleted_at IS NULL) AS conditions,
+            (SELECT COUNT(*) FROM patient_relations WHERE patient_id = ?) AS relations`,
+        [patientId, patientId, patientId, patientId, patientId, patientId, patientId, patientId]
+    );
+    const r = rows[0] || {};
+    const total =
+        Number(r.appointments || 0) +
+        Number(r.queue_tickets || 0) +
+        Number(r.medical_records || 0) +
+        Number(r.prescriptions || 0) +
+        Number(r.invoices || 0) +
+        Number(r.allergies || 0) +
+        Number(r.conditions || 0) +
+        Number(r.relations || 0);
+    return { total, breakdown: r };
+};
+
+/**
+ * Gỡ user_id và xóa mềm hồ sơ trống mới đăng ký (thực hiện TRƯỚC khi gán user_id sang hồ sơ cũ vì uq_patients_user)
+ */
+export const unlinkAndSoftDeleteEmptyProfile = async (executor, patientId) => {
+    await executor.execute(
+        `UPDATE patients
+         SET user_id = NULL,
+             deleted_at = NOW()
+         WHERE id = ?
+           AND deleted_at IS NULL`,
+        [patientId]
+    );
+};
+
+/**
+ * Gán user_id cho hồ sơ bệnh nhân (đã kiểm tra user_id IS NULL với FOR UPDATE)
+ */
+export const assignUserId = async (executor, patientId, userId) => {
+    const [result] = await executor.execute(
+        `UPDATE patients
+         SET user_id = ?
+         WHERE id = ?
+           AND user_id IS NULL
+           AND deleted_at IS NULL`,
+        [userId, patientId]
+    );
+    return result.affectedRows > 0;
+};
+
+/**
+ * Kiểm tra đã tồn tại liên kết người thân giữa tài khoản và hồ sơ bệnh nhân chưa
+ */
+export const existsRelation = async (executor, accountUserId, patientId) => {
+    const [rows] = await executor.execute(
+        `SELECT id, relationship
+         FROM patient_relations
+         WHERE account_user_id = ?
+           AND patient_id = ?
+         LIMIT 1`,
+        [accountUserId, patientId]
+    );
+    return rows[0] || null;
+};
+
+/**
+ * Tạo liên kết người thân trong bảng patient_relations
+ */
+export const createRelationLink = async (executor, { accountUserId, patientId, relationship }) => {
+    const [result] = await executor.execute(
+        `INSERT INTO patient_relations (account_user_id, patient_id, relationship)
+         VALUES (?, ?, ?)`,
+        [accountUserId, patientId, relationship]
+    );
+    return result.insertId;
 };

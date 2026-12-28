@@ -5,19 +5,34 @@ export const create = async (executor, {
     phone,
     passwordHash,
     fullName,
-    isActive = 1
+    isActive = 1,
+    mustChangePassword = 0
 }) => {
     const [result] = await executor.execute(
         `INSERT INTO users
-         (role_id, username, email, phone, password_hash, full_name, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [roleId, username, email, phone, passwordHash, fullName, isActive ? 1 : 0]
+         (role_id, username, email, phone, password_hash, full_name, is_active, must_change_password)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            roleId,
+            username,
+            email,
+            phone,
+            passwordHash,
+            fullName,
+            isActive ? 1 : 0,
+            mustChangePassword ? 1 : 0
+        ]
     );
 
     return result.insertId;
 };
 
+/**
+ * Tìm tài khoản để đăng nhập theo username, email hoặc số điện thoại (khóa dòng FOR UPDATE)
+ * Ưu tiên khớp chính xác username/email; nếu khớp theo SĐT và có >1 tài khoản trùng SĐT thì báo ambiguous
+ */
 export const findForLoginByIdentifierForUpdate = async (executor, identifier) => {
+    const cleanPhone = String(identifier || '').replace(/[\s.-]/g, '');
     const [users] = await executor.execute(
         `SELECT
             u.id,
@@ -27,19 +42,32 @@ export const findForLoginByIdentifierForUpdate = async (executor, identifier) =>
             u.password_hash,
             u.full_name,
             u.is_active,
+            u.must_change_password,
             u.failed_logins,
             u.locked_until,
             u.deleted_at,
             r.code AS role
          FROM users u
          JOIN roles r ON u.role_id = r.id
-         WHERE u.username = ? OR u.email = ?
-         LIMIT 1
+         WHERE u.username = ? OR u.email = ? OR u.phone = ?
+         ORDER BY (u.username = ?) DESC, (u.email = ?) DESC, (u.deleted_at IS NULL) DESC, u.id ASC
+         LIMIT 2
          FOR UPDATE`,
-        [identifier, identifier]
+        [identifier, identifier, cleanPhone, identifier, identifier]
     );
 
-    return users[0] || null;
+    if (users.length === 0) return null;
+
+    const first = users[0];
+    const exactUsernameOrEmail =
+        first.username === identifier ||
+        (first.email && first.email.toLowerCase() === String(identifier).toLowerCase());
+
+    if (!exactUsernameOrEmail && users.length > 1 && !users[1].deleted_at) {
+        return { ambiguousPhone: true };
+    }
+
+    return first;
 };
 
 export const resetFailedLogins = async (executor, userId) => {
@@ -81,6 +109,7 @@ export const findActiveById = async (executor, userId) => {
             u.email,
             u.phone,
             u.full_name,
+            u.must_change_password,
             r.code AS role
          FROM users u
          JOIN roles r ON u.role_id = r.id
@@ -112,7 +141,8 @@ export const findActivePasswordById = async (executor, userId) => {
 export const updatePassword = async (executor, userId, passwordHash) => {
     await executor.execute(
         `UPDATE users
-         SET password_hash = ?
+         SET password_hash = ?,
+             must_change_password = 0
          WHERE id = ?`,
         [passwordHash, userId]
     );
@@ -136,11 +166,77 @@ export const updatePasswordAndResetLogin = async (executor, userId, passwordHash
     await executor.execute(
         `UPDATE users
          SET password_hash = ?,
+             must_change_password = 0,
              failed_logins = 0,
              locked_until = NULL
          WHERE id = ?`,
         [passwordHash, userId]
     );
+};
+
+/**
+ * Kiểm tra trùng username / email / phone trên bảng users (chưa xóa mềm)
+ */
+export const findConflictsForProvision = async (executor, { username, email = null, phone = null }) => {
+    const clauses = [];
+    const params = [];
+
+    if (username) {
+        clauses.push('u.username = ?');
+        params.push(username);
+    }
+    if (email) {
+        clauses.push('LOWER(u.email) = LOWER(?)');
+        params.push(email);
+    }
+    if (phone) {
+        clauses.push('u.phone = ?');
+        params.push(phone);
+    }
+    if (clauses.length === 0) return [];
+
+    const [rows] = await executor.execute(
+        `SELECT u.id, u.username, u.email, u.phone, u.full_name, r.code AS role
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE u.deleted_at IS NULL
+           AND (${clauses.join(' OR ')})`,
+        params
+    );
+    return rows;
+};
+
+/**
+ * Tìm tài khoản bệnh nhân đang hoạt động theo ID, username, email hoặc SĐT (khóa FOR UPDATE khi cần)
+ */
+export const findActivePatientUserByIdentifier = async (executor, identifier, { forUpdate = false } = {}) => {
+    const raw = String(identifier ?? '').trim();
+    if (!raw) return null;
+
+    const isNumericId = /^\d+$/.test(raw) && raw.length <= 10 && !raw.startsWith('0');
+    const cleanPhone = raw.replace(/[\s.-]/g, '');
+
+    const where = isNumericId
+        ? '(u.id = ? OR u.username = ? OR u.phone = ?)'
+        : '(u.username = ? OR LOWER(u.email) = LOWER(?) OR u.phone = ?)';
+    const params = isNumericId ? [Number(raw), raw, cleanPhone] : [raw, raw, cleanPhone];
+
+    const [rows] = await executor.execute(
+        `SELECT u.id, u.username, u.email, u.phone, u.full_name, r.code AS role
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE u.deleted_at IS NULL
+           AND u.is_active = 1
+           AND r.code = 'patient'
+           AND ${where}
+         ORDER BY u.id ASC
+         LIMIT 2
+         ${forUpdate ? 'FOR UPDATE' : ''}`,
+        params
+    );
+    if (rows.length === 0) return null;
+    if (rows.length > 1) return { ambiguous: true };
+    return rows[0];
 };
 
 /**
@@ -210,13 +306,22 @@ export const listAllForAdmin = async (
             u.phone,
             u.full_name,
             u.is_active,
+            u.must_change_password,
             u.failed_logins,
             u.locked_until,
             u.last_login_at,
             u.created_at,
             u.updated_at,
             r.code AS role,
-            r.name AS role_name
+            r.name AS role_name,
+            (SELECT d.id FROM doctors d WHERE d.user_id = u.id AND d.deleted_at IS NULL LIMIT 1) AS linked_doctor_id,
+            (
+                u.last_login_at IS NOT NULL
+                OR EXISTS (SELECT 1 FROM doctors d WHERE d.user_id = u.id AND d.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM patients p WHERE p.user_id = u.id AND p.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM appointments a WHERE a.created_by = u.id)
+                OR EXISTS (SELECT 1 FROM audit_logs al WHERE al.user_id = u.id)
+            ) AS has_activity
          FROM users u
          JOIN roles r ON r.id = u.role_id
          WHERE ${conditions.join(' AND ')}
@@ -239,13 +344,22 @@ export const findDetailByIdForAdmin = async (executor, userId) => {
             u.phone,
             u.full_name,
             u.is_active,
+            u.must_change_password,
             u.failed_logins,
             u.locked_until,
             u.last_login_at,
             u.created_at,
             u.updated_at,
             r.code AS role,
-            r.name AS role_name
+            r.name AS role_name,
+            (SELECT d.id FROM doctors d WHERE d.user_id = u.id AND d.deleted_at IS NULL LIMIT 1) AS linked_doctor_id,
+            (
+                u.last_login_at IS NOT NULL
+                OR EXISTS (SELECT 1 FROM doctors d WHERE d.user_id = u.id AND d.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM patients p WHERE p.user_id = u.id AND p.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM appointments a WHERE a.created_by = u.id)
+                OR EXISTS (SELECT 1 FROM audit_logs al WHERE al.user_id = u.id)
+            ) AS has_activity
          FROM users u
          JOIN roles r ON r.id = u.role_id
          WHERE u.id = ?
@@ -280,4 +394,19 @@ export const updateActiveStatus = async (executor, userId, isActive) => {
            AND deleted_at IS NULL`,
         [isActive ? 1 : 0, isActive ? 1 : 0, isActive ? 1 : 0, userId]
     );
+};
+
+/**
+ * Xóa mềm tài khoản chưa phát sinh hoạt động
+ */
+export const softDeleteById = async (executor, userId) => {
+    const [result] = await executor.execute(
+        `UPDATE users
+         SET deleted_at = NOW(),
+             is_active = 0
+         WHERE id = ?
+           AND deleted_at IS NULL`,
+        [userId]
+    );
+    return result.affectedRows > 0;
 };

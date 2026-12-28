@@ -1,43 +1,33 @@
 /**
  * MediSmart - Admin Dashboard Page (ES Module)
- * Quản lý toàn bộ giao diện và logic Dashboard:
- * - Dữ liệu lấy từ API/Mock API (/dashboard/overview, /dashboard/revenue, /dashboard/visits, /dashboard/appointments, /dashboard/activities, /dashboard/alerts)
- * - Quản lý đầy đủ Loading State, Empty State, Error State
- * - Không hardcode số liệu thống kê hoặc mảng giá trị trong file này
- * - Phân quyền và thông tin người dùng lấy trực tiếp từ Auth Module
+ * Nối trực tiếp Backend REST API:
+ * - GET /api/dashboard/overview (KPIs, Alerts, Recent Activities)
+ * - GET /api/reports/revenue?from=...&to=... (Biểu đồ doanh thu 6 tháng)
+ * - GET /api/reports/visits?from=...&to=... (Biểu đồ lượt khám 7 ngày)
+ * - GET /api/appointments (Bảng lịch hẹn gần đây)
+ * - PATCH /api/appointments/:id/confirm (Xác nhận nhanh lịch hẹn)
  */
 
 import { api } from '../api.js';
-import { auth, getUserDisplay, requireAuth } from '../auth.js';
-import { formatCurrency, formatNumber, formatDate, getGreeting } from '../utils/helpers.js';
+import { getUserDisplay, requireAuth } from '../auth.js';
+import { formatCurrency, formatNumber, formatDate, getGreeting, escapeHtml } from '../utils/helpers.js';
 import { initApp, refreshIcons } from '../app.js';
-import { openModal, closeModal } from '../components/modal.js';
+import { openModal } from '../components/modal.js';
 import { Toast } from '../components/toast.js';
 
-// State lưu trữ dữ liệu Dashboard nhận từ API
 const state = {
     overview: null,
-    revenueData: null,
-    visitsData: null,
+    revenueSeries: null,
+    visitsSeries: null,
     appointments: [],
-    activities: [],
-    alerts: [],
     filterStatus: 'all',
     searchQuery: '',
-    revenuePeriod: '6m',
     currentPage: 1,
     pageSize: 6,
     loading: {
         overview: true,
         charts: true,
-        appointments: true,
-        activities: true
-    },
-    error: {
-        overview: null,
-        charts: null,
-        appointments: null,
-        activities: null
+        appointments: true
     },
     charts: {
         revenue: null,
@@ -45,17 +35,47 @@ const state = {
     }
 };
 
-/**
- * Khởi tạo toàn bộ trang Dashboard
- */
+function getVnDateStr(offsetDays = 0) {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(now);
+    const y = Number(parts.find(p => p.type === 'year').value);
+    const m = Number(parts.find(p => p.type === 'month').value);
+    const d = Number(parts.find(p => p.type === 'day').value);
+    const dt = new Date(Date.UTC(y, m - 1, d + offsetDays));
+    return dt.toISOString().slice(0, 10);
+}
+
+function getSixMonthsStartStr() {
+    const todayStr = getVnDateStr(0);
+    const [y, m] = todayStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 6, 1));
+    return dt.toISOString().slice(0, 10);
+}
+
+function formatDateTimeVn(val) {
+    if (!val) return '—';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return String(val);
+    return new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    }).format(d);
+}
+
 export async function initDashboard() {
-    // 1. Kiểm tra quyền truy cập (Chỉ Admin được truy cập Admin Dashboard)
-    // Nếu vai trò khác (Bác sĩ, Lễ tân...) hàm requireAuth sẽ chuyển hướng về Dashboard phù hợp
-    if (!requireAuth(['admin'])) {
+    if (!(await requireAuth(['admin']))) {
         return;
     }
 
-    // 2. Khởi tạo Layout Core (Sidebar, Header, Modal)
     initApp();
 
     requestAnimationFrame(() => {
@@ -64,24 +84,16 @@ export async function initDashboard() {
         });
     });
 
-    // 3. Render thông tin chào mừng cá nhân hóa
     renderWelcomeSection();
-
-    // 4. Đăng ký sự kiện giao diện
     setupEventListeners();
 
-    // 5. Tải dữ liệu song song từ API
     await Promise.all([
-        loadOverviewKpi(),
+        loadOverview(),
         loadChartsData(),
-        loadAppointments(),
-        loadActivitiesAndAlerts()
+        loadAppointments()
     ]);
 }
 
-/**
- * Hiển thị Header chào mừng cá nhân hóa theo phiên đăng nhập
- */
 function renderWelcomeSection() {
     const user = getUserDisplay();
     const greetingEl = document.getElementById('welcomeGreeting');
@@ -94,18 +106,12 @@ function renderWelcomeSection() {
     if (dateEl) {
         const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
         const now = new Date();
-        const dayName = days[now.getDay()];
-        dateEl.textContent = `Hôm nay là ${dayName}, ngày ${formatDate(now)}`;
+        dateEl.textContent = `Hôm nay là ${days[now.getDay()]}, ngày ${formatDate(now)}`;
     }
 }
 
-/**
- * API Call: Tải dữ liệu KPI Cards từ GET /api/dashboard/overview
- */
-async function loadOverviewKpi() {
-    const container = document.getElementById('kpiContainer');
+async function loadOverview() {
     state.loading.overview = true;
-
     try {
         const response = await api.get('/dashboard/overview');
         if (!response.success || !response.data) {
@@ -113,28 +119,29 @@ async function loadOverviewKpi() {
         }
 
         state.overview = response.data;
-        state.error.overview = null;
         renderKpiCards();
+        renderAlerts();
+        renderActivities();
     } catch (err) {
-        console.error('[Dashboard] Lỗi tải KPI overview:', err);
-        state.error.overview = err.message;
+        console.error('[Dashboard] Lỗi tải overview:', err);
         renderKpiError(err.message);
+        renderAlertsError(err.message);
+        renderActivitiesError(err.message);
     } finally {
         state.loading.overview = false;
     }
 }
 
-/**
- * Render 4 thẻ KPI dựa trên dữ liệu API thực tế
- */
 function renderKpiCards() {
     const container = document.getElementById('kpiContainer');
     if (!container || !state.overview) return;
 
-    const { totalPatients, todayAppointments, completedVisits, todayRevenue } = state.overview;
+    const kpis = state.overview.kpis || {};
+    const byStatus = kpis.todayAppointmentsByStatus || {};
+    const pendingCount = Number(byStatus.pending || 0);
+    const activeDoctors = Number(kpis.activeDoctors || 0);
 
     container.innerHTML = `
-        <!-- Card 1: Tổng số bệnh nhân -->
         <div class="kpi-card">
             <div class="kpi-card-top">
                 <div class="kpi-label">Tổng số bệnh nhân</div>
@@ -142,21 +149,12 @@ function renderKpiCards() {
                     <i data-lucide="users"></i>
                 </div>
             </div>
-            <div class="kpi-value">${formatNumber(totalPatients.value)}</div>
+            <div class="kpi-value">${formatNumber(kpis.totalPatients || 0)}</div>
             <div class="kpi-bottom">
-                ${totalPatients.growthRate != null ? `
-                    <span class="kpi-trend up">
-                        <i data-lucide="trending-up" style="width: 12px; height: 12px;"></i>
-                        +${totalPatients.growthRate}%
-                    </span>
-                    <span class="kpi-subtext">${totalPatients.compareLabel}</span>
-                ` : `
-                    <span class="kpi-subtext">Hồ sơ bệnh nhân lưu trữ</span>
-                `}
+                <span class="kpi-subtext">${formatNumber(activeDoctors)} bác sĩ đang hoạt động</span>
             </div>
         </div>
 
-        <!-- Card 2: Lịch hẹn hôm nay -->
         <div class="kpi-card">
             <div class="kpi-card-top">
                 <div class="kpi-label">Lịch hẹn hôm nay</div>
@@ -164,17 +162,16 @@ function renderKpiCards() {
                     <i data-lucide="calendar"></i>
                 </div>
             </div>
-            <div class="kpi-value">${formatNumber(todayAppointments.value)}</div>
+            <div class="kpi-value">${formatNumber(kpis.todayAppointmentsTotal || 0)}</div>
             <div class="kpi-bottom">
                 <span class="kpi-trend neutral">
                     <i data-lucide="clock" style="width: 12px; height: 12px;"></i>
-                    ${todayAppointments.pendingCount} chờ duyệt
+                    ${formatNumber(pendingCount)} chờ duyệt
                 </span>
-                <span class="kpi-subtext">${todayAppointments.compareLabel}</span>
+                <span class="kpi-subtext">${formatNumber(byStatus.confirmed || 0)} đã xác nhận</span>
             </div>
         </div>
 
-        <!-- Card 3: Số lượt khám hoàn thành -->
         <div class="kpi-card">
             <div class="kpi-card-top">
                 <div class="kpi-label">Lượt khám đã hoàn thành</div>
@@ -182,21 +179,12 @@ function renderKpiCards() {
                     <i data-lucide="check-circle"></i>
                 </div>
             </div>
-            <div class="kpi-value">${formatNumber(completedVisits.value)}</div>
+            <div class="kpi-value">${formatNumber(kpis.todayCompletedVisits || 0)}</div>
             <div class="kpi-bottom">
-                ${completedVisits.growthRate != null ? `
-                    <span class="kpi-trend up">
-                        <i data-lucide="trending-up" style="width: 12px; height: 12px;"></i>
-                        +${completedVisits.growthRate}%
-                    </span>
-                    <span class="kpi-subtext">${completedVisits.compareLabel}</span>
-                ` : `
-                    <span class="kpi-subtext">Hôm nay</span>
-                `}
+                <span class="kpi-subtext">Hoàn tất trong hôm nay</span>
             </div>
         </div>
 
-        <!-- Card 4: Doanh thu hôm nay -->
         <div class="kpi-card">
             <div class="kpi-card-top">
                 <div class="kpi-label">Doanh thu hôm nay</div>
@@ -204,13 +192,9 @@ function renderKpiCards() {
                     <i data-lucide="wallet"></i>
                 </div>
             </div>
-            <div class="kpi-value">${formatCurrency(todayRevenue.value)}</div>
+            <div class="kpi-value">${formatCurrency(kpis.todayRevenue || 0)}</div>
             <div class="kpi-bottom">
-                <span class="kpi-trend up">
-                    <i data-lucide="trending-up" style="width: 12px; height: 12px;"></i>
-                    +${todayRevenue.growthRate}%
-                </span>
-                <span class="kpi-subtext">Tháng này: ${formatCurrency(todayRevenue.monthRevenue)}</span>
+                <span class="kpi-subtext">Tháng này: ${formatCurrency(kpis.monthRevenue || 0)}</span>
             </div>
         </div>
     `;
@@ -218,51 +202,89 @@ function renderKpiCards() {
     refreshIcons(container);
 }
 
-/**
- * Hiển thị trạng thái lỗi cho KPI Cards
- */
 function renderKpiError(message) {
     const container = document.getElementById('kpiContainer');
     if (!container) return;
     container.innerHTML = `
         <div style="grid-column: 1 / -1; padding: 24px; background: var(--surface); border: 1px dashed var(--danger); border-radius: var(--radius-xl); text-align: center;">
-            <p style="color: var(--danger); font-size: 14px; margin-bottom: 8px;">Không thể tải dữ liệu chỉ số tổng quan: ${message}</p>
+            <p style="color: var(--danger); font-size: 14px; margin-bottom: 8px;">Không thể tải dữ liệu chỉ số tổng quan: ${escapeHtml(message || 'Lỗi kết nối')}</p>
             <button type="button" class="btn btn-outline btn-sm" id="retryKpiBtn">
                 <i data-lucide="rotate-cw" style="width: 14px; height: 14px;"></i> Thử lại
             </button>
         </div>
     `;
     refreshIcons(container);
-    document.getElementById('retryKpiBtn')?.addEventListener('click', loadOverviewKpi);
+    document.getElementById('retryKpiBtn')?.addEventListener('click', loadOverview);
 }
 
-/**
- * API Call: Tải dữ liệu biểu đồ từ GET /api/dashboard/revenue & GET /api/dashboard/visits
- */
 async function loadChartsData() {
     state.loading.charts = true;
 
     try {
+        const todayStr = getVnDateStr(0);
+        const sixMonthsStart = getSixMonthsStartStr();
+        const sevenDaysStart = getVnDateStr(-6);
+
         const [revenueRes, visitsRes] = await Promise.all([
-            api.get(`/dashboard/revenue?period=${state.revenuePeriod}`),
-            api.get('/dashboard/visits')
+            api.get(`/reports/revenue?from=${sixMonthsStart}&to=${todayStr}`),
+            api.get(`/reports/visits?from=${sevenDaysStart}&to=${todayStr}`)
         ]);
 
-        if (revenueRes.success) state.revenueData = revenueRes.data;
-        if (visitsRes.success) state.visitsData = visitsRes.data;
+        // Gom doanh thu theo 6 tháng gần nhất (đơn vị triệu VNĐ)
+        const monthBuckets = [];
+        const [curY, curM] = todayStr.split('-').map(Number);
+        for (let i = 5; i >= 0; i--) {
+            const dt = new Date(Date.UTC(curY, curM - 1 - i, 1));
+            const ym = dt.toISOString().slice(0, 7);
+            const mm = ym.slice(5, 7);
+            const yy = ym.slice(2, 4);
+            monthBuckets.push({ ym, label: `T${Number(mm)}/${yy}`, total: 0 });
+        }
+        const monthMap = new Map(monthBuckets.map(b => [b.ym, b]));
+        const revByDate = Array.isArray(revenueRes?.data?.byDate) ? revenueRes.data.byDate : [];
+        revByDate.forEach(row => {
+            const ym = String(row.date || '').slice(0, 7);
+            const bucket = monthMap.get(ym);
+            if (bucket) {
+                bucket.total += Number(row.netRevenue ?? row.amount ?? 0);
+            }
+        });
+        state.revenueSeries = {
+            labels: monthBuckets.map(b => b.label),
+            values: monthBuckets.map(b => Number((b.total / 1_000_000).toFixed(2))),
+            unit: 'triệu VNĐ'
+        };
+
+        // Lượt khám theo 7 ngày gần nhất
+        const dayBuckets = [];
+        for (let i = -6; i <= 0; i++) {
+            const iso = getVnDateStr(i);
+            dayBuckets.push({
+                date: iso,
+                label: `${iso.slice(8, 10)}/${iso.slice(5, 7)}`,
+                count: 0
+            });
+        }
+        const dayMap = new Map(dayBuckets.map(b => [b.date, b]));
+        const visByDate = Array.isArray(visitsRes?.data?.byDate) ? visitsRes.data.byDate : [];
+        visByDate.forEach(row => {
+            const key = String(row.date || '').slice(0, 10);
+            const bucket = dayMap.get(key);
+            if (bucket) bucket.count += Number(row.count || 0);
+        });
+        state.visitsSeries = {
+            labels: dayBuckets.map(b => b.label),
+            values: dayBuckets.map(b => b.count)
+        };
 
         renderCharts();
     } catch (err) {
         console.error('[Dashboard] Lỗi tải dữ liệu biểu đồ:', err);
-        state.error.charts = err.message;
     } finally {
         state.loading.charts = false;
     }
 }
 
-/**
- * Vẽ 2 biểu đồ Analytics từ dữ liệu API
- */
 function renderCharts() {
     if (typeof Chart === 'undefined') {
         console.warn('[Dashboard] Chart.js chưa được nạp.');
@@ -272,12 +294,10 @@ function renderCharts() {
     Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
     Chart.defaults.color = '#64748B';
 
-    // 1. Biểu đồ Doanh thu (Line chart)
     const ctxRev = document.getElementById('chartRevenue');
-    if (ctxRev && state.revenueData) {
+    if (ctxRev && state.revenueSeries) {
         if (state.charts.revenue) state.charts.revenue.destroy();
-
-        const { labels, values, unit } = state.revenueData;
+        const { labels, values, unit } = state.revenueSeries;
 
         const gradient = ctxRev.getContext('2d').createLinearGradient(0, 0, 0, 260);
         gradient.addColorStop(0, 'rgba(37, 99, 235, 0.22)');
@@ -310,37 +330,28 @@ function renderCharts() {
                     tooltip: {
                         backgroundColor: '#0F172A',
                         padding: 10,
-                        titleFont: { size: 12, weight: '600' },
-                        bodyFont: { size: 13 },
                         callbacks: {
-                            label: (ctx) => ` Doanh thu: ${ctx.parsed.y} ${unit}`
+                            label: (ctx) => ` Doanh thu thực thu: ${ctx.parsed.y} ${unit}`
                         }
                     }
                 },
                 scales: {
-                    x: {
-                        grid: { display: false },
-                        ticks: { font: { size: 12 } }
-                    },
+                    x: { grid: { display: false }, ticks: { font: { size: 12 } } },
                     y: {
+                        beginAtZero: true,
                         border: { dash: [4, 4] },
                         grid: { color: '#E2E8F0' },
-                        ticks: {
-                            font: { size: 12 },
-                            callback: (v) => `${v} tr`
-                        }
+                        ticks: { font: { size: 12 }, callback: (v) => `${v} tr` }
                     }
                 }
             }
         });
     }
 
-    // 2. Biểu đồ Lượt khám (Bar chart)
     const ctxVis = document.getElementById('chartVisits');
-    if (ctxVis && state.visitsData) {
+    if (ctxVis && state.visitsSeries) {
         if (state.charts.visits) state.charts.visits.destroy();
-
-        const { labels, values } = state.visitsData;
+        const { labels, values } = state.visitsSeries;
 
         state.charts.visits = new Chart(ctxVis, {
             type: 'bar',
@@ -364,22 +375,17 @@ function renderCharts() {
                         backgroundColor: '#0F172A',
                         padding: 10,
                         callbacks: {
-                            label: (ctx) => ` Tiếp nhận: ${ctx.parsed.y} bệnh nhân`
+                            label: (ctx) => ` Lượt khám: ${ctx.parsed.y} hồ sơ`
                         }
                     }
                 },
                 scales: {
-                    x: {
-                        grid: { display: false },
-                        ticks: { font: { size: 12 } }
-                    },
+                    x: { grid: { display: false }, ticks: { font: { size: 12 } } },
                     y: {
+                        beginAtZero: true,
                         border: { dash: [4, 4] },
                         grid: { color: '#E2E8F0' },
-                        ticks: {
-                            stepSize: 10,
-                            font: { size: 12 }
-                        }
+                        ticks: { precision: 0, font: { size: 12 } }
                     }
                 }
             }
@@ -387,42 +393,38 @@ function renderCharts() {
     }
 }
 
-/**
- * API Call: Tải danh sách lịch hẹn từ GET /api/dashboard/appointments
- */
 async function loadAppointments() {
-    const tbody = document.getElementById('appointmentsTableBody');
     state.loading.appointments = true;
 
     try {
-        let endpoint = `/dashboard/appointments?limit=20`;
+        const params = new URLSearchParams();
+        params.set('limit', '30');
         if (state.filterStatus !== 'all') {
-            endpoint += `&status=${encodeURIComponent(state.filterStatus)}`;
-        }
-        if (state.searchQuery) {
-            endpoint += `&q=${encodeURIComponent(state.searchQuery)}`;
+            params.set('status', state.filterStatus);
         }
 
-        const response = await api.get(endpoint);
-        if (response.success && Array.isArray(response.data)) {
-            state.appointments = response.data;
-            state.error.appointments = null;
-            renderAppointmentsTable();
-        } else {
-            throw new Error(response.message || 'Không thể tải danh sách lịch khám.');
-        }
+        const response = await api.get(`/appointments?${params.toString()}`);
+        const rows = Array.isArray(response.data) ? response.data : [];
+
+        const q = state.searchQuery.trim().toLowerCase();
+        state.appointments = q
+            ? rows.filter(a =>
+                String(a.patientName || '').toLowerCase().includes(q) ||
+                String(a.doctorName || '').toLowerCase().includes(q) ||
+                String(a.specialtyName || '').toLowerCase().includes(q) ||
+                `lk-${a.id}`.includes(q)
+            )
+            : rows;
+
+        renderAppointmentsTable();
     } catch (err) {
         console.error('[Dashboard] Lỗi tải lịch hẹn:', err);
-        state.error.appointments = err.message;
         renderAppointmentsError(err.message);
     } finally {
         state.loading.appointments = false;
     }
 }
 
-/**
- * Render Bảng lịch hẹn gần đây (Hỗ trợ Empty State & Phân trang)
- */
 function renderAppointmentsTable() {
     const tbody = document.getElementById('appointmentsTableBody');
     const paginationEl = document.getElementById('tablePagination');
@@ -434,7 +436,6 @@ function renderAppointmentsTable() {
         countBadge.textContent = `${state.appointments.length} lịch hẹn`;
     }
 
-    // Xử lý Empty State
     if (state.appointments.length === 0) {
         tbody.innerHTML = `
             <tr>
@@ -456,7 +457,6 @@ function renderAppointmentsTable() {
         return;
     }
 
-    // Phân trang
     const totalPages = Math.ceil(state.appointments.length / state.pageSize) || 1;
     if (state.currentPage > totalPages) state.currentPage = totalPages;
 
@@ -464,13 +464,13 @@ function renderAppointmentsTable() {
     const pagedItems = state.appointments.slice(startIndex, startIndex + state.pageSize);
 
     const statusBadgeMap = {
-        'pending': { label: 'Chờ xác nhận', badgeClass: 'badge-warning' },
-        'confirmed': { label: 'Đã xác nhận', badgeClass: 'badge-primary' },
-        'checked-in': { label: 'Đã check-in', badgeClass: 'badge-info' },
-        'in-progress': { label: 'Đang khám', badgeClass: 'badge-secondary' },
-        'completed': { label: 'Hoàn thành', badgeClass: 'badge-success' },
-        'cancelled': { label: 'Đã hủy', badgeClass: 'badge-danger' },
-        'no-show': { label: 'Vắng mặt', badgeClass: 'badge-secondary' }
+        pending: { label: 'Chờ xác nhận', badgeClass: 'badge-warning' },
+        confirmed: { label: 'Đã xác nhận', badgeClass: 'badge-primary' },
+        checked_in: { label: 'Đã check-in', badgeClass: 'badge-info' },
+        in_progress: { label: 'Đang khám', badgeClass: 'badge-secondary' },
+        completed: { label: 'Hoàn thành', badgeClass: 'badge-success' },
+        cancelled: { label: 'Đã hủy', badgeClass: 'badge-danger' },
+        no_show: { label: 'Vắng mặt', badgeClass: 'badge-secondary' }
     };
 
     const avatarColors = [
@@ -482,28 +482,31 @@ function renderAppointmentsTable() {
     ];
 
     tbody.innerHTML = pagedItems.map((item, idx) => {
-        const st = statusBadgeMap[item.status] || { label: item.status, badgeClass: 'badge-secondary' };
+        const st = statusBadgeMap[item.status] || { label: item.status || '—', badgeClass: 'badge-secondary' };
         const color = avatarColors[idx % avatarColors.length];
-        const initials = item.patientName ? item.patientName.split(/\s+/).map(w => w[0]).slice(-2).join('').toUpperCase() : 'BN';
+        const name = item.patientName || 'Bệnh nhân';
+        const initials = name.split(/\s+/).map(w => w[0]).slice(-2).join('').toUpperCase() || 'BN';
+        const timeStr = String(item.startTime || '').slice(0, 5) || '—';
+        const dateStr = item.appointmentDate ? formatDate(item.appointmentDate) : '—';
 
         return `
             <tr data-id="${item.id}">
-                <td style="font-weight: 600; color: var(--primary); font-size: 13px;">${item.code || `LK-00${item.id}`}</td>
+                <td style="font-weight: 600; color: var(--primary); font-size: 13px;">${escapeHtml(`LK-${String(item.id).padStart(4, '0')}`)}</td>
                 <td>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <div class="user-avatar-mini" style="background-color: ${color.bg}; color: ${color.text};">
-                            ${initials}
+                            ${escapeHtml(initials)}
                         </div>
                         <div>
-                            <div style="font-weight: 500; color: var(--text-primary); font-size: 14px;">${item.patientName}</div>
-                            <div style="font-size: 12px; color: var(--text-muted);">${item.date || 'Hôm nay'}</div>
+                            <div style="font-weight: 500; color: var(--text-primary); font-size: 14px;">${escapeHtml(name)}</div>
+                            <div style="font-size: 12px; color: var(--text-muted);">${escapeHtml(dateStr)}</div>
                         </div>
                     </div>
                 </td>
-                <td style="font-size: 13px; color: var(--text-secondary);">${item.doctorName || 'Chưa phân công'}</td>
-                <td><span class="badge badge-secondary" style="font-size: 11px;">${item.specialty || 'Tổng quát'}</span></td>
-                <td style="font-weight: 600; font-size: 13px;">${item.time || '08:00'}</td>
-                <td><span class="badge ${st.badgeClass}">${st.label}</span></td>
+                <td style="font-size: 13px; color: var(--text-secondary);">${escapeHtml(item.doctorName || 'Chưa phân công')}</td>
+                <td><span class="badge badge-secondary" style="font-size: 11px;">${escapeHtml(item.specialtyName || 'Tổng quát')}</span></td>
+                <td style="font-weight: 600; font-size: 13px;">${escapeHtml(timeStr)}</td>
+                <td><span class="badge ${st.badgeClass}">${escapeHtml(st.label)}</span></td>
                 <td style="text-align: right; padding-right: 16px;">
                     <div style="display: inline-flex; gap: 4px;">
                         <button type="button" class="btn btn-ghost btn-sm view-appt-btn" data-id="${item.id}" title="Xem chi tiết" style="padding: 5px 8px;">
@@ -520,7 +523,6 @@ function renderAppointmentsTable() {
         `;
     }).join('');
 
-    // Render phân trang
     if (paginationEl) {
         if (totalPages <= 1) {
             paginationEl.innerHTML = '';
@@ -554,16 +556,13 @@ function renderAppointmentsTable() {
     if (paginationEl) refreshIcons(paginationEl);
 }
 
-/**
- * Hiển thị lỗi tải bảng lịch hẹn
- */
 function renderAppointmentsError(message) {
     const tbody = document.getElementById('appointmentsTableBody');
     if (!tbody) return;
     tbody.innerHTML = `
         <tr>
             <td colspan="7" class="text-center" style="padding: 32px 16px;">
-                <p style="color: var(--danger); font-size: 14px; margin-bottom: 8px;">Lỗi tải dữ liệu lịch hẹn: ${message}</p>
+                <p style="color: var(--danger); font-size: 14px; margin-bottom: 8px;">Lỗi tải dữ liệu lịch hẹn: ${escapeHtml(message || 'Lỗi kết nối')}</p>
                 <button type="button" class="btn btn-outline btn-sm" id="retryApptsBtn">Thử lại</button>
             </td>
         </tr>
@@ -571,76 +570,62 @@ function renderAppointmentsError(message) {
     document.getElementById('retryApptsBtn')?.addEventListener('click', loadAppointments);
 }
 
-/**
- * API Call: Tải hoạt động gần đây & Cảnh báo từ GET /api/dashboard/activities & /alerts
- */
-async function loadActivitiesAndAlerts() {
-    state.loading.activities = true;
-
-    try {
-        const [actRes, alertRes] = await Promise.all([
-            api.get('/dashboard/activities'),
-            api.get('/dashboard/alerts')
-        ]);
-
-        if (actRes.success) state.activities = actRes.data;
-        if (alertRes.success) state.alerts = alertRes.data;
-
-        renderActivities();
-        renderAlerts();
-    } catch (err) {
-        console.error('[Dashboard] Lỗi tải hoạt động/cảnh báo:', err);
-    } finally {
-        state.loading.activities = false;
-    }
-}
-
-/**
- * Render Hoạt động gần đây từ API
- */
-function renderActivities() {
-    const container = document.getElementById('recentActivityFeed');
-    if (!container) return;
-
-    if (!state.activities || state.activities.length === 0) {
-        container.innerHTML = `
-            <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">
-                Chưa có hoạt động mới nào được ghi nhận.
-            </div>
-        `;
-        return;
-    }
-
-    const dotMap = {
-        appointment: 'primary',
-        payment: 'success',
-        patient: 'info',
-        medicine: 'warning',
-        system: 'secondary'
-    };
-
-    container.innerHTML = state.activities.slice(0, 5).map(item => {
-        const dot = dotMap[item.type] || 'primary';
-        return `
-            <div class="activity-mini-item">
-                <div class="activity-mini-dot ${dot}"></div>
-                <div style="flex: 1;">
-                    <div style="font-size: 13px; color: var(--text-primary); line-height: 1.4;">${item.message}</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${item.time}</div>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-/**
- * Render Cảnh báo quan trọng từ API
- */
 function renderAlerts() {
     const container = document.getElementById('alertsContainer');
-    if (!container) return;
+    if (!container || !state.overview) return;
 
-    if (!state.alerts || state.alerts.length === 0) {
+    const a = state.overview.alerts || {};
+    const items = [];
+
+    if (Number(a.overdueSosCount || 0) > 0) {
+        items.push({
+            type: 'danger',
+            icon: 'siren',
+            title: `${a.overdueSosCount} yêu cầu SOS quá hạn xử lý`,
+            desc: `Tổng cộng ${a.openSosCount || 0} yêu cầu SOS đang mở cần lễ tân tiếp nhận ngay.`,
+            time: 'Khẩn cấp'
+        });
+    } else if (Number(a.openSosCount || 0) > 0) {
+        items.push({
+            type: 'warning',
+            icon: 'phone-call',
+            title: `${a.openSosCount} yêu cầu SOS đang mở`,
+            desc: 'Có yêu cầu hỗ trợ khẩn cấp cần theo dõi tại quầy lễ tân.',
+            time: 'Đang mở'
+        });
+    }
+
+    if (Number(a.expiredBatchesCount || 0) > 0) {
+        items.push({
+            type: 'danger',
+            icon: 'calendar-x',
+            title: `${a.expiredBatchesCount} lô thuốc đã hết hạn sử dụng`,
+            desc: 'Cần dược sĩ kiểm tra và thực hiện xuất hủy theo quy định.',
+            time: 'Kho dược'
+        });
+    }
+
+    if (Number(a.expiringSoonBatchesCount || 0) > 0) {
+        items.push({
+            type: 'warning',
+            icon: 'clock',
+            title: `${a.expiringSoonBatchesCount} lô thuốc sắp hết hạn`,
+            desc: 'Các lô thuốc gần hạn cần ưu tiên xuất theo nguyên tắc FEFO.',
+            time: 'Kho dược'
+        });
+    }
+
+    if (Number(a.lowStockMedicinesCount || 0) > 0) {
+        items.push({
+            type: 'warning',
+            icon: 'package-minus',
+            title: `${a.lowStockMedicinesCount} thuốc dưới mức tồn kho tối thiểu`,
+            desc: 'Cần lập kế hoạch nhập bổ sung để tránh gián đoạn cấp phát.',
+            time: 'Kho dược'
+        });
+    }
+
+    if (items.length === 0) {
         container.innerHTML = `
             <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">
                 Hệ thống ổn định, không có cảnh báo cần xử lý.
@@ -649,15 +634,15 @@ function renderAlerts() {
         return;
     }
 
-    container.innerHTML = state.alerts.map(a => `
-        <div class="alert-card-item ${a.type}">
+    container.innerHTML = items.map(item => `
+        <div class="alert-card-item ${item.type}">
             <div class="alert-item-icon">
-                <i data-lucide="${a.icon}"></i>
+                <i data-lucide="${item.icon}"></i>
             </div>
             <div class="alert-item-content">
-                <div class="alert-item-title">${a.title}</div>
-                <div class="alert-item-desc">${a.desc}</div>
-                <div class="alert-item-time">${a.time}</div>
+                <div class="alert-item-title">${escapeHtml(item.title)}</div>
+                <div class="alert-item-desc">${escapeHtml(item.desc)}</div>
+                <div class="alert-item-time">${escapeHtml(item.time)}</div>
             </div>
         </div>
     `).join('');
@@ -665,11 +650,52 @@ function renderAlerts() {
     refreshIcons(container);
 }
 
-/**
- * Thiết lập các Event Listener (Tìm kiếm, Filter, Pagination, Modal)
- */
+function renderAlertsError(message) {
+    const container = document.getElementById('alertsContainer');
+    if (!container) return;
+    container.innerHTML = `<div style="padding: 16px; color: var(--danger); font-size: 13px;">Lỗi tải cảnh báo: ${escapeHtml(message || '')}</div>`;
+}
+
+function renderActivities() {
+    const container = document.getElementById('recentActivityFeed');
+    if (!container || !state.overview) return;
+
+    const activities = Array.isArray(state.overview.recentActivities) ? state.overview.recentActivities : [];
+
+    if (activities.length === 0) {
+        container.innerHTML = `
+            <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">
+                Chưa có hoạt động mới nào được ghi nhận.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = activities.slice(0, 6).map(item => {
+        const actor = item.actorName || 'Hệ thống';
+        const action = item.action || 'Thao tác';
+        const target = item.tableName ? `${item.tableName}${item.recordId ? ` #${item.recordId}` : ''}` : '';
+        return `
+            <div class="activity-mini-item">
+                <div class="activity-mini-dot primary"></div>
+                <div style="flex: 1;">
+                    <div style="font-size: 13px; color: var(--text-primary); line-height: 1.4;">
+                        <strong>${escapeHtml(actor)}</strong> — ${escapeHtml(action)}${target ? ` (${escapeHtml(target)})` : ''}
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${escapeHtml(formatDateTimeVn(item.createdAt))}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderActivitiesError(message) {
+    const container = document.getElementById('recentActivityFeed');
+    if (!container) return;
+    container.innerHTML = `<div style="padding: 16px; color: var(--danger); font-size: 13px;">Lỗi tải nhật ký hoạt động: ${escapeHtml(message || '')}</div>`;
+}
+
 function setupEventListeners() {
-    // 1. Tìm kiếm lịch hẹn (Debounce input)
     const searchInput = document.getElementById('appointmentSearchInput');
     if (searchInput) {
         let timer = null;
@@ -683,7 +709,6 @@ function setupEventListeners() {
         });
     }
 
-    // 2. Lọc trạng thái lịch hẹn
     const filterTabs = document.querySelectorAll('.filter-tab-btn');
     filterTabs.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -695,7 +720,6 @@ function setupEventListeners() {
         });
     });
 
-    // 3. Phân trang click
     const paginationContainer = document.getElementById('tablePagination');
     if (paginationContainer) {
         paginationContainer.addEventListener('click', (e) => {
@@ -720,7 +744,6 @@ function setupEventListeners() {
         });
     }
 
-    // 4. Delegation: Xem chi tiết & Xác nhận nhanh
     const tbody = document.getElementById('appointmentsTableBody');
     if (tbody) {
         tbody.addEventListener('click', (e) => {
@@ -740,76 +763,46 @@ function setupEventListeners() {
         });
     }
 
-    // 5. Nút mở Modal Tạo Lịch Khám Mới
+    // Nút "Tạo lịch khám mới" điều hướng sang trang Quản lý lịch hẹn lễ tân (có kiểm tra slot & ngày nghỉ thật)
     const openCreateBtn = document.getElementById('openCreateApptModalBtn');
     if (openCreateBtn) {
         openCreateBtn.addEventListener('click', () => {
-            openModal('createApptModal');
-        });
-    }
-
-    // 6. Form Tạo Lịch Khám Mới Submit
-    const createApptForm = document.getElementById('createApptForm');
-    if (createApptForm) {
-        createApptForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-
-            const patientName = document.getElementById('newPatientName').value.trim();
-            const doctorName = document.getElementById('newDoctorSelect').value;
-            const specialty = document.getElementById('newSpecialtySelect').value;
-            const date = document.getElementById('newApptDate').value;
-            const time = document.getElementById('newApptTime').value;
-            const reason = document.getElementById('newApptReason').value.trim();
-
-            if (!patientName || !doctorName || !date || !time) {
-                alert('Vui lòng điền đầy đủ các thông tin bắt buộc (*)');
-                return;
-            }
-
-            try {
-                // Gửi request tạo mới tới API
-                const res = await api.post('/appointments', {
-                    patientName,
-                    doctorName,
-                    specialty,
-                    date,
-                    time,
-                    reason: reason || 'Khám bệnh theo lịch',
-                    status: 'confirmed'
-                });
-
-                closeModal('createApptModal');
-                createApptForm.reset();
-
-                if (Toast) {
-                    Toast.success(`Lịch khám cho ${patientName} đã được ghi nhận thành công!`, 'Thành công');
-                }
-
-                // Tải lại danh sách lịch hẹn & KPI
-                await Promise.all([loadAppointments(), loadOverviewKpi()]);
-            } catch (err) {
-                alert('Lỗi tạo lịch hẹn: ' + err.message);
-            }
+            window.location.href = '../reception/appointments.html';
         });
     }
 }
 
-/**
- * Hiển thị Modal chi tiết lịch hẹn
- */
 function showAppointmentDetail(item) {
     const modalBody = document.getElementById('viewApptModalBody');
     if (!modalBody) return;
+
+    const statusLabelMap = {
+        pending: 'Chờ xác nhận',
+        confirmed: 'Đã xác nhận',
+        checked_in: 'Đã check-in',
+        in_progress: 'Đang khám',
+        completed: 'Hoàn thành',
+        cancelled: 'Đã hủy',
+        no_show: 'Vắng mặt'
+    };
+
+    const statusClass = item.status === 'completed'
+        ? 'badge-success'
+        : item.status === 'confirmed'
+            ? 'badge-primary'
+            : item.status === 'cancelled'
+                ? 'badge-danger'
+                : 'badge-warning';
 
     modalBody.innerHTML = `
         <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 20px;">
             <div>
                 <span style="font-size: 12px; color: var(--text-muted);">Mã lịch hẹn:</span>
-                <div style="font-size: 18px; font-weight: 700; color: var(--primary);">${item.code || `LK-00${item.id}`}</div>
+                <div style="font-size: 18px; font-weight: 700; color: var(--primary);">${escapeHtml(`LK-${String(item.id).padStart(4, '0')}`)}</div>
             </div>
             <div>
-                <span class="badge ${item.status === 'completed' ? 'badge-success' : item.status === 'confirmed' ? 'badge-primary' : 'badge-warning'}" style="font-size: 13px; padding: 4px 12px;">
-                    ${item.status === 'completed' ? 'Hoàn thành' : item.status === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận'}
+                <span class="badge ${statusClass}" style="font-size: 13px; padding: 4px 12px;">
+                    ${escapeHtml(statusLabelMap[item.status] || item.status || '—')}
                 </span>
             </div>
         </div>
@@ -817,26 +810,26 @@ function showAppointmentDetail(item) {
         <div class="form-grid-2" style="margin-bottom: 16px;">
             <div>
                 <label style="font-size: 12px; color: var(--text-muted); display: block;">Họ tên bệnh nhân</label>
-                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${item.patientName}</div>
+                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${escapeHtml(item.patientName || '—')}</div>
             </div>
             <div>
                 <label style="font-size: 12px; color: var(--text-muted); display: block;">Thời gian khám</label>
-                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${item.time} - ${item.date || 'Hôm nay'}</div>
+                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${escapeHtml(String(item.startTime || '').slice(0, 5))} - ${escapeHtml(item.appointmentDate ? formatDate(item.appointmentDate) : '—')}</div>
             </div>
             <div>
                 <label style="font-size: 12px; color: var(--text-muted); display: block;">Bác sĩ phụ trách</label>
-                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${item.doctorName || 'Chưa phân công'}</div>
+                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${escapeHtml(item.doctorName || 'Chưa phân công')}</div>
             </div>
             <div>
                 <label style="font-size: 12px; color: var(--text-muted); display: block;">Chuyên khoa</label>
-                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${item.specialty || 'Nội tổng quát'}</div>
+                <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">${escapeHtml(item.specialtyName || 'Nội tổng quát')}</div>
             </div>
         </div>
 
         <div style="margin-bottom: 16px;">
             <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Lý do khám / Triệu chứng ban đầu</label>
             <div style="background-color: var(--bg); border-radius: var(--radius-md); padding: 12px; font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
-                ${item.reason || 'Bệnh nhân đăng ký khám theo yêu cầu.'}
+                ${escapeHtml(item.reason || 'Bệnh nhân đăng ký khám theo yêu cầu.')}
             </div>
         </div>
     `;
@@ -844,27 +837,20 @@ function showAppointmentDetail(item) {
     openModal('viewApptModal');
 }
 
-/**
- * Xác nhận nhanh lịch hẹn qua API PATCH
- */
 async function quickConfirmAppointment(id) {
     try {
-        await api.patch(`/appointments/${id}`, { status: 'confirmed' });
-
-        // Cập nhật state nội bộ
-        const appt = state.appointments.find(a => a.id === id);
-        if (appt) appt.status = 'confirmed';
-
-        renderAppointmentsTable();
+        await api.patch(`/appointments/${id}/confirm`, {});
         if (Toast) {
             Toast.success('Đã xác nhận lịch hẹn thành công!', 'Thành công');
         }
+        await Promise.all([loadAppointments(), loadOverview()]);
     } catch (err) {
-        alert('Lỗi cập nhật lịch hẹn: ' + err.message);
+        if (Toast) {
+            Toast.error(err.message || 'Không thể xác nhận lịch hẹn.', 'Lỗi');
+        }
     }
 }
 
-// Khởi chạy khi DOM sẵn sàng
 document.addEventListener('DOMContentLoaded', () => {
     initDashboard();
 });

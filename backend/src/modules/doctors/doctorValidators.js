@@ -240,4 +240,75 @@ export const validateCreateException = (data = {}) => {
     return errors;
 };
 
+/**
+ * Validate dữ liệu đồng bộ toàn bộ lịch làm việc theo tuần (PUT /api/doctors/:id/schedules)
+ */
+export const validateSyncSchedules = (data = {}) => {
+    const body = ensureObject(data);
+    const errors = [];
+
+    if (!Array.isArray(body.schedules)) {
+        errors.push('Danh sách schedules bắt buộc phải là mảng');
+        return errors;
+    }
+
+    if (body.defaultSlotMinutes !== undefined) {
+        const mins = Number(body.defaultSlotMinutes);
+        if (
+            typeof body.defaultSlotMinutes === 'boolean' ||
+            !Number.isInteger(mins) ||
+            mins < 5 ||
+            mins > 120
+        ) {
+            errors.push('Thời lượng mỗi lượt khám phải là số nguyên từ 5 đến 120 phút');
+        }
+    }
+
+    const byWeekday = new Map();
+    for (let i = 0; i < body.schedules.length; i += 1) {
+        const item = ensureObject(body.schedules[i]);
+        const itemErrors = validateCreateSchedule(item);
+        if (itemErrors.length > 0) {
+            errors.push(`Ca làm việc #${i + 1}: ${itemErrors[0]}`);
+            continue;
+        }
+        const wd = Number(item.weekday);
+        const start = toMinutes(item.startTime.trim());
+        const end = toMinutes(item.endTime.trim());
+        const list = byWeekday.get(wd) || [];
+        if (item.isActive !== false) {
+            const overlap = list.some((s) => s.start < end && s.end > start);
+            if (overlap) {
+                errors.push(`Ca làm việc #${i + 1} bị trùng thời gian với ca khác cùng thứ`);
+            }
+            list.push({ start, end });
+            byWeekday.set(wd, list);
+        }
+    }
+
+    return errors;
+};
+
+/**
+ * Validate dữ liệu gửi thông báo cần đổi giờ (POST /api/doctors/:id/notify-reschedule)
+ */
+export const validateNotifyReschedule = (data = {}) => {
+    const body = ensureObject(data);
+    const errors = [];
+
+    if (!Array.isArray(body.appointmentIds) || body.appointmentIds.length === 0) {
+        errors.push('Danh sách appointmentIds không được để trống');
+    } else if (body.appointmentIds.some((id) => !parsePositiveIntId(id))) {
+        errors.push('Danh sách appointmentIds chứa mã lịch hẹn không hợp lệ');
+    }
+
+    if (body.reason !== undefined && body.reason !== null && body.reason !== '') {
+        if (typeof body.reason !== 'string' || body.reason.trim().length > 255) {
+            errors.push('Lý do thông báo không được vượt quá 255 ký tự');
+        }
+    }
+
+    return errors;
+};
+
 export { toMinutes };

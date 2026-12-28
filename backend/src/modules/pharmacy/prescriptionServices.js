@@ -3,6 +3,7 @@ import {
     runInTransaction,
     toNullableTrimmed
 } from '../../shared/dbHelpers.js';
+import * as billingModel from '../billing/billingModel.js';
 import * as prescriptionModel from './prescriptionModel.js';
 import * as pharmacyModel from './pharmacyModel.js';
 import * as medicalRecordModel from '../medical-records/medicalRecordModel.js';
@@ -615,6 +616,19 @@ export const createDispensing = async (prescriptionId, body, currentUser, ipAddr
                 `Chỉ có thể cấp phát cho đơn thuốc ở trạng thái 'issued' hoặc 'partially_dispensed' (hiện tại: '${presc.status}')`,
                 400
             );
+        }
+
+        if (presc.record_id) {
+            const activeInvoice = await billingModel.findActiveInvoiceByRecordIdForUpdate(
+                presc.record_id,
+                connection
+            );
+            if (activeInvoice) {
+                throw createHttpError(
+                    `Hồ sơ khám #${presc.record_id} đã được lập hóa đơn (${activeInvoice.invoice_code}, trạng thái: ${activeInvoice.status}). Không thể cấp phát thêm thuốc khi chưa xử lý hóa đơn.`,
+                    409
+                );
+            }
         }
 
         const prescItems = await prescriptionModel.listItemsByPrescriptionId(

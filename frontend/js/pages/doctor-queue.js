@@ -159,7 +159,7 @@ function renderTicketsList() {
                         <button type="button" class="btn btn-danger btn-sm" style="min-height: 44px;" data-doc-skip="${t.id}" data-calls="${t.callCount || 0}">Bỏ lượt</button>
                     ` : ''}
                     ${t.status === 'in_progress' ? `
-                        <a href="exam.html?appointmentId=${t.appointmentId}" class="btn btn-primary btn-sm" style="min-height: 44px; display: inline-flex; align-items: center;">Tiếp tục khám</a>
+                        <a href="${t.appointmentId ? `exam.html?appointmentId=${t.appointmentId}` : `exam.html?patientId=${t.patientId}`}" class="btn btn-primary btn-sm" style="min-height: 44px; display: inline-flex; align-items: center;">Tiếp tục khám</a>
                         <button type="button" class="btn btn-outline btn-sm" style="min-height: 44px;" data-doc-done="${t.id}" data-code="${escapeHtml(t.ticketCode)}">Đánh dấu hoàn thành</button>
                     ` : ''}
                     <a href="history.html?patientId=${t.patientId}" class="btn btn-outline btn-sm" style="min-height: 44px; display: inline-flex; align-items: center;">Lịch sử</a>
@@ -178,8 +178,20 @@ async function loadDoctorQueue(showLoader = false) {
 
     try {
         const res = await api.get('/doctor/queue');
-        const { waitingCount, inProgressCount, doneCount, tickets } = res.data;
-        latestTickets = Array.isArray(tickets) ? tickets : [];
+        const rawTickets = Array.isArray(res?.data) ? res.data : (res?.data?.tickets || []);
+        latestTickets = rawTickets.map((t) => ({
+            ...t,
+            ticketCode: t.ticketCode || `#${t.ticketNumber}`,
+            priorityLabel: Number(t.priority || 0) > 0 ? `Mức ${t.priority}` : '',
+            priority: Number(t.priority || 0) > 0 ? 'priority' : 'normal',
+            reason: t.appointmentReason || t.reason || (t.appointmentId ? 'Khám theo hẹn' : 'Khám trực tiếp'),
+            waitMinutes: t.checkedInAt ? Math.max(0, Math.round((Date.now() - new Date(t.checkedInAt).getTime()) / 60000)) : 0
+        }));
+
+        const summary = res?.meta?.summary || {};
+        const waitingCount = Number(summary.waiting ?? latestTickets.filter(t => t.status === 'waiting' || t.status === 'called').length);
+        const inProgressCount = Number(summary.inProgress ?? latestTickets.filter(t => t.status === 'in_progress').length);
+        const doneCount = Number(summary.done ?? latestTickets.filter(t => t.status === 'done').length);
 
         if (updatedEl) updatedEl.textContent = `Cập nhật lúc ${getVnHms()}`;
         if (summaryEl) {
@@ -212,52 +224,43 @@ async function loadDoctorQueue(showLoader = false) {
     }
 }
 
-async function handleCallAndStart(ticketId, apptId, confirmSwitch = false) {
+async function handleCallAndStart(ticketId, apptId) {
     try {
-        await api.post(`/doctor/queue/${ticketId}/call`, { confirmSwitch });
-        await api.post(`/doctor/queue/${ticketId}/start`, { confirmSwitch });
-        window.location.href = `exam.html?appointmentId=${encodeURIComponent(apptId)}`;
-    } catch (err) {
-        if (err?.statusCode === 409 && err.activeTicket) {
-            const ok = await confirmDialog({
-                title: 'Đang có bệnh nhân đang khám',
-                message: `Hiện tại ${err.activeTicket.ticketCode} (${err.activeTicket.patientName}) đang khám. Bạn có chắc muốn chuyển sang gọi bệnh nhân này?`,
-                confirmText: 'Xác nhận chuyển ca',
-                type: 'warning'
-            });
-            if (ok) {
-                await handleCallAndStart(ticketId, apptId, true);
-            }
-            return;
+        await api.patch(`/queues/${ticketId}/status`, { status: 'in_progress' });
+        const found = latestTickets.find((t) => Number(t.id) === Number(ticketId));
+        if (apptId) {
+            window.location.href = `exam.html?appointmentId=${encodeURIComponent(apptId)}`;
+        } else if (found?.patientId) {
+            window.location.href = `exam.html?patientId=${encodeURIComponent(found.patientId)}`;
+        } else {
+            Toast.success('Đã bắt đầu khám cho bệnh nhân.');
+            await loadDoctorQueue(false);
         }
+    } catch (err) {
         Toast.error(err?.message || 'Không thể gọi vào khám.');
     }
 }
 
-async function handleStartOnly(ticketId, apptId, confirmSwitch = false) {
+async function handleStartOnly(ticketId, apptId) {
     try {
-        await api.post(`/doctor/queue/${ticketId}/start`, { confirmSwitch });
-        window.location.href = `exam.html?appointmentId=${encodeURIComponent(apptId)}`;
-    } catch (err) {
-        if (err?.statusCode === 409 && err.activeTicket) {
-            const ok = await confirmDialog({
-                title: 'Đang có bệnh nhân đang khám',
-                message: `Hiện tại ${err.activeTicket.ticketCode} (${err.activeTicket.patientName}) đang khám. Bạn có chắc muốn bắt đầu ca này?`,
-                confirmText: 'Xác nhận chuyển ca',
-                type: 'warning'
-            });
-            if (ok) {
-                await handleStartOnly(ticketId, apptId, true);
-            }
-            return;
+        await api.patch(`/queues/${ticketId}/status`, { status: 'in_progress' });
+        const found = latestTickets.find((t) => Number(t.id) === Number(ticketId));
+        if (apptId) {
+            window.location.href = `exam.html?appointmentId=${encodeURIComponent(apptId)}`;
+        } else if (found?.patientId) {
+            window.location.href = `exam.html?patientId=${encodeURIComponent(found.patientId)}`;
+        } else {
+            Toast.success('Đã bắt đầu khám cho bệnh nhân.');
+            await loadDoctorQueue(false);
         }
+    } catch (err) {
         Toast.error(err?.message || 'Không thể bắt đầu khám.');
     }
 }
 
 async function handleCallOnly(ticketId) {
     try {
-        await api.post(`/doctor/queue/${ticketId}/call`, { confirmSwitch: true });
+        await api.patch(`/queues/${ticketId}/status`, { status: 'called' });
         Toast.success('Đã phát thông báo gọi số.');
         await loadDoctorQueue(false);
     } catch (err) {
@@ -274,7 +277,7 @@ async function handleMarkDone(ticketId, ticketCode) {
     });
     if (!ok) return;
     try {
-        await api.post(`/doctor/queue/${ticketId}/done`, {});
+        await api.patch(`/queues/${ticketId}/status`, { status: 'done' });
         Toast.success('Đã đánh dấu hoàn thành lượt khám.');
         await loadDoctorQueue(false);
     } catch (err) {
@@ -282,19 +285,16 @@ async function handleMarkDone(ticketId, ticketCode) {
     }
 }
 
-async function handleSkip(ticketId, callCount) {
-    let reason = '';
-    if (Number(callCount) < 3) {
-        reason = await promptReason({
-            title: 'Bỏ lượt bệnh nhân',
-            message: 'Chưa gọi đủ 3 lần. Vui lòng nhập lý do bỏ lượt:',
-            placeholder: 'Ví dụ: Bệnh nhân xin chuyển sang buổi chiều...',
-            confirmText: 'Xác nhận bỏ lượt'
-        });
-        if (!reason) return;
-    }
+async function handleSkip(ticketId) {
+    const reason = await promptReason({
+        title: 'Bỏ lượt bệnh nhân',
+        message: 'Vui lòng nhập lý do bỏ lượt:',
+        placeholder: 'Ví dụ: Bệnh nhân vắng mặt khi gọi / Xin chuyển sang buổi chiều...',
+        confirmText: 'Xác nhận bỏ lượt'
+    });
+    if (!reason) return;
     try {
-        await api.post(`/doctor/queue/${ticketId}/skip`, { reason });
+        await api.patch(`/queues/${ticketId}/status`, { status: 'skipped', reason });
         Toast.success('Đã bỏ lượt bệnh nhân.');
         await loadDoctorQueue(false);
     } catch (err) {
@@ -311,8 +311,8 @@ function startPolling() {
     }, 7000);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    if (!initStaffShell({ allowedRoles: ['doctor'], activePage: 'doctor-queue' })) return;
+document.addEventListener('DOMContentLoaded', async () => {
+    if (!(await initStaffShell({ allowedRoles: ['doctor'], activePage: 'doctor-queue' }))) return;
 
     const root = document.getElementById('staffPageContent');
     if (!root) return;

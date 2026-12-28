@@ -35,6 +35,72 @@ export const findActiveMedicinesByIds = async (medicineIds, executor = pool) => 
 };
 
 /**
+ * Tìm và khóa hồ sơ khám (medical_records) theo ID trong transaction để chống lập 2 hóa đơn trùng đồng thời
+ */
+export const findMedicalRecordByIdForUpdate = async (recordId, executor) => {
+    const [rows] = await executor.execute(
+        `SELECT id, patient_id, doctor_id, appointment_id, status
+         FROM medical_records
+         WHERE id = ?
+           AND deleted_at IS NULL
+         LIMIT 1
+         FOR UPDATE`,
+        [recordId]
+    );
+    return rows[0] || null;
+};
+
+/**
+ * Tìm và khóa đơn thuốc thuộc hồ sơ khám (nếu có) trong transaction
+ */
+export const findPrescriptionByRecordIdForUpdate = async (recordId, executor) => {
+    const [rows] = await executor.execute(
+        `SELECT id, status
+         FROM prescriptions
+         WHERE record_id = ?
+         LIMIT 1
+         FOR UPDATE`,
+        [recordId]
+    );
+    return rows[0] || null;
+};
+
+/**
+ * Tìm hóa đơn còn hiệu lực (chưa hủy và chưa hoàn tiền toàn phần) của một hồ sơ khám
+ * Dùng để chặn cấp phát thuốc tiếp sau khi hồ sơ đã lập hóa đơn
+ */
+export const findActiveInvoiceByRecordIdForUpdate = async (recordId, executor) => {
+    const [rows] = await executor.execute(
+        `SELECT id, invoice_code, status
+         FROM invoices
+         WHERE record_id = ?
+           AND status NOT IN ('cancelled', 'refunded')
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [recordId]
+    );
+    return rows[0] || null;
+};
+
+/**
+ * Tìm hóa đơn còn hiệu lực (không phải 'cancelled') của một hồ sơ khám để chống lập trùng
+ */
+export const findBlockingInvoiceByRecordId = async (recordId, executor) => {
+    const [rows] = await executor.execute(
+        `SELECT id, invoice_code, status
+         FROM invoices
+         WHERE record_id = ?
+           AND status <> 'cancelled'
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [recordId]
+    );
+    return rows[0] || null;
+};
+
+/**
  * Tìm hồ sơ khám (medical_records) theo ID để đối chiếu patient_id khi lập hóa đơn gắn lượt khám
  */
 export const findMedicalRecordById = async (recordId, executor = pool) => {
@@ -70,22 +136,28 @@ export const listBillableLabOrdersByRecordId = async (recordId, executor = pool)
 };
 
 /**
- * Lấy danh sách thuốc trong đơn (prescription_items) chưa hủy của một hồ sơ khám để gom vào hóa đơn
+ * Lấy danh sách thuốc THỰC CẤP (dispensing_items của các phiếu medicine_dispensing completed)
+ * thuộc một hồ sơ khám, cộng gộp các lô theo thuốc và đơn giá chụp.
+ * Đơn chưa cấp phát sẽ không trả về dòng thuốc nào.
  */
 export const listBillablePrescriptionItemsByRecordId = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
         `SELECT
-            pi.id,
             pi.medicine_id,
             m.name AS medicine_name,
             m.strength,
-            pi.quantity_base,
-            pi.unit_price
+            SUM(di.quantity_base) AS quantity_base,
+            di.unit_price
          FROM prescriptions pr
          JOIN prescription_items pi ON pi.prescription_id = pr.id
+         JOIN medicine_dispensing md ON md.prescription_id = pr.id AND md.status = 'completed'
+         JOIN dispensing_items di ON di.dispensing_id = md.id AND di.prescription_item_id = pi.id
          JOIN medicines m ON m.id = pi.medicine_id
          WHERE pr.record_id = ?
-           AND pr.status <> 'cancelled'`,
+           AND pr.status <> 'cancelled'
+         GROUP BY pi.medicine_id, m.name, m.strength, di.unit_price
+         HAVING SUM(di.quantity_base) > 0
+         ORDER BY pi.medicine_id ASC`,
         [recordId]
     );
     return rows;

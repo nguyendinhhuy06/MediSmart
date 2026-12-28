@@ -20,7 +20,12 @@ const ROLE_OPTIONS = [
     { value: 'pharmacist', label: 'Dược sĩ' }
 ];
 
-const ROLE_LABELS = Object.fromEntries(ROLE_OPTIONS.map(r => [r.value, r.label]));
+const FILTER_ROLE_OPTIONS = [
+    ...ROLE_OPTIONS,
+    { value: 'patient', label: 'Bệnh nhân' }
+];
+
+const ROLE_LABELS = Object.fromEntries(FILTER_ROLE_OPTIONS.map(r => [r.value, r.label]));
 
 const USER_STATUS_MAP = {
     active: { label: 'Hoạt động', variant: 'success' },
@@ -33,7 +38,7 @@ const state = {
 };
 
 export async function initUsersPage() {
-    if (!initAdminShell({ activePage: 'users' })) return;
+    if (!(await initAdminShell({ activePage: 'users' }))) return;
 
     const root = document.getElementById('adminPageContent');
     if (!root) return;
@@ -98,7 +103,7 @@ export async function initUsersPage() {
             {
                 key: 'role',
                 label: 'Vai trò',
-                options: ROLE_OPTIONS
+                options: FILTER_ROLE_OPTIONS
             }
         ],
         emptyTitle: 'Không có tài khoản phù hợp',
@@ -112,7 +117,7 @@ export async function initUsersPage() {
                 render: (val, row) => `
                     <div>
                         <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(val || '—')}</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">${escapeHtml(row.email || '—')}</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">${escapeHtml(row.username ? `@${row.username}` : '')}${row.username && row.email ? ' • ' : ''}${escapeHtml(row.email || (row.username ? '' : '—'))}</div>
                     </div>
                 `
             },
@@ -269,7 +274,10 @@ async function loadUsers() {
     state.table?.setLoading(true);
     try {
         const res = await api.get('/users');
-        state.users = res?.data || [];
+        state.users = (res?.data || []).map(u => ({
+            ...u,
+            status: u.isActive ? 'active' : 'locked'
+        }));
         state.table?.setData(state.users);
     } catch (err) {
         state.table?.setError(err?.message || 'Không thể tải danh sách tài khoản.');
@@ -292,7 +300,7 @@ function showOneTimePasswordModal(user, tempPassword, title = 'Mật khẩu tạ
         </div>
         <div class="modal-body">
             <p style="font-size: var(--font-size-sm); color: var(--text-secondary); margin-bottom: var(--space-3);">
-                Tài khoản: <strong>${escapeHtml(user.fullName)}</strong> (${escapeHtml(user.email)})
+                Tài khoản: <strong>${escapeHtml(user.fullName || '')}</strong> (${escapeHtml(user.username || user.email || '')})
             </p>
             <div style="padding: var(--space-3); background: var(--warning-light); border: 1px solid var(--warning); border-radius: var(--radius-md); font-size: var(--font-size-xs); color: var(--text-primary); margin-bottom: var(--space-4);">
                 Mật khẩu tạm chỉ hiển thị <strong>duy nhất một lần</strong> và không được lưu lại. Vui lòng sao chép và gửi cho người dùng ngay.
@@ -340,8 +348,22 @@ function showOneTimePasswordModal(user, tempPassword, title = 'Mật khẩu tạ
 function openUserDrawer(user) {
     const isEdit = Boolean(user);
     const fields = [
+        ...(!isEdit
+            ? [{
+                name: 'username',
+                label: 'Tên đăng nhập (Username)',
+                type: 'text',
+                required: true,
+                minLength: 3,
+                maxLength: 30,
+                placeholder: 'VD: bs.nguyenvana',
+                validate: (val) => (/^[a-zA-Z0-9._-]{3,30}$/.test(String(val || '').trim())
+                    ? null
+                    : 'Username chỉ gồm chữ, số, dấu chấm, gạch ngang/dưới (3-30 ký tự).')
+            }]
+            : []),
         { name: 'fullName', label: 'Họ và tên', type: 'text', required: true, minLength: 2, placeholder: 'VD: Nguyễn Văn A' },
-        { name: 'email', label: 'Email đăng nhập', type: 'email', required: true, placeholder: 'ten@medismart.vn' },
+        { name: 'email', label: 'Email', type: 'email', required: false, placeholder: 'ten@medismart.vn' },
         { name: 'phone', label: 'Số điện thoại', type: 'tel', inputMode: 'tel', placeholder: '09xxxxxxxx' },
         ...(!isEdit
             ? [{ name: 'role', label: 'Vai trò', type: 'select', required: true, options: ROLE_OPTIONS }]
@@ -354,19 +376,25 @@ function openUserDrawer(user) {
         submitText: isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản',
         initialValues: isEdit
             ? { fullName: user.fullName || '', email: user.email || '', phone: user.phone || '' }
-            : { fullName: '', email: '', phone: '', role: 'receptionist' },
+            : { username: '', fullName: '', email: '', phone: '', role: 'receptionist' },
         fields,
         onSubmit: async (values) => {
             if (isEdit) {
                 await api.patch(`/users/${user.id}`, {
                     fullName: values.fullName,
-                    email: values.email,
-                    phone: values.phone
+                    email: values.email || null,
+                    phone: values.phone || null
                 });
                 Toast.success('Đã cập nhật thông tin tài khoản.');
                 await loadUsers();
             } else {
-                const res = await api.post('/users', values);
+                const res = await api.post('/users', {
+                    username: values.username.trim(),
+                    fullName: values.fullName.trim(),
+                    email: values.email?.trim() || null,
+                    phone: values.phone?.trim() || null,
+                    role: values.role
+                });
                 Toast.success('Đã tạo tài khoản mới.');
                 await loadUsers();
                 if (res?.tempPassword) {
@@ -416,7 +444,7 @@ function openRoleChangeDrawer(user) {
                 throw new Error('Đã hủy xác nhận đổi vai trò.');
             }
 
-            await api.patch(`/users/${user.id}/role`, { role: values.role, reason });
+            await api.patch(`/users/${user.id}`, { role: values.role, reason });
             Toast.success('Đã cập nhật vai trò người dùng.');
             await loadUsers();
         }
@@ -458,7 +486,7 @@ async function handleToggleLock(user) {
         if (!ok) return;
 
         try {
-            await api.patch(`/users/${user.id}/status`, { status: 'locked', reason });
+            await api.patch(`/users/${user.id}/status`, { isActive: false, reason });
             if (affectedAppts.length > 0 && linkedDocId) {
                 await api.post(`/doctors/${linkedDocId}/notify-reschedule`, {
                     appointmentIds: affectedAppts.map(a => a.id),
@@ -485,7 +513,7 @@ async function handleToggleLock(user) {
     if (!ok) return;
 
     try {
-        await api.patch(`/users/${user.id}/status`, { status: 'active', reason: 'Mở khóa tài khoản' });
+        await api.patch(`/users/${user.id}/status`, { isActive: true, reason: 'Mở khóa tài khoản' });
         Toast.success(`Đã mở khóa tài khoản "${user.fullName}".`);
         await loadUsers();
     } catch (err) {

@@ -29,7 +29,8 @@ import {
     deletePatientAllergyForStaff,
     listPatientConditionsForStaff,
     createPatientConditionForStaff,
-    deletePatientConditionForStaff
+    deletePatientConditionForStaff,
+    provisionPatientAccountForStaff
 } from './patientController.js';
 
 const router = express.Router();
@@ -75,6 +76,7 @@ router.post('/', ...deskAndAdminRoles, createPatientForStaff);
 
 router.get('/:id', ...clinicalAndDeskRoles, getPatientDetailForStaff);
 router.patch('/:id', ...deskAndAdminRoles, updatePatientForStaff);
+router.post('/:id/account', ...deskAndAdminRoles, provisionPatientAccountForStaff);
 
 router.get('/:id/allergies', ...clinicalAndDeskRoles, listPatientAllergiesForStaff);
 router.post('/:id/allergies', ...clinicalAndDeskRoles, createPatientAllergyForStaff);

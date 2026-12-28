@@ -1,6 +1,7 @@
 /**
- * MediSmart - Trang Quản lý Lô thuốc & HSD (Dược sĩ)
- * Sắp xếp FEFO (First Expired, First Out), không cho sửa trực tiếp tồn kho.
+ * MediSmart - Trang Quản lý Lô thuốc, HSD & Sổ kho (Dược sĩ)
+ * Nối BE thật: GET/POST /api/medicine-batches, GET/POST /api/stock-transactions, GET/POST /api/suppliers.
+ * Sắp xếp FEFO (First Expired, First Out), tồn kho chỉ thay đổi qua stock_transactions.
  */
 
 import { initStaffShell } from './staff-shell.js';
@@ -10,7 +11,7 @@ import { DataTable } from '../components/data-table.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
-import { escapeHtml, formatCurrency, formatDate } from '../utils/helpers.js';
+import { escapeHtml, formatCurrency, formatDate, formatDateTime } from '../utils/helpers.js';
 import { toVnDateStr } from '../utils/reports.js';
 
 const BATCH_STATUS_MAP = {
@@ -20,6 +21,13 @@ const BATCH_STATUS_MAP = {
     low_stock: { label: 'Sắp hết tồn', variant: 'warning' },
     out_of_stock: { label: 'Hết tồn kho', variant: 'neutral' },
     active: { label: 'Bình thường', variant: 'success' }
+};
+
+const TXN_TYPE_LABELS = {
+    import: { label: 'Nhập kho', cls: 'badge-success' },
+    dispense: { label: 'Cấp phát', cls: 'badge-info' },
+    adjust: { label: 'Điều chỉnh kiểm kê', cls: 'badge-warning' },
+    dispose: { label: 'Hủy lô', cls: 'badge-danger' }
 };
 
 let batchesState = [];
@@ -33,7 +41,7 @@ let isSubmitting = false;
 const filterState = {
     q: '',
     medicineId: 'all',
-    supplier: 'all',
+    supplierId: 'all',
     status: 'all'
 };
 
@@ -46,7 +54,7 @@ function closeDrawer() {
     activeTrigger = null;
 }
 
-function openBatchDetailDrawer(batch, triggerEl) {
+async function openBatchDetailDrawer(batch, triggerEl) {
     closeDrawer();
     activeTrigger = triggerEl || document.activeElement;
 
@@ -61,13 +69,13 @@ function openBatchDetailDrawer(batch, triggerEl) {
     panel.setAttribute('aria-modal', 'true');
     panel.setAttribute('aria-labelledby', 'batDetailTitle');
 
-    const history = Array.isArray(batch.history) ? batch.history.slice().reverse() : [];
+    const unit = batch.baseUnitName || 'Viên';
 
     panel.innerHTML = `
         <div class="admin-drawer-header">
             <div>
-                <h3 class="admin-drawer-title" id="batDetailTitle">Chi tiết lô ${escapeHtml(batch.batchCode)}</h3>
-                <p class="admin-drawer-subtitle">${escapeHtml(batch.medicineName)} • ${escapeHtml(batch.supplier)}</p>
+                <h3 class="admin-drawer-title" id="batDetailTitle">Chi tiết lô ${escapeHtml(batch.batchNo)}</h3>
+                <p class="admin-drawer-subtitle">${escapeHtml(batch.medicineName || '')} • ${escapeHtml(batch.supplierName || 'Chưa rõ NCC')}</p>
             </div>
             <button type="button" class="btn-icon" id="batDrawerCloseBtn" aria-label="Đóng chi tiết lô">
                 <i data-lucide="x" style="width:18px;height:18px;"></i>
@@ -81,50 +89,64 @@ function openBatchDetailDrawer(batch, triggerEl) {
             </div>
 
             <div style="background:var(--border-light);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);display:grid;grid-template-columns:130px 1fr;gap:6px;">
-                <span class="text-muted">Mã lô:</span><strong>${escapeHtml(batch.batchCode)}</strong>
-                <span class="text-muted">Thuốc:</span><strong>${escapeHtml(batch.medicineName)}</strong>
-                <span class="text-muted">Nhà cung cấp:</span><span>${escapeHtml(batch.supplier)}</span>
-                <span class="text-muted">Ngày sản xuất:</span><span>${escapeHtml(formatDate(batch.manufacturedAt))}</span>
-                <span class="text-muted">Ngày nhập kho:</span><span>${escapeHtml(formatDate(batch.importedAt))}</span>
+                <span class="text-muted">Số lô:</span><strong>${escapeHtml(batch.batchNo)}</strong>
+                <span class="text-muted">Thuốc:</span><strong>${escapeHtml(batch.medicineName || '—')} (${escapeHtml(batch.medicineCode || '')})</strong>
+                <span class="text-muted">Nhà cung cấp:</span><span>${escapeHtml(batch.supplierName || '—')}</span>
+                <span class="text-muted">Ngày nhập kho:</span><span>${escapeHtml(formatDateTime(batch.receivedAt))}</span>
                 <span class="text-muted">Hạn sử dụng:</span><strong>${escapeHtml(formatDate(batch.expiryDate))} (${batch.daysLeft >= 0 ? `Còn ${batch.daysLeft} ngày` : `Quá ${Math.abs(batch.daysLeft)} ngày`})</strong>
-                <span class="text-muted">Giá nhập:</span><strong>${escapeHtml(formatCurrency(batch.importPrice || 0))} / ${escapeHtml(batch.unit)}</strong>
+                <span class="text-muted">Giá nhập:</span><strong>${escapeHtml(formatCurrency(batch.importPrice || 0))} / ${escapeHtml(unit)}</strong>
             </div>
 
             <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
                 <div style="background:var(--primary-50);border-radius:var(--radius-md);padding:10px;text-align:center;">
                     <div class="text-muted" style="font-size:11px;">SL đã nhập</div>
-                    <strong style="font-size:16px;">${batch.initialQuantity}</strong>
+                    <strong style="font-size:16px;" id="batDetReceived">${batch.qtyReceived}</strong>
                 </div>
                 <div style="background:var(--warning-light);border-radius:var(--radius-md);padding:10px;text-align:center;">
-                    <div class="text-muted" style="font-size:11px;">SL đã xuất</div>
-                    <strong style="font-size:16px;">${batch.exportedQuantity}</strong>
+                    <div class="text-muted" style="font-size:11px;">SL đã xuất/hủy</div>
+                    <strong style="font-size:16px;" id="batDetExported">${batch.exportedQty}</strong>
                 </div>
                 <div style="background:var(--success-light);border-radius:var(--radius-md);padding:10px;text-align:center;">
                     <div class="text-muted" style="font-size:11px;">SL còn lại</div>
-                    <strong style="font-size:16px;">${batch.quantity}</strong>
+                    <strong style="font-size:16px;" id="batDetRemaining">${batch.qtyRemaining}</strong>
                 </div>
             </div>
 
-            <div>
-                <h4 style="margin:0 0 8px;font-size:var(--font-size-base);">Lịch sử nhập / xuất lô</h4>
-                ${history.length ? `
-                    <div style="display:flex;flex-direction:column;gap:6px;">
-                        ${history.map(h => `
-                            <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 10px;">
-                                <div style="display:flex;justify-content:space-between;align-items:center;">
-                                    <span class="badge ${h.type === 'in' ? 'badge-success' : 'badge-info'}">${h.type === 'in' ? 'Nhập kho' : 'Xuất kho'}</span>
-                                    <strong>${h.type === 'in' ? '+' : '-'}${h.quantity} ${escapeHtml(batch.unit)}</strong>
-                                </div>
-                                <div class="text-muted" style="font-size:11px;margin-top:4px;">${escapeHtml(formatDate(h.date))} • ${escapeHtml(h.staffName || 'Dược sĩ')}</div>
-                                ${h.note ? `<div style="font-size:12px;margin-top:2px;">${escapeHtml(h.note)}</div>` : ''}
-                            </div>
-                        `).join('')}
+            <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);">
+                <h4 style="margin:0 0 8px;font-size:var(--font-size-sm);">Ghi giao dịch sổ kho (Điều chỉnh / Hủy lô / Nhập bổ sung)</h4>
+                <form id="batTxnForm" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+                    <div class="bat-two-col">
+                        <div class="form-group" style="margin:0;">
+                            <label for="batTxnType" class="form-label">Loại giao dịch</label>
+                            <select id="batTxnType" class="form-select">
+                                <option value="adjust">Điều chỉnh kiểm kê (adjust)</option>
+                                <option value="dispose">Hủy lô hết hạn / hỏng (dispose)</option>
+                                <option value="import">Nhập bổ sung (import)</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="batTxnDelta" class="form-label">Số lượng thay đổi (${escapeHtml(unit)})</label>
+                            <input type="number" step="1" id="batTxnDelta" class="form-input" placeholder="VD: -10 hoặc +5" required>
+                        </div>
                     </div>
-                ` : '<div class="text-muted">Chưa có lịch sử giao dịch.</div>'}
+                    <div class="form-group" style="margin:0;">
+                        <label for="batTxnReason" class="form-label">Lý do giao dịch <span class="required">*</span></label>
+                        <input type="text" id="batTxnReason" class="form-input" placeholder="VD: Kiểm kê định kỳ / Hủy thuốc quá hạn..." required>
+                    </div>
+                    <div id="batTxnError" class="form-error" role="alert"></div>
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button type="submit" class="btn btn-secondary btn-sm" id="batTxnSubmitBtn">Ghi sổ kho</button>
+                    </div>
+                </form>
+            </div>
+
+            <div>
+                <h4 style="margin:0 0 8px;font-size:var(--font-size-base);">Lịch sử sổ kho (stock_transactions)</h4>
+                <div id="batTxnHistoryWrap" class="text-muted" style="font-size:12px;">Đang tải lịch sử giao dịch...</div>
             </div>
 
             <div class="text-muted" style="font-size:12px;border-top:1px dashed var(--border);padding-top:8px;">
-                Không cho phép sửa trực tiếp tồn kho để đảm bảo tính minh bạch giao dịch nhập/xuất.
+                Tồn kho lô chỉ thay đổi thông qua sổ kho (stock_transactions) để đảm bảo đối soát minh bạch.
             </div>
         </div>
 
@@ -141,6 +163,100 @@ function openBatchDetailDrawer(batch, triggerEl) {
     panel.querySelector('#batDrawerCloseBtn')?.addEventListener('click', closeDrawer);
     panel.querySelector('#batDetailCloseFooterBtn')?.addEventListener('click', closeDrawer);
     panel.querySelector('#batDrawerCloseBtn')?.focus();
+
+    const loadBatchTxns = async () => {
+        const wrap = panel.querySelector('#batTxnHistoryWrap');
+        if (!wrap) return;
+        try {
+            const res = await api.get(`/stock-transactions?batchId=${batch.id}&limit=50`);
+            const txns = Array.isArray(res?.data) ? res.data : [];
+            if (!txns.length) {
+                wrap.innerHTML = '<div class="text-muted">Chưa có giao dịch kho nào.</div>';
+                return;
+            }
+            wrap.innerHTML = `
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                    ${txns.map(t => {
+                        const meta = TXN_TYPE_LABELS[t.txnType] || { label: t.txnType, cls: 'badge-neutral' };
+                        const sign = t.qtyDelta > 0 ? '+' : '';
+                        return `
+                            <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 10px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <span class="badge ${meta.cls}">${escapeHtml(meta.label)}</span>
+                                    <strong style="color:${t.qtyDelta > 0 ? 'var(--success)' : 'var(--danger)'};">${sign}${t.qtyDelta} ${escapeHtml(unit)}</strong>
+                                </div>
+                                <div class="text-muted" style="font-size:11px;margin-top:4px;">${escapeHtml(formatDateTime(t.createdAt))} • ${escapeHtml(t.createdByName || 'Dược sĩ')}</div>
+                                ${t.reason ? `<div style="font-size:12px;margin-top:2px;">${escapeHtml(t.reason)}</div>` : ''}
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        } catch (err) {
+            wrap.innerHTML = `<div class="form-error" role="alert">${escapeHtml(err?.message || 'Không thể tải lịch sử sổ kho.')}</div>`;
+        }
+    };
+
+    const txnTypeSel = panel.querySelector('#batTxnType');
+    const txnDeltaInput = panel.querySelector('#batTxnDelta');
+    txnTypeSel?.addEventListener('change', () => {
+        if (txnTypeSel.value === 'dispose' && batch.qtyRemaining > 0) {
+            txnDeltaInput.value = String(-batch.qtyRemaining);
+        }
+    });
+
+    panel.querySelector('#batTxnForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = panel.querySelector('#batTxnError');
+        const btn = panel.querySelector('#batTxnSubmitBtn');
+        const txnType = txnTypeSel?.value;
+        let qtyDelta = Number(txnDeltaInput?.value);
+        const reason = panel.querySelector('#batTxnReason')?.value.trim();
+
+        if (!Number.isInteger(qtyDelta) || qtyDelta === 0) {
+            if (errEl) errEl.textContent = 'Số lượng thay đổi phải là số nguyên khác 0.';
+            return;
+        }
+        if (txnType === 'dispose' && qtyDelta > 0) {
+            qtyDelta = -qtyDelta;
+        }
+        if (txnType === 'import' && qtyDelta < 0) {
+            if (errEl) errEl.textContent = 'Giao dịch nhập bổ sung phải có số lượng dương.';
+            return;
+        }
+        if (!reason) {
+            if (errEl) errEl.textContent = 'Vui lòng nhập lý do giao dịch kho.';
+            return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (errEl) errEl.textContent = '';
+
+        try {
+            const res = await api.post('/stock-transactions', {
+                batchId: batch.id,
+                txnType,
+                qtyDelta,
+                reason
+            });
+            Toast.success(res.message || 'Đã ghi giao dịch sổ kho.');
+            if (res?.data?.batch) {
+                batch.qtyRemaining = res.data.batch.qtyRemaining;
+                batch.exportedQty = Math.max(0, batch.qtyReceived - batch.qtyRemaining);
+                panel.querySelector('#batDetRemaining').textContent = String(batch.qtyRemaining);
+                panel.querySelector('#batDetExported').textContent = String(batch.exportedQty);
+            }
+            txnDeltaInput.value = '';
+            panel.querySelector('#batTxnReason').value = '';
+            await Promise.all([loadBatchTxns(), loadBatches()]);
+        } catch (err) {
+            if (errEl) errEl.textContent = err?.message || 'Không thể ghi giao dịch kho.';
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    await loadBatchTxns();
 }
 
 function openImportBatchDrawer(triggerEl) {
@@ -164,7 +280,7 @@ function openImportBatchDrawer(triggerEl) {
         <div class="admin-drawer-header">
             <div>
                 <h3 class="admin-drawer-title" id="batImportTitle">Nhập lô thuốc mới</h3>
-                <p class="admin-drawer-subtitle">Tự động cập nhật tồn kho thuốc và ghi nhận lịch sử nhập</p>
+                <p class="admin-drawer-subtitle">Tự động ghi giao dịch nhập vào sổ kho và cập nhật tồn kho theo đơn vị cơ sở</p>
             </div>
             <button type="button" class="btn-icon" id="batImportCloseBtn" aria-label="Đóng nhập lô">
                 <i data-lucide="x" style="width:18px;height:18px;"></i>
@@ -177,46 +293,43 @@ function openImportBatchDrawer(triggerEl) {
                     <label for="batMedSelect" class="form-label">Thuốc <span class="required">*</span></label>
                     <select id="batMedSelect" class="form-select" required>
                         <option value="">-- Chọn thuốc --</option>
-                        ${medicinesOptions.map(m => `<option value="${m.id}">${escapeHtml(m.code)} • ${escapeHtml(m.name)} (${escapeHtml(m.unit)})</option>`).join('')}
+                        ${medicinesOptions.map(m => `<option value="${m.id}">${escapeHtml(m.code)} • ${escapeHtml(m.name)} (${escapeHtml(m.baseUnitName || 'Viên')})</option>`).join('')}
                     </select>
                 </div>
 
                 <div class="bat-two-col">
                     <div class="form-group">
-                        <label for="batCodeInput" class="form-label">Mã lô <span class="required">*</span></label>
-                        <input type="text" id="batCodeInput" class="form-input" placeholder="Ví dụ: LO-2026-09" required>
+                        <label for="batCodeInput" class="form-label">Số lô (Batch No) <span class="required">*</span></label>
+                        <input type="text" id="batCodeInput" class="form-input" placeholder="VD: LO-2026-09" maxlength="60" required>
                     </div>
                     <div class="form-group">
-                        <label for="batSupplierInput" class="form-label">Nhà cung cấp <span class="required">*</span></label>
-                        <input type="text" id="batSupplierInput" class="form-input" value="Công ty Dược Hậu Giang" required>
-                    </div>
-                </div>
-
-                <div class="bat-two-col">
-                    <div class="form-group">
-                        <label for="batMfgInput" class="form-label">Ngày sản xuất</label>
-                        <input type="date" id="batMfgInput" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="batImportDateInput" class="form-label">Ngày nhập <span class="required">*</span></label>
-                        <input type="date" id="batImportDateInput" class="form-input" value="${escapeHtml(todayStr)}" required>
+                        <label for="batSupplierSelect" class="form-label">Nhà cung cấp</label>
+                        <select id="batSupplierSelect" class="form-select">
+                            <option value="">-- Không chọn --</option>
+                            ${suppliersOptions.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}
+                        </select>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label for="batExpiryInput" class="form-label">Hạn sử dụng <span class="required">*</span></label>
-                    <input type="date" id="batExpiryInput" class="form-input" required>
+                    <input type="date" id="batExpiryInput" class="form-input" min="${escapeHtml(todayStr)}" required>
                 </div>
 
                 <div class="bat-two-col">
                     <div class="form-group">
-                        <label for="batQtyInput" class="form-label">Số lượng nhập <span class="required">*</span></label>
+                        <label for="batQtyInput" class="form-label">Số lượng nhập (ĐV cơ sở) <span class="required">*</span></label>
                         <input type="number" min="1" step="1" id="batQtyInput" class="form-input" placeholder="100" required>
                     </div>
                     <div class="form-group">
                         <label for="batPriceInput" class="form-label">Đơn giá nhập (VND)</label>
-                        <input type="number" min="0" step="100" id="batPriceInput" class="form-input" value="3500">
+                        <input type="number" min="0" step="100" id="batPriceInput" class="form-input" value="0">
                     </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="batReasonInput" class="form-label">Ghi chú nhập kho</label>
+                    <input type="text" id="batReasonInput" class="form-input" placeholder="VD: Nhập theo hóa đơn NCC tháng này..." maxlength="255">
                 </div>
 
                 <div id="batImportError" class="form-error" role="alert"></div>
@@ -245,27 +358,23 @@ function openImportBatchDrawer(triggerEl) {
         if (isSubmitting) return;
 
         const medicineId = Number(panel.querySelector('#batMedSelect')?.value);
-        const batchCode = panel.querySelector('#batCodeInput')?.value.trim();
-        const supplier = panel.querySelector('#batSupplierInput')?.value.trim();
-        const manufacturedAt = panel.querySelector('#batMfgInput')?.value || '';
-        const importedAt = panel.querySelector('#batImportDateInput')?.value || todayStr;
+        const batchNo = panel.querySelector('#batCodeInput')?.value.trim().toUpperCase();
+        const rawSup = panel.querySelector('#batSupplierSelect')?.value;
+        const supplierId = rawSup ? Number(rawSup) : null;
         const expiryDate = panel.querySelector('#batExpiryInput')?.value || '';
-        const initialQuantity = Number(panel.querySelector('#batQtyInput')?.value);
+        const qtyReceived = Number(panel.querySelector('#batQtyInput')?.value);
         const importPrice = Number(panel.querySelector('#batPriceInput')?.value || 0);
+        const reason = panel.querySelector('#batReasonInput')?.value.trim() || undefined;
 
-        if (!medicineId || !batchCode || !supplier || !expiryDate) {
-            if (errEl) errEl.textContent = 'Vui lòng nhập đầy đủ Thuốc, Mã lô, Nhà cung cấp và Hạn sử dụng.';
+        if (!medicineId || !batchNo || !expiryDate) {
+            if (errEl) errEl.textContent = 'Vui lòng nhập đầy đủ Thuốc, Số lô và Hạn sử dụng.';
             return;
         }
-        if (!Number.isInteger(initialQuantity) || initialQuantity <= 0) {
+        if (!Number.isInteger(qtyReceived) || qtyReceived <= 0) {
             if (errEl) errEl.textContent = 'Số lượng nhập phải là số nguyên lớn hơn 0.';
             return;
         }
-        if (expiryDate <= importedAt) {
-            if (errEl) errEl.textContent = 'Hạn sử dụng phải sau ngày nhập kho.';
-            return;
-        }
-        if (expiryDate <= todayStr) {
+        if (expiryDate < todayStr) {
             if (errEl) errEl.textContent = 'Không nhận lô thuốc đã hết hạn sử dụng.';
             return;
         }
@@ -275,17 +384,16 @@ function openImportBatchDrawer(triggerEl) {
         if (errEl) errEl.textContent = '';
 
         try {
-            const res = await api.post('/pharmacy/batches', {
+            const res = await api.post('/medicine-batches', {
                 medicineId,
-                batchCode,
-                supplier,
-                manufacturedAt,
-                importedAt,
+                supplierId,
+                batchNo,
                 expiryDate,
-                initialQuantity,
-                importPrice
+                qtyReceived,
+                importPrice,
+                reason
             });
-            Toast.success(res.message || 'Đã nhập lô thuốc mới.');
+            Toast.success(res.message || 'Đã nhập lô thuốc mới vào kho.');
             isSubmitting = false;
             closeDrawer();
             await loadBatches();
@@ -307,8 +415,8 @@ function renderShellAndFilters() {
     root.innerHTML = `
         <section class="bat-header">
             <div>
-                <h2>Quản lý Lô thuốc & Hạn sử dụng (FEFO)</h2>
-                <p class="text-muted" style="margin:0;font-size:var(--font-size-sm);">Lô có hạn sử dụng gần nhất (còn hạn & còn tồn) được ưu tiên xếp trước theo nguyên tắc FEFO.</p>
+                <h2>Quản lý Lô thuốc &amp; Hạn sử dụng (FEFO)</h2>
+                <p class="text-muted" style="margin:0;font-size:var(--font-size-sm);">Lô có hạn sử dụng gần nhất (còn hạn &amp; còn tồn) được ưu tiên xếp trước theo nguyên tắc FEFO.</p>
             </div>
             <button type="button" class="btn btn-primary" id="batImportBtn" style="min-height:44px;">
                 <i data-lucide="package-plus" style="width:16px;height:16px;"></i>
@@ -343,7 +451,7 @@ function renderShellAndFilters() {
             <div class="bat-filters">
                 <div class="form-group" style="margin:0;">
                     <label for="batSearchInput" class="form-label">Tìm kiếm</label>
-                    <input type="text" id="batSearchInput" class="form-input" placeholder="Mã lô, tên thuốc, nhà cung cấp...">
+                    <input type="text" id="batSearchInput" class="form-input" placeholder="Số lô, tên thuốc, nhà cung cấp...">
                 </div>
                 <div class="form-group" style="margin:0;">
                     <label for="batMedicineFilter" class="form-label">Thuốc</label>
@@ -385,47 +493,50 @@ function renderShellAndFilters() {
         emptyDescription: 'Thử thay đổi bộ lọc hoặc nhập lô thuốc mới.',
         columns: [
             {
-                key: 'batchCode',
-                label: 'Mã lô',
+                key: 'batchNo',
+                label: 'Số lô',
                 render: (_v, row) => `
-                    <strong>${escapeHtml(row.batchCode)}</strong>
-                    ${row.status !== 'expired' && row.quantity > 0 && batchesState[0]?.id === row.id ? '<div><span class="badge badge-info">Ưu tiên FEFO</span></div>' : ''}
+                    <strong>${escapeHtml(row.batchNo)}</strong>
+                    ${row.status !== 'expired' && row.qtyRemaining > 0 && batchesState[0]?.id === row.id ? '<div><span class="badge badge-info">Ưu tiên FEFO</span></div>' : ''}
                 `
             },
             {
                 key: 'medicineName',
                 label: 'Tên thuốc & NCC',
-                render: (_v, row) => `<strong>${escapeHtml(row.medicineName)}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(row.supplier)}</div>`
+                render: (_v, row) => `<strong>${escapeHtml(row.medicineName || '—')}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(row.supplierName || 'Chưa rõ NCC')}</div>`
             },
             {
-                key: 'importedAt',
-                label: 'NSX / Ngày nhập',
-                render: (_v, row) => `<div>Nhập: ${escapeHtml(formatDate(row.importedAt))}</div><div class="text-muted" style="font-size:11px;">NSX: ${escapeHtml(formatDate(row.manufacturedAt))}</div>`
+                key: 'receivedAt',
+                label: 'Ngày nhập kho',
+                render: (val) => escapeHtml(formatDate(val))
             },
             {
                 key: 'expiryDate',
                 label: 'Hạn sử dụng',
-                render: (_v, row) => `<strong>${escapeHtml(formatDate(row.expiryDate))}</strong>`
+                render: (_v, row) => `
+                    <strong>${escapeHtml(formatDate(row.expiryDate))}</strong>
+                    <div class="text-muted" style="font-size:11px;">${row.daysLeft >= 0 ? `Còn ${row.daysLeft} ngày` : `Quá ${Math.abs(row.daysLeft)} ngày`}</div>
+                `
             },
             {
-                key: 'quantity',
+                key: 'qtyRemaining',
                 label: 'SL Nhập / Còn lại',
-                render: (_v, row) => `<div>Nhập: ${row.initialQuantity} ${escapeHtml(row.unit)}</div><div>Còn: <strong>${row.quantity}</strong></div>`
+                render: (_v, row) => `<div>Nhập: ${row.qtyReceived} ${escapeHtml(row.baseUnitName || 'Viên')}</div><div>Còn: <strong>${row.qtyRemaining}</strong></div>`
             },
             {
                 key: 'importPrice',
                 label: 'Giá nhập',
-                render: (_v, row) => escapeHtml(formatCurrency(row.importPrice || 0))
+                render: (val) => escapeHtml(formatCurrency(Number(val || 0)))
             },
             {
                 key: 'status',
                 label: 'Trạng thái',
-                render: (_v, row) => renderStatusBadge(row.status, { customMap: BATCH_STATUS_MAP })
+                render: (val) => renderStatusBadge(val, { customMap: BATCH_STATUS_MAP })
             },
             {
                 key: 'actions',
                 label: 'Thao tác',
-                render: (_v, row) => `<button type="button" class="btn btn-sm btn-outline bat-btn-detail" data-bat-id="${row.id}" style="white-space:nowrap;">Chi tiết</button>`
+                render: (_v, row) => `<button type="button" class="btn btn-sm btn-outline bat-btn-detail" data-bat-id="${row.id}" style="white-space:nowrap;">Chi tiết / Sổ kho</button>`
             }
         ]
     });
@@ -450,12 +561,12 @@ function renderShellAndFilters() {
     document.getElementById('batImportBtn')?.addEventListener('click', (e) => openImportBatchDrawer(e.currentTarget));
     document.getElementById('batSearchInput')?.addEventListener('input', (e) => { filterState.q = e.target.value; loadBatches(); });
     document.getElementById('batMedicineFilter')?.addEventListener('change', (e) => { filterState.medicineId = e.target.value; loadBatches(); });
-    document.getElementById('batSupplierFilter')?.addEventListener('change', (e) => { filterState.supplier = e.target.value; loadBatches(); });
+    document.getElementById('batSupplierFilter')?.addEventListener('change', (e) => { filterState.supplierId = e.target.value; loadBatches(); });
     document.getElementById('batStatusFilter')?.addEventListener('change', (e) => { filterState.status = e.target.value; loadBatches(); });
     document.getElementById('batClearFiltersBtn')?.addEventListener('click', () => {
         filterState.q = '';
         filterState.medicineId = 'all';
-        filterState.supplier = 'all';
+        filterState.supplierId = 'all';
         filterState.status = 'all';
         document.getElementById('batSearchInput').value = '';
         document.getElementById('batMedicineFilter').value = 'all';
@@ -476,38 +587,42 @@ function updateSummary() {
     document.getElementById('batSumOos').textContent = String(s.outOfStockCount ?? 0);
 }
 
+async function loadRefs() {
+    const [medRes, supRes] = await Promise.all([
+        api.get('/medicines?limit=200').catch(() => ({ data: [] })),
+        api.get('/suppliers').catch(() => ({ data: [] }))
+    ]);
+    medicinesOptions = Array.isArray(medRes?.data) ? medRes.data : [];
+    suppliersOptions = Array.isArray(supRes?.data) ? supRes.data : [];
+
+    const medSel = document.getElementById('batMedicineFilter');
+    if (medSel) {
+        medSel.innerHTML = [
+            '<option value="all">Tất cả thuốc</option>',
+            ...medicinesOptions.map(m => `<option value="${m.id}">${escapeHtml(m.code)} • ${escapeHtml(m.name)}</option>`)
+        ].join('');
+    }
+    const supSel = document.getElementById('batSupplierFilter');
+    if (supSel) {
+        supSel.innerHTML = [
+            '<option value="all">Tất cả nhà cung cấp</option>',
+            ...suppliersOptions.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`)
+        ].join('');
+    }
+}
+
 async function loadBatches() {
+    dataTableInstance?.setLoading?.(true);
     try {
         const params = new URLSearchParams();
         if (filterState.q.trim()) params.set('q', filterState.q.trim());
         if (filterState.medicineId !== 'all') params.set('medicineId', filterState.medicineId);
-        if (filterState.supplier !== 'all') params.set('supplier', filterState.supplier);
+        if (filterState.supplierId !== 'all') params.set('supplierId', filterState.supplierId);
         if (filterState.status !== 'all') params.set('status', filterState.status);
 
-        const res = await api.get(`/pharmacy/batches?${params.toString()}`);
-        batchesState = Array.isArray(res.data) ? res.data : [];
-        summaryState = res.summary || {};
-
-        if (Array.isArray(res.medicines) && !medicinesOptions.length) {
-            medicinesOptions = res.medicines;
-            const medSel = document.getElementById('batMedicineFilter');
-            if (medSel) {
-                medSel.innerHTML = [
-                    '<option value="all">Tất cả thuốc</option>',
-                    ...medicinesOptions.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
-                ].join('');
-            }
-        }
-        if (Array.isArray(res.suppliers)) {
-            suppliersOptions = res.suppliers;
-            const supSel = document.getElementById('batSupplierFilter');
-            if (supSel && supSel.options.length <= 1) {
-                supSel.innerHTML = [
-                    '<option value="all">Tất cả nhà cung cấp</option>',
-                    ...suppliersOptions.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
-                ].join('');
-            }
-        }
+        const res = await api.get(`/medicine-batches?${params.toString()}`);
+        batchesState = Array.isArray(res?.data) ? res.data : [];
+        summaryState = res?.summary || {};
 
         updateSummary();
         dataTableInstance?.setData(batchesState);
@@ -523,14 +638,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const shell = initStaffShell({ allowedRoles: ['pharmacist'], activePage: 'pharmacy-batches' });
+    const shell = await initStaffShell({ allowedRoles: ['pharmacist', 'admin'], activePage: 'pharmacy-batches' });
     if (!shell) return;
     const root = document.getElementById('pharmacyBatchesRoot');
     if (root) renderSkeleton(root, 4);
 
     try {
         renderShellAndFilters();
-        await loadBatches();
+        await Promise.all([loadRefs(), loadBatches()]);
     } catch (err) {
         if (root) {
             renderErrorState(root, {

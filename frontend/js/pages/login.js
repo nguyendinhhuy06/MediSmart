@@ -3,8 +3,15 @@
  * Xử lý xác thực đăng nhập, kiểm tra dữ liệu đầu vào (email/SĐT), điều hướng theo vai trò
  */
 
-import { login, logout, getUser, isLoggedIn, ROLE_DASHBOARDS } from '../auth.js';
-import { api } from '../api.js';
+import {
+    login,
+    logout,
+    changePassword,
+    getUser,
+    isLoggedIn,
+    isDevEnvironment,
+    ROLE_DASHBOARDS
+} from '../auth.js';
 import { Toast } from '../components/toast.js';
 import { refreshIcons } from '../app.js';
 
@@ -21,6 +28,16 @@ export function initLogin() {
     const loginBtn = document.getElementById('loginBtn');
 
     if (!loginForm) return;
+
+    const btnTextEl = loginBtn?.querySelector('.btn-text') || loginBtn;
+    const defaultBtnLabel = btnTextEl ? btnTextEl.textContent.trim() || 'Đăng nhập' : 'Đăng nhập';
+
+    // Reset trạng thái nút khi trình duyệt khôi phục trang từ Back/Forward Cache (bfcache)
+    const resetLoginButton = () => {
+        if (loginBtn) loginBtn.disabled = false;
+        if (btnTextEl) btnTextEl.textContent = defaultBtnLabel;
+    };
+    window.addEventListener('pageshow', resetLoginButton);
 
     // Nếu người dùng reload hoặc bị chặn về login khi chưa đổi mật khẩu tạm -> ép mở modal đổi mật khẩu
     const sessionUser = getUser();
@@ -60,7 +77,10 @@ export function initLogin() {
     function showFieldError(input, errorEl, message) {
         if (input) input.classList.add('error');
         if (errorEl) {
-            errorEl.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
+            errorEl.innerHTML = '<i data-lucide="alert-circle"></i>';
+            const span = document.createElement('span');
+            span.textContent = String(message || '');
+            errorEl.appendChild(span);
             refreshIcons(errorEl);
         }
     }
@@ -70,6 +90,16 @@ export function initLogin() {
     }
     if (passwordInput) {
         passwordInput.addEventListener('input', () => clearFieldError(passwordInput, passwordError));
+    }
+
+    // Chỉ hiển thị hộp tài khoản Demo trên môi trường dev (localhost / 127.0.0.1)
+    const demoBox = document.getElementById('devDemoAccountsBox');
+    if (demoBox) {
+        if (isDevEnvironment()) {
+            demoBox.style.display = '';
+        } else {
+            demoBox.remove();
+        }
     }
 
     // Hỗ trợ điền nhanh tài khoản Demo khi người dùng click vào thẻ mẫu
@@ -169,12 +199,11 @@ export function initLogin() {
             }
 
             setTimeout(() => {
-                window.location.href = redirectMap[role] || '../admin/dashboard.html';
-            }, 750);
+                window.location.replace(redirectMap[role] || '../admin/dashboard.html');
+            }, 400);
 
         } catch (err) {
-            loginBtn.disabled = false;
-            btnText.innerHTML = originalText;
+            resetLoginButton();
 
             const errMsg = err.message || 'Tài khoản hoặc mật khẩu không chính xác.';
             showFieldError(passwordInput, passwordError, errMsg);
@@ -251,8 +280,8 @@ function openMustChangePasswordModal(currentTempPassword, onDone) {
         errEl.textContent = '';
 
         try {
-            await api.patch('/auth/password', {
-                currentPassword: currentPwd,
+            await changePassword({
+                oldPassword: currentPwd,
                 newPassword,
                 confirmPassword
             });

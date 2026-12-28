@@ -8,6 +8,7 @@ import * as doctorModel from './doctorModel.js';
 import * as userModel from '../users/userModel.js';
 import * as specialtyModel from '../specialties/specialtyModel.js';
 import * as auditLogModel from '../logs/auditLogModel.js';
+import * as notificationModel from '../notifications/notificationModel.js';
 import { toMinutes } from './doctorValidators.js';
 
 const formatDoctor = (row) => ({
@@ -426,4 +427,148 @@ export const deleteDoctorException = async (doctorId, exceptionId, { adminUserId
         detail: { doctorId },
         ipAddress: ip
     });
+};
+
+/**
+ * Admin đồng bộ toàn bộ lịch làm việc theo tuần của bác sĩ trong 1 transaction (PUT /api/doctors/:id/schedules)
+ */
+export const syncDoctorSchedules = async (doctorId, data, { adminUserId, ip }) => {
+    const doctor = await ensureDoctorExists(doctorId);
+    const nextSlotMinutes =
+        data.defaultSlotMinutes !== undefined
+            ? Number(data.defaultSlotMinutes)
+            : doctor.default_slot_minutes;
+
+    const normalized = (data.schedules || []).map((item) => ({
+        weekday: Number(item.weekday),
+        startTime: item.startTime.trim(),
+        endTime: item.endTime.trim(),
+        slotMinutes:
+            item.slotMinutes !== undefined ? Number(item.slotMinutes) : nextSlotMinutes,
+        isActive: item.isActive !== undefined ? Boolean(item.isActive) : true
+    }));
+
+    await runInTransaction(async (connection) => {
+        if (data.defaultSlotMinutes !== undefined) {
+            await doctorModel.updateById(connection, doctorId, {
+                defaultSlotMinutes: nextSlotMinutes
+            });
+        }
+        await doctorModel.replaceSchedules(connection, doctorId, normalized);
+        await auditLogModel.create(connection, {
+            userId: adminUserId,
+            action: 'sync_doctor_schedules',
+            entityType: 'doctor',
+            entityId: doctorId,
+            detail: { defaultSlotMinutes: nextSlotMinutes, scheduleCount: normalized.length },
+            ipAddress: ip
+        });
+    });
+
+    const schedules = await doctorModel.listSchedulesByDoctorId(doctorId, { includeInactive: true });
+    return {
+        doctorId,
+        defaultSlotMinutes: nextSlotMinutes,
+        schedules: schedules.map(formatSchedule)
+    };
+};
+
+const getIsoWeekdayFromYmd = (ymd) => {
+    const [y, m, d] = String(ymd).split('-').map(Number);
+    const jsDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=Sun..6=Sat
+    return jsDay === 0 ? 7 : jsDay;
+};
+
+/**
+ * Admin kiểm tra danh sách lịch hẹn pending/confirmed tương lai bị ảnh hưởng (GET /api/doctors/:id/affected-appointments)
+ */
+export const listAffectedAppointments = async (
+    doctorId,
+    { startDate = null, endDate = null, checkSchedule = false } = {}
+) => {
+    await ensureDoctorExists(doctorId);
+    const rows = await doctorModel.findUpcomingPendingOrConfirmedAppointments(doctorId, {
+        startDate,
+        endDate
+    });
+
+    let affected = rows;
+    if (checkSchedule) {
+        const activeSchedules = await doctorModel.listSchedulesByDoctorId(doctorId, {
+            includeInactive: false
+        });
+        affected = rows.filter((appt) => {
+            const isoWd = getIsoWeekdayFromYmd(appt.appointment_date);
+            const apptStart = toMinutes(appt.start_time);
+            const apptEnd = appt.end_time ? toMinutes(appt.end_time) : apptStart + 1;
+            const covered = activeSchedules.some(
+                (s) =>
+                    Number(s.weekday) === isoWd &&
+                    toMinutes(s.start_time) <= apptStart &&
+                    toMinutes(s.end_time) >= apptEnd
+            );
+            return !covered;
+        });
+    }
+
+    return affected.map((row) => ({
+        id: row.id,
+        code: row.appointment_code,
+        patientId: row.patient_id,
+        patientName: row.patient_name,
+        patientPhone: row.patient_phone,
+        date: row.appointment_date,
+        time: row.start_time,
+        endTime: row.end_time,
+        status: row.status
+    }));
+};
+
+/**
+ * Admin gửi thông báo cần đổi giờ cho các lịch hẹn bị ảnh hưởng (KHÔNG tự hủy lịch)
+ */
+export const notifyRescheduleAppointments = async (doctorId, data, { adminUserId, ip }) => {
+    const doctor = await ensureDoctorExists(doctorId);
+    const appointmentIds = [...new Set(data.appointmentIds.map((id) => Number(id)))];
+    const reason =
+        toNullableTrimmed(data.reason) || 'Lịch làm việc của bác sĩ vừa được điều chỉnh';
+
+    const appointments = await doctorModel.findAppointmentsForRescheduleNotice(
+        doctorId,
+        appointmentIds
+    );
+
+    let notifiedCount = 0;
+    await runInTransaction(async (connection) => {
+        for (const appt of appointments) {
+            if (appt.patient_user_id) {
+                await notificationModel.create(connection, {
+                    userId: appt.patient_user_id,
+                    channel: 'web',
+                    type: 'appointment_reschedule_needed',
+                    title: `Lịch hẹn ${appt.appointment_code} cần đổi giờ`,
+                    body: `Lịch khám ngày ${appt.appointment_date} lúc ${appt.start_time} với ${doctor.display_name} cần điều chỉnh (${reason}). Vui lòng liên hệ phòng khám hoặc chọn khung giờ mới.`
+                });
+                notifiedCount += 1;
+            }
+        }
+
+        await auditLogModel.create(connection, {
+            userId: adminUserId,
+            action: 'notify_reschedule_appointments',
+            entityType: 'doctor',
+            entityId: doctorId,
+            detail: {
+                appointmentIds: appointments.map((a) => a.id),
+                notifiedCount,
+                reason
+            },
+            ipAddress: ip
+        });
+    });
+
+    return {
+        matchedAppointments: appointments.length,
+        notifiedCount
+    };
 };

@@ -100,8 +100,9 @@ export async function loadStaffNotifications() {
     const listEl = document.getElementById('staffNotifItems');
     try {
         const res = await api.get('/notifications');
-        const items = res?.data || [];
-        const unread = Number(res?.unreadCount ?? items.filter((n) => !n.isRead).length);
+        const payload = res?.data;
+        const items = Array.isArray(payload?.items) ? payload.items : (Array.isArray(payload) ? payload : []);
+        const unread = Number(payload?.unreadCount ?? res?.unreadCount ?? items.filter((n) => !n.isRead).length);
         if (badgeEl) {
             badgeEl.textContent = String(unread);
             badgeEl.style.display = unread > 0 ? 'inline-flex' : 'none';
@@ -110,10 +111,10 @@ export async function loadStaffNotifications() {
             if (!items.length) {
                 listEl.innerHTML = `<p style="font-size: 13px; color: var(--text-secondary); margin: 8px 0;">Chưa có thông báo mới.</p>`;
             } else {
-                listEl.innerHTML = items.slice(0, 6).map((n) => `
-                    <div style="padding: 8px 4px; border-bottom: 1px solid var(--border-light); font-size: 13px;">
+                listEl.innerHTML = items.slice(0, 8).map((n) => `
+                    <div style="padding: 8px 4px; border-bottom: 1px solid var(--border-light); font-size: 13px; ${n.isRead ? '' : 'background: var(--primary-50);'}">
                         <div style="font-weight: ${n.isRead ? '500' : '600'}; color: var(--text-primary);">${escapeHtml(n.title || 'Thông báo')}</div>
-                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">${escapeHtml(n.message || '')}</div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">${escapeHtml(n.body || n.message || '')}</div>
                     </div>
                 `).join('');
             }
@@ -139,8 +140,8 @@ const STAFF_USER_MENU_LINKS = {
     ]
 };
 
-export function initStaffShell({ allowedRoles = [], activePage = '' } = {}) {
-    if (!requireAuth(allowedRoles)) {
+export async function initStaffShell({ allowedRoles = [], activePage = '' } = {}) {
+    if (!(await requireAuth(allowedRoles))) {
         return false;
     }
 
@@ -158,6 +159,13 @@ export function initStaffShell({ allowedRoles = [], activePage = '' } = {}) {
         links: STAFF_USER_MENU_LINKS[currentUser.role] || [],
         logoutClass: 'btn-staff-logout'
     });
+
+    // Heartbeat báo lễ tân đang trực chat online (Bước 11)
+    if (currentUser.role === 'receptionist') {
+        const sendHb = () => api.post('/ai/staff/heartbeat', {}).catch(() => {});
+        sendHb();
+        setInterval(sendHb, 60000);
+    }
     markActiveStaffNav(activePage);
     initStaffNotifications();
 

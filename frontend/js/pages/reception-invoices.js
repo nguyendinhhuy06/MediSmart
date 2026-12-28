@@ -1,6 +1,7 @@
 /**
- * MediSmart - Trang Hóa đơn & Thu phí (Lễ tân / Thu ngân)
- * Sử dụng Mock Data tập trung qua api.js (/invoices, /invoices/:id/payments, /services, /patients, /appointments).
+ * MediSmart - Trang Hóa đơn & Thu phí (Lễ tân / Thu ngân / Admin)
+ * Nối BE thật: GET/POST /api/invoices, GET /api/invoices/:id,
+ * POST /api/invoices/:id/payments, POST /api/invoices/:id/adjustments.
  */
 
 import { initStaffShell } from './staff-shell.js';
@@ -8,26 +9,36 @@ import { api } from '../api.js';
 import { refreshIcons } from '../app.js';
 import { DataTable } from '../components/data-table.js';
 import { MoneyInput } from '../components/money-input.js';
+import { promptReason } from '../components/reason-dialog.js';
 import { renderStatusBadge } from '../components/status-badge.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { Toast } from '../components/toast.js';
-import { INVOICE_STATUSES } from '../utils/constants.js';
 import { escapeHtml, formatCurrency, formatDate } from '../utils/helpers.js';
 
-const INVOICE_STATUS_MAP = Object.fromEntries(
-    Object.entries(INVOICE_STATUSES).map(([k, v]) => [k, { label: v.label, variant: v.color === 'secondary' ? 'neutral' : v.color }])
-);
+const INVOICE_STATUS_MAP = {
+    unpaid: { label: 'Chưa thanh toán', variant: 'warning' },
+    partial: { label: 'Thanh toán một phần', variant: 'info' },
+    paid: { label: 'Đã thanh toán', variant: 'success' },
+    cancelled: { label: 'Đã hủy', variant: 'neutral' },
+    refunded: { label: 'Đã hoàn tiền', variant: 'danger' }
+};
 
 const METHOD_LABEL = {
     cash: 'Tiền mặt',
-    transfer: 'Chuyển khoản'
+    bank_transfer: 'Chuyển khoản'
+};
+
+const ADJ_TYPE_LABEL = {
+    cancel: 'Hủy hóa đơn',
+    refund: 'Hoàn tiền',
+    discount: 'Giảm giá bổ sung',
+    correction: 'Điều chỉnh đối soát'
 };
 
 let invoicesState = [];
-let summaryState = {};
 let servicesCache = [];
+let medicinesCache = [];
 let patientsCache = [];
-let appointmentsCache = [];
 let dataTableInstance = null;
 let isSubmittingCreate = false;
 let isSubmittingPayment = false;
@@ -36,8 +47,7 @@ let activeOverlayTrigger = null;
 const filterState = {
     q: '',
     date: '',
-    status: 'all',
-    method: 'all'
+    status: 'all'
 };
 
 function formatVnDateTime(isoStr) {
@@ -59,7 +69,7 @@ function formatVnDateTime(isoStr) {
 
 function getMethodsSummary(payments = []) {
     if (!Array.isArray(payments) || payments.length === 0) return 'Chưa có';
-    const uniq = Array.from(new Set(payments.map(p => METHOD_LABEL[p.method] || p.method)));
+    const uniq = Array.from(new Set(payments.map((p) => METHOD_LABEL[p.method] || p.method)));
     return uniq.join(', ');
 }
 
@@ -81,9 +91,10 @@ function renderPrintArea(inv) {
     const printEl = document.getElementById('invoicePrintArea');
     if (!printEl || !inv) return;
 
-    const latestPayment = Array.isArray(inv.payments) && inv.payments.length > 0
-        ? inv.payments[inv.payments.length - 1]
-        : null;
+    const latestPayment =
+        Array.isArray(inv.payments) && inv.payments.length > 0
+            ? inv.payments[inv.payments.length - 1]
+            : null;
 
     printEl.innerHTML = `
         <div class="inv-print-header">
@@ -97,7 +108,7 @@ function renderPrintArea(inv) {
             </div>
             <div style="text-align:right;">
                 <div style="font-size:18px;font-weight:700;">HÓA ĐƠN THU PHÍ</div>
-                <div>Mã hóa đơn: <strong>${escapeHtml(inv.code)}</strong></div>
+                <div>Mã hóa đơn: <strong>${escapeHtml(inv.invoiceCode || `HD-${inv.id}`)}</strong></div>
                 <div>Ngày lập: ${escapeHtml(formatVnDateTime(inv.createdAt))}</div>
             </div>
         </div>
@@ -109,7 +120,7 @@ function renderPrintArea(inv) {
                 <div><strong>Số điện thoại:</strong> ${escapeHtml(inv.patientPhone || '—')}</div>
             </div>
             <div>
-                <div><strong>Lịch khám liên quan:</strong> ${escapeHtml(inv.appointmentCode || 'Không có')}</div>
+                <div><strong>Hồ sơ khám:</strong> ${inv.recordId ? `BA-${escapeHtml(String(inv.recordId))}` : 'Lập lẻ'}</div>
                 <div><strong>Nhân viên lập:</strong> ${escapeHtml(inv.createdByName || '—')}</div>
                 <div><strong>Trạng thái:</strong> ${escapeHtml(INVOICE_STATUS_MAP[inv.status]?.label || inv.status)}</div>
             </div>
@@ -119,26 +130,42 @@ function renderPrintArea(inv) {
             <thead>
                 <tr>
                     <th style="width:44px;">STT</th>
-                    <th>Dịch vụ / Khoản phí</th>
+                    <th>Dịch vụ / Thuốc</th>
                     <th style="text-align:right;">Đơn giá</th>
                     <th style="text-align:center;width:64px;">SL</th>
                     <th style="text-align:right;">Thành tiền</th>
                 </tr>
             </thead>
             <tbody>
-                ${(inv.items || []).map((it, idx) => `
+                ${(inv.items || [])
+                    .map(
+                        (it, idx) => `
                     <tr>
                         <td>${idx + 1}</td>
-                        <td>${escapeHtml(it.name)}</td>
-                        <td style="text-align:right;">${escapeHtml(formatCurrency(it.unitPrice ?? it.price ?? 0))}</td>
+                        <td>${escapeHtml(it.description || '—')}</td>
+                        <td style="text-align:right;">${escapeHtml(formatCurrency(it.unitPrice || 0))}</td>
                         <td style="text-align:center;">${escapeHtml(String(it.quantity || 1))}</td>
-                        <td style="text-align:right;"><strong>${escapeHtml(formatCurrency(it.amount || 0))}</strong></td>
+                        <td style="text-align:right;"><strong>${escapeHtml(formatCurrency(it.lineTotal || 0))}</strong></td>
                     </tr>
-                `).join('')}
+                `
+                    )
+                    .join('')}
             </tbody>
         </table>
 
         <table class="inv-print-totals">
+            <tr>
+                <td>Tạm tính:</td>
+                <td style="text-align:right;">${escapeHtml(formatCurrency(inv.subtotal || 0))}</td>
+            </tr>
+            ${
+                Number(inv.discount || 0) > 0
+                    ? `<tr>
+                <td>Giảm giá:</td>
+                <td style="text-align:right;">-${escapeHtml(formatCurrency(inv.discount || 0))}</td>
+            </tr>`
+                    : ''
+            }
             <tr>
                 <td>Tổng tiền:</td>
                 <td style="text-align:right;"><strong>${escapeHtml(formatCurrency(inv.total || 0))}</strong></td>
@@ -156,7 +183,7 @@ function renderPrintArea(inv) {
                 <td style="text-align:right;">${escapeHtml(getMethodsSummary(inv.payments))}</td>
             </tr>
             <tr>
-                <td>Ngày thanh toán:</td>
+                <td>Ngày thanh toán gần nhất:</td>
                 <td style="text-align:right;">${escapeHtml(latestPayment ? formatVnDateTime(latestPayment.paidAt) : 'Chưa thanh toán')}</td>
             </tr>
         </table>
@@ -174,12 +201,21 @@ function renderPrintArea(inv) {
     `;
 }
 
-function handlePrintInvoice(inv) {
-    renderPrintArea(inv);
-    window.print();
+async function handlePrintInvoice(invoiceId) {
+    try {
+        const res = await api.get(`/invoices/${invoiceId}`);
+        if (!res?.data) {
+            Toast.error('Không tải được chi tiết hóa đơn để in.');
+            return;
+        }
+        renderPrintArea(res.data);
+        window.print();
+    } catch (err) {
+        Toast.error(err?.message || 'Không thể tải dữ liệu in hóa đơn.');
+    }
 }
 
-function openDetailDrawer(inv, triggerEl) {
+async function openDetailDrawer(invoiceId, triggerEl) {
     closeOverlays();
     activeOverlayTrigger = triggerEl || document.activeElement;
 
@@ -194,12 +230,58 @@ function openDetailDrawer(inv, triggerEl) {
     panel.setAttribute('aria-modal', 'true');
     panel.setAttribute('aria-labelledby', 'invDetailDrawerTitle');
 
-    const canPay = inv.status === 'unpaid' || inv.status === 'partially_paid';
+    panel.innerHTML = `
+        <div class="admin-drawer-header">
+            <div>
+                <h3 class="admin-drawer-title" id="invDetailDrawerTitle">Chi tiết hóa đơn</h3>
+                <p class="admin-drawer-subtitle">Đang tải thông tin hóa đơn...</p>
+            </div>
+            <button type="button" class="btn-icon" id="invDetailCloseBtn" aria-label="Đóng chi tiết hóa đơn">
+                <i data-lucide="x" style="width:18px;height:18px;"></i>
+            </button>
+        </div>
+        <div class="admin-drawer-body" id="invDetailBody"></div>
+    `;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(panel);
+    refreshIcons();
+
+    backdrop.addEventListener('click', closeOverlays);
+    panel.querySelector('#invDetailCloseBtn')?.addEventListener('click', closeOverlays);
+
+    const bodyEl = panel.querySelector('#invDetailBody');
+    if (bodyEl) renderSkeleton(bodyEl, 4);
+
+    let inv;
+    try {
+        const res = await api.get(`/invoices/${invoiceId}`);
+        inv = res?.data;
+        if (!inv) throw new Error('Không tìm thấy hóa đơn.');
+    } catch (err) {
+        if (bodyEl) {
+            renderErrorState(bodyEl, {
+                message: err?.message || 'Không thể tải chi tiết hóa đơn.',
+                onRetry: () => openDetailDrawer(invoiceId, activeOverlayTrigger)
+            });
+        }
+        return;
+    }
+
+    renderDetailDrawerContent(panel, inv);
+}
+
+function renderDetailDrawerContent(panel, inv) {
+    const canPay = (inv.status === 'unpaid' || inv.status === 'partial') && Number(inv.remainingAmount || 0) > 0;
+    const canCancel = inv.status === 'unpaid' && Number(inv.paidAmount || 0) === 0;
+    const canRefund = !['cancelled', 'refunded'].includes(inv.status) && Number(inv.paidAmount || 0) > Number(inv.refundedAmount || 0);
+    const canExtraDiscount = inv.status === 'unpaid' || inv.status === 'partial';
+    const adjustments = Array.isArray(inv.adjustments) ? inv.adjustments : [];
 
     panel.innerHTML = `
         <div class="admin-drawer-header">
             <div>
-                <h3 class="admin-drawer-title" id="invDetailDrawerTitle">Chi tiết hóa đơn ${escapeHtml(inv.code)}</h3>
+                <h3 class="admin-drawer-title" id="invDetailDrawerTitle">Chi tiết hóa đơn ${escapeHtml(inv.invoiceCode || `HD-${inv.id}`)}</h3>
                 <p class="admin-drawer-subtitle">Lập lúc ${escapeHtml(formatVnDateTime(inv.createdAt))} bởi ${escapeHtml(inv.createdByName || '—')}</p>
             </div>
             <button type="button" class="btn-icon" id="invDetailCloseBtn" aria-label="Đóng chi tiết hóa đơn">
@@ -217,91 +299,225 @@ function openDetailDrawer(inv, triggerEl) {
                 <span class="text-muted">Mã bệnh nhân:</span><strong>${escapeHtml(inv.patientCode || '—')}</strong>
                 <span class="text-muted">Tên bệnh nhân:</span><strong>${escapeHtml(inv.patientName || '—')}</strong>
                 <span class="text-muted">Điện thoại:</span><span>${escapeHtml(inv.patientPhone || '—')}</span>
-                <span class="text-muted">Lịch khám:</span><span>${escapeHtml(inv.appointmentCode || 'Không gắn lịch')}</span>
+                <span class="text-muted">Hồ sơ khám:</span><span>${inv.recordId ? `BA-${escapeHtml(String(inv.recordId))}` : 'Lập lẻ'}</span>
                 <span class="text-muted">Nhân viên lập:</span><span>${escapeHtml(inv.createdByName || '—')}</span>
             </div>
 
             <div>
-                <h4 style="margin:0 0 var(--space-2);font-size:var(--font-size-base);">Danh sách dịch vụ & khoản phí</h4>
+                <h4 style="margin:0 0 var(--space-2);font-size:var(--font-size-base);">Danh sách dịch vụ &amp; thuốc (${(inv.items || []).length})</h4>
                 <div style="border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;">
                     <table class="table" style="width:100%;margin:0;">
                         <thead>
                             <tr>
-                                <th>Tên dịch vụ</th>
+                                <th>Nội dung</th>
                                 <th style="text-align:right;">Đơn giá</th>
                                 <th style="text-align:center;">SL</th>
                                 <th style="text-align:right;">Thành tiền</th>
                             </tr>
                         </thead>
                         <tbody>
-                            ${(inv.items || []).map(it => `
+                            ${(inv.items || [])
+                                .map(
+                                    (it) => `
                                 <tr>
-                                    <td>${escapeHtml(it.name)}</td>
-                                    <td style="text-align:right;">${escapeHtml(formatCurrency(it.unitPrice ?? it.price ?? 0))}</td>
+                                    <td>
+                                        <div>${escapeHtml(it.description || '—')}</div>
+                                        <div class="text-muted" style="font-size:11px;">${it.itemType === 'medicine' ? 'Thuốc' : 'Dịch vụ'}</div>
+                                    </td>
+                                    <td style="text-align:right;">${escapeHtml(formatCurrency(it.unitPrice || 0))}</td>
                                     <td style="text-align:center;">${escapeHtml(String(it.quantity || 1))}</td>
-                                    <td style="text-align:right;"><strong>${escapeHtml(formatCurrency(it.amount || 0))}</strong></td>
+                                    <td style="text-align:right;"><strong>${escapeHtml(formatCurrency(it.lineTotal || 0))}</strong></td>
                                 </tr>
-                            `).join('')}
+                            `
+                                )
+                                .join('')}
                         </tbody>
                     </table>
                 </div>
             </div>
 
             <div style="background:var(--primary-50);border:1px solid var(--primary-light);border-radius:var(--radius-md);padding:var(--space-3);display:flex;flex-direction:column;gap:6px;font-size:var(--font-size-sm);">
+                <div style="display:flex;justify-content:space-between;"><span>Tạm tính:</span><span>${escapeHtml(formatCurrency(inv.subtotal || 0))}</span></div>
+                <div style="display:flex;justify-content:space-between;"><span>Giảm giá:</span><span>-${escapeHtml(formatCurrency(inv.discount || 0))}</span></div>
                 <div style="display:flex;justify-content:space-between;"><span>Tổng tiền hóa đơn:</span><strong>${escapeHtml(formatCurrency(inv.total || 0))}</strong></div>
                 <div style="display:flex;justify-content:space-between;"><span>Đã thanh toán:</span><strong style="color:var(--success);">${escapeHtml(formatCurrency(inv.paidAmount || 0))}</strong></div>
+                ${
+                    Number(inv.refundedAmount || 0) > 0
+                        ? `<div style="display:flex;justify-content:space-between;"><span>Đã hoàn tiền:</span><strong style="color:var(--warning);">${escapeHtml(formatCurrency(inv.refundedAmount || 0))}</strong></div>`
+                        : ''
+                }
                 <div style="display:flex;justify-content:space-between;"><span>Còn nợ:</span><strong style="color:var(--danger);">${escapeHtml(formatCurrency(inv.remainingAmount || 0))}</strong></div>
             </div>
 
             <div>
                 <h4 style="margin:0 0 var(--space-2);font-size:var(--font-size-base);">Lịch sử thanh toán (${(inv.payments || []).length} lần)</h4>
-                ${(inv.payments && inv.payments.length > 0)
-                    ? `<div style="display:flex;flex-direction:column;gap:var(--space-2);">
-                        ${inv.payments.map((p, idx) => `
+                ${
+                    inv.payments && inv.payments.length > 0
+                        ? `<div style="display:flex;flex-direction:column;gap:var(--space-2);">
+                        ${inv.payments
+                            .map(
+                                (p, idx) => `
                             <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);font-size:var(--font-size-sm);">
                                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                                     <strong>Lần ${idx + 1}: ${escapeHtml(formatCurrency(p.amount))}</strong>
                                     <span class="badge badge-info">${escapeHtml(METHOD_LABEL[p.method] || p.method)}</span>
                                 </div>
                                 <div class="text-muted" style="font-size:var(--font-size-xs);margin-top:4px;">
-                                    ${escapeHtml(formatVnDateTime(p.paidAt))} • Thu ngân: ${escapeHtml(p.staffName || '—')}
+                                    ${escapeHtml(formatVnDateTime(p.paidAt))} • Thu ngân: ${escapeHtml(p.receivedByName || '—')}
                                 </div>
-                                ${p.note ? `<div style="margin-top:4px;">${escapeHtml(p.note)}</div>` : ''}
+                                ${p.referenceNo ? `<div style="margin-top:4px;">Mã GD: <code>${escapeHtml(p.referenceNo)}</code></div>` : ''}
                             </div>
-                        `).join('')}
+                        `
+                            )
+                            .join('')}
                     </div>`
-                    : '<div class="text-muted" style="font-size:var(--font-size-sm);">Chưa có giao dịch thanh toán nào.</div>'}
+                        : '<div class="text-muted" style="font-size:var(--font-size-sm);">Chưa có giao dịch thanh toán nào.</div>'
+                }
             </div>
+
+            ${
+                adjustments.length > 0
+                    ? `<div>
+                        <h4 style="margin:0 0 var(--space-2);font-size:var(--font-size-base);">Lịch sử điều chỉnh (${adjustments.length})</h4>
+                        <div style="display:flex;flex-direction:column;gap:var(--space-2);">
+                            ${adjustments
+                                .map(
+                                    (adj) => `
+                                <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);font-size:var(--font-size-sm);">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                                        <strong>${escapeHtml(ADJ_TYPE_LABEL[adj.adjType] || adj.adjType)}</strong>
+                                        <span>${escapeHtml(formatCurrency(adj.amount || 0))}</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size:var(--font-size-xs);margin-top:4px;">
+                                        ${escapeHtml(formatVnDateTime(adj.createdAt))} • ${escapeHtml(adj.createdByName || '—')}
+                                    </div>
+                                    <div style="margin-top:4px;">Lý do: ${escapeHtml(adj.reason || '—')}</div>
+                                </div>
+                            `
+                                )
+                                .join('')}
+                        </div>
+                    </div>`
+                    : ''
+            }
         </div>
 
-        <div class="admin-drawer-footer" style="display:flex;justify-content:flex-end;gap:var(--space-2);flex-wrap:wrap;">
-            <button type="button" class="btn btn-outline" id="invDetailPrintBtn" style="min-height:44px;">
-                <i data-lucide="printer" style="width:16px;height:16px;"></i>
-                <span>In hóa đơn</span>
-            </button>
-            ${canPay ? `
-                <button type="button" class="btn btn-primary" id="invDetailPayBtn" style="min-height:44px;">
+        <div class="admin-drawer-footer" style="display:flex;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap;">
+            <div style="display:flex;gap:var(--space-2);flex-wrap:wrap;">
+                ${canCancel ? `<button type="button" class="btn btn-outline" id="invDetailCancelBtn" style="min-height:44px;color:var(--danger);border-color:var(--danger);">Hủy hóa đơn</button>` : ''}
+                ${canRefund ? `<button type="button" class="btn btn-outline" id="invDetailRefundBtn" style="min-height:44px;color:var(--danger);border-color:var(--danger);">Hoàn tiền</button>` : ''}
+                ${canExtraDiscount ? `<button type="button" class="btn btn-outline" id="invDetailDiscountBtn" style="min-height:44px;">Giảm giá</button>` : ''}
+            </div>
+            <div style="display:flex;gap:var(--space-2);flex-wrap:wrap;margin-left:auto;">
+                <button type="button" class="btn btn-outline" id="invDetailPrintBtn" style="min-height:44px;">
+                    <i data-lucide="printer" style="width:16px;height:16px;"></i>
+                    <span>In hóa đơn</span>
+                </button>
+                ${
+                    canPay
+                        ? `<button type="button" class="btn btn-primary" id="invDetailPayBtn" style="min-height:44px;">
                     <i data-lucide="credit-card" style="width:16px;height:16px;"></i>
                     <span>Thu tiền</span>
-                </button>
-            ` : ''}
+                </button>`
+                        : ''
+                }
+            </div>
         </div>
     `;
 
-    document.body.appendChild(backdrop);
-    document.body.appendChild(panel);
     refreshIcons();
 
-    backdrop.addEventListener('click', closeOverlays);
     panel.querySelector('#invDetailCloseBtn')?.addEventListener('click', closeOverlays);
-    panel.querySelector('#invDetailPrintBtn')?.addEventListener('click', () => handlePrintInvoice(inv));
-    panel.querySelector('#invDetailPayBtn')?.addEventListener('click', () => openPaymentModal(inv, panel.querySelector('#invDetailPayBtn')));
+    panel.querySelector('#invDetailPrintBtn')?.addEventListener('click', () => {
+        renderPrintArea(inv);
+        window.print();
+    });
+    panel.querySelector('#invDetailPayBtn')?.addEventListener('click', () =>
+        openPaymentModal(inv, panel.querySelector('#invDetailPayBtn'))
+    );
+
+    panel.querySelector('#invDetailCancelBtn')?.addEventListener('click', async () => {
+        const reason = await promptReason({
+            title: `Hủy hóa đơn ${inv.invoiceCode}`,
+            message: 'Hóa đơn sẽ chuyển sang trạng thái Đã hủy (không xóa dữ liệu). Vui lòng nhập lý do hủy:',
+            placeholder: 'Ví dụ: Lập nhầm bệnh nhân / đổi chỉ định dịch vụ...',
+            confirmText: 'Xác nhận hủy hóa đơn'
+        });
+        if (!reason) return;
+        try {
+            const res = await api.post(`/invoices/${inv.id}/adjustments`, {
+                adjType: 'cancel',
+                reason
+            });
+            Toast.success(res.message || 'Đã hủy hóa đơn.');
+            await loadInvoices();
+            await openDetailDrawer(inv.id, activeOverlayTrigger);
+        } catch (err) {
+            Toast.error(err?.message || 'Không thể hủy hóa đơn.');
+        }
+    });
+
+    panel.querySelector('#invDetailRefundBtn')?.addEventListener('click', async () => {
+        const maxRefund = Math.max(0, Number(inv.paidAmount || 0) - Number(inv.refundedAmount || 0));
+        const reason = await promptReason({
+            title: `Hoàn tiền hóa đơn ${inv.invoiceCode}`,
+            message: `Số tiền có thể hoàn tối đa: ${formatCurrency(maxRefund)}. Hệ thống sẽ hoàn toàn bộ số tiền có thể hoàn. Vui lòng nhập lý do hoàn tiền:`,
+            placeholder: 'Ví dụ: Khách hủy dịch vụ cận lâm sàng / thu dư...',
+            confirmText: 'Xác nhận hoàn tiền'
+        });
+        if (!reason) return;
+        try {
+            const res = await api.post(`/invoices/${inv.id}/adjustments`, {
+                adjType: 'refund',
+                amount: maxRefund,
+                reason
+            });
+            Toast.success(res.message || 'Đã ghi nhận hoàn tiền.');
+            await loadInvoices();
+            await openDetailDrawer(inv.id, activeOverlayTrigger);
+        } catch (err) {
+            Toast.error(err?.message || 'Không thể hoàn tiền.');
+        }
+    });
+
+    panel.querySelector('#invDetailDiscountBtn')?.addEventListener('click', async () => {
+        const amtStr = window.prompt(
+            `Nhập số tiền giảm giá bổ sung (VND, tối đa ${formatCurrency(inv.remainingAmount || 0)}):`,
+            '0'
+        );
+        if (amtStr === null) return;
+        const amount = Number(String(amtStr).replace(/[^\d.]/g, ''));
+        if (!Number.isFinite(amount) || amount <= 0) {
+            Toast.warning('Số tiền giảm giá phải lớn hơn 0.');
+            return;
+        }
+        const reason = await promptReason({
+            title: `Giảm giá bổ sung cho ${inv.invoiceCode}`,
+            message: `Giảm thêm ${formatCurrency(amount)}. Vui lòng nhập lý do giảm giá:`,
+            placeholder: 'Ví dụ: Chính sách ưu đãi khách hàng thân thiết...',
+            confirmText: 'Áp dụng giảm giá'
+        });
+        if (!reason) return;
+        try {
+            const res = await api.post(`/invoices/${inv.id}/adjustments`, {
+                adjType: 'discount',
+                amount,
+                reason
+            });
+            Toast.success(res.message || 'Đã áp dụng giảm giá bổ sung.');
+            await loadInvoices();
+            await openDetailDrawer(inv.id, activeOverlayTrigger);
+        } catch (err) {
+            Toast.error(err?.message || 'Không thể áp dụng giảm giá.');
+        }
+    });
+
     panel.querySelector('#invDetailCloseBtn')?.focus();
 }
 
 function openPaymentModal(inv, triggerEl) {
-    if (inv.status === 'paid' || inv.status === 'refunded' || Number(inv.remainingAmount || 0) <= 0) {
-        Toast.warning('Hóa đơn đã hoàn tất thanh toán.');
+    if (!['unpaid', 'partial'].includes(inv.status) || Number(inv.remainingAmount || 0) <= 0) {
+        Toast.warning('Hóa đơn không còn số dư cần thanh toán.');
         return;
     }
     closePayModalOnly();
@@ -316,12 +532,11 @@ function openPaymentModal(inv, triggerEl) {
     backdrop.setAttribute('aria-labelledby', 'invPayModalTitle');
 
     const remaining = Number(inv.remainingAmount || 0);
-    const idempotencyKey = `pay_${inv.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
     backdrop.innerHTML = `
         <div class="modal show" style="max-width:480px;width:calc(100% - 24px);">
             <div class="modal-header">
-                <h3 class="modal-title" id="invPayModalTitle">Thu tiền hóa đơn ${escapeHtml(inv.code)}</h3>
+                <h3 class="modal-title" id="invPayModalTitle">Thu tiền hóa đơn ${escapeHtml(inv.invoiceCode || `HD-${inv.id}`)}</h3>
                 <button type="button" class="btn-icon" id="invPayCloseBtn" aria-label="Đóng hộp thoại thanh toán">
                     <i data-lucide="x" style="width:18px;height:18px;"></i>
                 </button>
@@ -329,9 +544,9 @@ function openPaymentModal(inv, triggerEl) {
             <form id="invPayForm" novalidate>
                 <div class="modal-body" style="display:flex;flex-direction:column;gap:var(--space-3);">
                     <div style="background:var(--border-light);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);font-size:var(--font-size-sm);display:flex;flex-direction:column;gap:4px;">
-                        <div style="display:flex;justify-content:space-between;"><span>Bệnh nhân:</span><strong>${escapeHtml(inv.patientName)}</strong></div>
-                        <div style="display:flex;justify-content:space-between;"><span>Tổng tiền (không đổi):</span><strong>${escapeHtml(formatCurrency(inv.total))}</strong></div>
-                        <div style="display:flex;justify-content:space-between;"><span>Đã thanh toán:</span><span>${escapeHtml(formatCurrency(inv.paidAmount))}</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Bệnh nhân:</span><strong>${escapeHtml(inv.patientName || '—')}</strong></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Tổng tiền hóa đơn:</span><strong>${escapeHtml(formatCurrency(inv.total || 0))}</strong></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Đã thanh toán:</span><span>${escapeHtml(formatCurrency(inv.paidAmount || 0))}</span></div>
                         <div style="display:flex;justify-content:space-between;"><span>Còn nợ:</span><strong style="color:var(--danger);">${escapeHtml(formatCurrency(remaining))}</strong></div>
                     </div>
 
@@ -349,13 +564,13 @@ function openPaymentModal(inv, triggerEl) {
                         <label for="invPayMethodSelect" class="form-label">Phương thức thanh toán <span class="required">*</span></label>
                         <select id="invPayMethodSelect" class="form-select" style="min-height:44px;">
                             <option value="cash">Tiền mặt</option>
-                            <option value="transfer">Chuyển khoản</option>
+                            <option value="bank_transfer">Chuyển khoản</option>
                         </select>
                     </div>
 
                     <div class="form-group">
-                        <label for="invPayNoteInput" class="form-label">Ghi chú giao dịch</label>
-                        <input type="text" id="invPayNoteInput" class="form-input" placeholder="Ví dụ: Thu tiền tại quầy / Mã GD ngân hàng" style="min-height:44px;">
+                        <label for="invPayRefInput" class="form-label">Mã giao dịch / Đối soát (tùy chọn)</label>
+                        <input type="text" id="invPayRefInput" class="form-input" maxlength="80" placeholder="Ví dụ: FT261228001234 (khi chuyển khoản)" style="min-height:44px;">
                     </div>
 
                     <div id="invPayFormError" class="form-error" role="alert"></div>
@@ -383,9 +598,9 @@ function openPaymentModal(inv, triggerEl) {
     const amountEl = document.getElementById('invPayAmountInput');
     if (amountEl) amountEl.readOnly = true;
 
-    backdrop.querySelectorAll('[data-pay-mode]').forEach(btn => {
+    backdrop.querySelectorAll('[data-pay-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            backdrop.querySelectorAll('[data-pay-mode]').forEach(b => b.classList.remove('active'));
+            backdrop.querySelectorAll('[data-pay-mode]').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
             const mode = btn.getAttribute('data-pay-mode');
             if (!amountEl) return;
@@ -418,11 +633,13 @@ function openPaymentModal(inv, triggerEl) {
 
         const parsed = moneyInput.getValue();
         if (!parsed.valid || parsed.value <= 0) {
-            if (formErr) formErr.textContent = parsed.error || 'Số tiền thanh toán phải lớn hơn 0 và không được âm.';
+            if (formErr) formErr.textContent = parsed.error || 'Số tiền thanh toán phải lớn hơn 0.';
             return;
         }
         if (parsed.value > remaining) {
-            if (formErr) formErr.textContent = `Số tiền thanh toán không được vượt quá số tiền còn nợ (${formatCurrency(remaining)}).`;
+            if (formErr) {
+                formErr.textContent = `Số tiền thanh toán không được vượt quá số tiền còn nợ (${formatCurrency(remaining)}).`;
+            }
             return;
         }
 
@@ -435,19 +652,16 @@ function openPaymentModal(inv, triggerEl) {
 
         try {
             const method = backdrop.querySelector('#invPayMethodSelect')?.value || 'cash';
-            const note = backdrop.querySelector('#invPayNoteInput')?.value || '';
+            const referenceNo = backdrop.querySelector('#invPayRefInput')?.value?.trim() || undefined;
             const res = await api.post(`/invoices/${inv.id}/payments`, {
                 amount: parsed.value,
                 method,
-                note,
-                idempotencyKey
+                referenceNo
             });
             Toast.success(res.message || 'Đã ghi nhận thanh toán.');
             closeOverlays();
             await loadInvoices();
-            if (res.data) {
-                openDetailDrawer(res.data);
-            }
+            await openDetailDrawer(inv.id);
         } catch (err) {
             if (formErr) formErr.textContent = err?.message || 'Không thể thanh toán hóa đơn.';
             if (submitBtn) {
@@ -463,12 +677,6 @@ function openPaymentModal(inv, triggerEl) {
 function openCreateInvoiceDrawer(triggerEl) {
     closeOverlays();
     activeOverlayTrigger = triggerEl || document.activeElement;
-
-    const existingApptIds = new Set(
-        invoicesState
-            .filter(i => i.appointmentId && i.status !== 'refunded')
-            .map(i => Number(i.appointmentId))
-    );
 
     const backdrop = document.createElement('div');
     backdrop.id = 'invDrawerBackdrop';
@@ -487,7 +695,7 @@ function openCreateInvoiceDrawer(triggerEl) {
         <div class="admin-drawer-header">
             <div>
                 <h3 class="admin-drawer-title" id="invCreateDrawerTitle">Lập hóa đơn mới</h3>
-                <p class="admin-drawer-subtitle">Tạo từ lịch khám, dịch vụ chỉ định hoặc khoản phí phát sinh</p>
+                <p class="admin-drawer-subtitle">Đơn giá và tổng tiền được hệ thống tự tính từ bảng giá chính thức</p>
             </div>
             <button type="button" class="btn-icon" id="invCreateCloseBtn" aria-label="Đóng tạo hóa đơn">
                 <i data-lucide="x" style="width:18px;height:18px;"></i>
@@ -496,47 +704,78 @@ function openCreateInvoiceDrawer(triggerEl) {
         <form id="invCreateForm" class="admin-drawer-form" novalidate>
             <div class="admin-drawer-body" style="display:flex;flex-direction:column;gap:var(--space-3);">
                 <div class="form-group">
-                    <label for="invApptSelect" class="form-label">Liên kết lịch khám (tùy chọn)</label>
-                    <select id="invApptSelect" class="form-select" style="min-height:44px;">
-                        <option value="">-- Không gắn lịch khám (lập lẻ) --</option>
-                        ${appointmentsCache
-                            .filter(a => a.status !== 'cancelled' && a.status !== 'no_show')
-                            .map(a => {
-                                const hasInv = existingApptIds.has(Number(a.id));
-                                return `<option value="${escapeHtml(String(a.id))}" data-has-inv="${hasInv ? '1' : '0'}">${escapeHtml(a.code || `APT-${a.id}`)} • ${escapeHtml(a.patientName || '')} (${escapeHtml(formatDate(a.date))})${hasInv ? ' [Đã có HĐ]' : ''}</option>`;
-                            }).join('')}
-                    </select>
-                </div>
-
-                <div class="form-group">
                     <label for="invPatientSelect" class="form-label">Bệnh nhân <span class="required">*</span></label>
                     <select id="invPatientSelect" class="form-select" style="min-height:44px;" required>
                         <option value="">-- Chọn bệnh nhân --</option>
-                        ${patientsCache.map(p => `<option value="${escapeHtml(String(p.id))}">${escapeHtml(p.code || `BN-${p.id}`)} • ${escapeHtml(p.fullName)} (${escapeHtml(p.phone || '')})</option>`).join('')}
+                        ${patientsCache
+                            .map(
+                                (p) =>
+                                    `<option value="${escapeHtml(String(p.id))}">${escapeHtml(p.patientCode || `BN-${p.id}`)} • ${escapeHtml(p.fullName)} (${escapeHtml(p.phone || '—')})</option>`
+                            )
+                            .join('')}
                     </select>
                 </div>
 
-                <div style="border-top:1px solid var(--border);padding-top:var(--space-3);">
-                    <label class="form-label">Thêm dịch vụ từ bảng giá</label>
+                <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--bg);display:flex;flex-direction:column;gap:8px;">
+                    <div class="form-group" style="margin:0;">
+                        <label for="invRecordIdInput" class="form-label">Mã hồ sơ khám (recordId — tùy chọn)</label>
+                        <input type="number" min="1" step="1" id="invRecordIdInput" class="form-input" placeholder="Nhập số ID hồ sơ khám (VD: 15) nếu lập theo lần khám" style="min-height:40px;">
+                    </div>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                        <input type="checkbox" id="invAutoImportChk">
+                        <span>Tự động gom dịch vụ cận lâm sàng &amp; đơn thuốc thực cấp từ hồ sơ khám này</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;color:var(--warning-dark, #b45309);">
+                        <input type="checkbox" id="invSkipMedPurchaseChk">
+                        <span>Xác nhận bệnh nhân không mua thuốc tại phòng khám (bỏ qua đơn chưa cấp phát)</span>
+                    </label>
+                </div>
+
+                <div style="border-top:1px solid var(--border);padding-top:var(--space-3);display:flex;flex-direction:column;gap:8px;">
+                    <label class="form-label" style="margin:0;">Thêm dịch vụ từ bảng giá</label>
                     <div style="display:flex;gap:var(--space-2);">
                         <select id="invServiceAddSelect" class="form-select" style="min-height:44px;flex:1;">
-                            <option value="">-- Chọn dịch vụ chỉ định --</option>
-                            ${servicesCache.filter(s => s.isActive !== false).map(s => `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.name)} (${escapeHtml(formatCurrency(s.price))})</option>`).join('')}
+                            <option value="">-- Chọn dịch vụ --</option>
+                            ${servicesCache
+                                .filter((s) => s.isActive !== false)
+                                .map(
+                                    (s) =>
+                                        `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.name)} (${escapeHtml(formatCurrency(s.price || 0))})</option>`
+                                )
+                                .join('')}
                         </select>
-                        <button type="button" class="btn btn-outline" id="invAddServiceBtn" style="min-height:44px;">+ Thêm</button>
+                        <button type="button" class="btn btn-outline" id="invAddServiceBtn" style="min-height:44px;">+ Dịch vụ</button>
+                    </div>
+
+                    <label class="form-label" style="margin:4px 0 0;">Thêm thuốc từ danh mục</label>
+                    <div style="display:flex;gap:var(--space-2);">
+                        <select id="invMedAddSelect" class="form-select" style="min-height:44px;flex:1;">
+                            <option value="">-- Chọn thuốc --</option>
+                            ${medicinesCache
+                                .filter((m) => m.isActive !== false)
+                                .map(
+                                    (m) =>
+                                        `<option value="${escapeHtml(String(m.id))}">${escapeHtml(m.name)}${m.strength ? ` ${escapeHtml(m.strength)}` : ''} (${escapeHtml(formatCurrency(m.salePrice || 0))}/${escapeHtml(m.baseUnitName || 'đv')})</option>`
+                                )
+                                .join('')}
+                        </select>
+                        <button type="button" class="btn btn-outline" id="invAddMedBtn" style="min-height:44px;">+ Thuốc</button>
                     </div>
                 </div>
 
                 <div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);">
-                        <label class="form-label" style="margin:0;">Danh sách dịch vụ & phí phát sinh <span class="required">*</span></label>
-                        <button type="button" class="btn btn-sm btn-outline" id="invAddExtraFeeBtn" style="min-height:36px;">+ Phí phát sinh</button>
-                    </div>
+                    <label class="form-label">Danh sách dòng hóa đơn</label>
                     <div id="invDraftItemsList"></div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-3);background:var(--primary-50);border-radius:var(--radius-md);margin-top:var(--space-2);">
-                        <strong>Tổng tiền hóa đơn:</strong>
-                        <strong id="invCreateTotalPreview" style="font-size:var(--font-size-lg);color:var(--primary-dark);">0₫</strong>
-                    </div>
+                </div>
+
+                <div class="form-group" style="margin:0;">
+                    <label for="invDiscountInput" class="form-label">Giảm giá (VND — tùy chọn)</label>
+                    <input type="number" min="0" step="1000" id="invDiscountInput" class="form-input" value="0" style="min-height:42px;">
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-3);background:var(--primary-50);border-radius:var(--radius-md);">
+                    <strong>Ước tính thanh toán:</strong>
+                    <strong id="invCreateTotalPreview" style="font-size:var(--font-size-lg);color:var(--primary-dark);">0₫</strong>
                 </div>
 
                 <div id="invCreateFormError" class="form-error" role="alert"></div>
@@ -555,42 +794,49 @@ function openCreateInvoiceDrawer(triggerEl) {
     const listEl = panel.querySelector('#invDraftItemsList');
     const totalEl = panel.querySelector('#invCreateTotalPreview');
     const errEl = panel.querySelector('#invCreateFormError');
+    const discountEl = panel.querySelector('#invDiscountInput');
+
+    function updatePreviewTotal() {
+        if (!totalEl) return;
+        const subtotal = draftItems.reduce(
+            (s, it) => s + Number(it.unitPrice || 0) * Math.max(1, Number(it.quantity || 1)),
+            0
+        );
+        const discount = Math.max(0, Number(discountEl?.value || 0));
+        totalEl.textContent = formatCurrency(Math.max(0, subtotal - discount));
+    }
 
     function renderDraftItems() {
-        if (!listEl || !totalEl) return;
+        if (!listEl) return;
         if (draftItems.length === 0) {
-            listEl.innerHTML = '<div class="text-muted" style="font-size:var(--font-size-sm);padding:8px 0;">Chưa có dịch vụ nào. Chọn từ lịch khám, bảng giá hoặc thêm phí phát sinh.</div>';
-            totalEl.textContent = formatCurrency(0);
+            listEl.innerHTML =
+                '<div class="text-muted" style="font-size:var(--font-size-sm);padding:8px 0;">Chưa có dòng hàng nào. Chọn dịch vụ/thuốc hoặc bật tự động gom từ hồ sơ khám.</div>';
+            updatePreviewTotal();
             return;
         }
-        listEl.innerHTML = draftItems.map((it, idx) => `
-            <div class="inv-item-row" data-idx="${idx}">
-                <input type="text" class="form-input inv-draft-name" value="${escapeHtml(it.name)}" placeholder="Tên dịch vụ / khoản phí" aria-label="Tên dịch vụ dòng ${idx + 1}" style="min-height:40px;">
-                <input type="number" min="0" step="1000" class="form-input inv-draft-price" value="${escapeHtml(String(it.unitPrice))}" placeholder="Đơn giá" aria-label="Đơn giá dòng ${idx + 1}" style="min-height:40px;">
-                <input type="number" min="1" step="1" class="form-input inv-draft-qty" value="${escapeHtml(String(it.quantity))}" placeholder="SL" aria-label="Số lượng dòng ${idx + 1}" style="min-height:40px;">
-                <button type="button" class="btn btn-sm btn-outline inv-draft-remove" aria-label="Xóa dòng ${idx + 1}" style="min-height:40px;color:var(--danger);">×</button>
+        listEl.innerHTML = draftItems
+            .map(
+                (it, idx) => `
+            <div class="inv-item-row" data-idx="${idx}" style="display:grid;grid-template-columns:1fr 110px 76px 38px;gap:6px;align-items:center;margin-bottom:6px;">
+                <div style="font-size:13px;">
+                    <strong>${escapeHtml(it.name)}</strong>
+                    <div class="text-muted" style="font-size:11px;">${it.itemType === 'medicine' ? 'Thuốc' : 'Dịch vụ'}</div>
+                </div>
+                <div style="text-align:right;font-size:13px;">${escapeHtml(formatCurrency(it.unitPrice || 0))}</div>
+                <input type="number" min="1" step="1" class="form-input inv-draft-qty" value="${escapeHtml(String(it.quantity))}" aria-label="Số lượng dòng ${idx + 1}" style="min-height:38px;">
+                <button type="button" class="btn btn-sm btn-outline inv-draft-remove" aria-label="Xóa dòng ${idx + 1}" style="min-height:38px;color:var(--danger);">×</button>
             </div>
-        `).join('');
+        `
+            )
+            .join('');
 
-        const total = draftItems.reduce((s, it) => s + (Math.max(0, Number(it.unitPrice || 0)) * Math.max(1, Number(it.quantity || 1))), 0);
-        totalEl.textContent = formatCurrency(total);
+        updatePreviewTotal();
 
-        listEl.querySelectorAll('.inv-item-row').forEach(rowEl => {
+        listEl.querySelectorAll('.inv-item-row').forEach((rowEl) => {
             const idx = Number(rowEl.getAttribute('data-idx'));
-            rowEl.querySelector('.inv-draft-name')?.addEventListener('input', (e) => {
-                draftItems[idx].name = e.target.value;
-            });
-            rowEl.querySelector('.inv-draft-price')?.addEventListener('input', (e) => {
-                const v = Number(e.target.value);
-                draftItems[idx].unitPrice = Number.isFinite(v) && v >= 0 ? v : 0;
-                const t = draftItems.reduce((s, it) => s + (Number(it.unitPrice || 0) * Number(it.quantity || 1)), 0);
-                totalEl.textContent = formatCurrency(t);
-            });
             rowEl.querySelector('.inv-draft-qty')?.addEventListener('input', (e) => {
-                const q = Math.max(1, parseInt(e.target.value || '1', 10) || 1);
-                draftItems[idx].quantity = q;
-                const t = draftItems.reduce((s, it) => s + (Number(it.unitPrice || 0) * Number(it.quantity || 1)), 0);
-                totalEl.textContent = formatCurrency(t);
+                draftItems[idx].quantity = Math.max(1, parseInt(e.target.value || '1', 10) || 1);
+                updatePreviewTotal();
             });
             rowEl.querySelector('.inv-draft-remove')?.addEventListener('click', () => {
                 draftItems.splice(idx, 1);
@@ -600,48 +846,45 @@ function openCreateInvoiceDrawer(triggerEl) {
     }
 
     renderDraftItems();
-
-    panel.querySelector('#invApptSelect')?.addEventListener('change', (e) => {
-        const apptId = e.target.value;
-        if (!apptId) return;
-        const appt = appointmentsCache.find(a => String(a.id) === String(apptId));
-        if (!appt) return;
-        const patSelect = panel.querySelector('#invPatientSelect');
-        if (patSelect && appt.patientId) patSelect.value = String(appt.patientId);
-        draftItems = [{
-            serviceId: appt.serviceId || null,
-            name: appt.serviceName || `Khám ${appt.specialty || 'chuyên khoa'}`,
-            category: 'service',
-            unitPrice: Number(appt.fee || 300000),
-            quantity: 1
-        }];
-        renderDraftItems();
-    });
+    discountEl?.addEventListener('input', updatePreviewTotal);
 
     panel.querySelector('#invAddServiceBtn')?.addEventListener('click', () => {
-        const sel = panel.querySelector('#invServiceAddSelect');
-        const sid = sel?.value;
+        const sid = panel.querySelector('#invServiceAddSelect')?.value;
         if (!sid) return;
-        const svc = servicesCache.find(s => String(s.id) === String(sid));
+        const svc = servicesCache.find((s) => String(s.id) === String(sid));
         if (!svc) return;
-        draftItems.push({
-            serviceId: svc.id,
-            name: svc.name,
-            category: 'service',
-            unitPrice: Number(svc.price || 0),
-            quantity: 1
-        });
+        const existing = draftItems.find((x) => x.itemType === 'service' && Number(x.serviceId) === Number(svc.id));
+        if (existing) {
+            existing.quantity += 1;
+        } else {
+            draftItems.push({
+                itemType: 'service',
+                serviceId: Number(svc.id),
+                name: svc.name,
+                unitPrice: Number(svc.price || 0),
+                quantity: 1
+            });
+        }
         renderDraftItems();
     });
 
-    panel.querySelector('#invAddExtraFeeBtn')?.addEventListener('click', () => {
-        draftItems.push({
-            serviceId: null,
-            name: 'Phí vật tư / dịch vụ phát sinh',
-            category: 'extra',
-            unitPrice: 50000,
-            quantity: 1
-        });
+    panel.querySelector('#invAddMedBtn')?.addEventListener('click', () => {
+        const mid = panel.querySelector('#invMedAddSelect')?.value;
+        if (!mid) return;
+        const med = medicinesCache.find((m) => String(m.id) === String(mid));
+        if (!med) return;
+        const existing = draftItems.find((x) => x.itemType === 'medicine' && Number(x.medicineId) === Number(med.id));
+        if (existing) {
+            existing.quantity += 1;
+        } else {
+            draftItems.push({
+                itemType: 'medicine',
+                medicineId: Number(med.id),
+                name: `${med.name}${med.strength ? ` ${med.strength}` : ''}`,
+                unitPrice: Number(med.salePrice || 0),
+                quantity: 1
+            });
+        }
         renderDraftItems();
     });
 
@@ -657,14 +900,22 @@ function openCreateInvoiceDrawer(triggerEl) {
         if (isSubmittingCreate) return;
         if (errEl) errEl.textContent = '';
 
-        const patientId = panel.querySelector('#invPatientSelect')?.value;
-        const appointmentId = panel.querySelector('#invApptSelect')?.value || null;
+        const patientId = Number(panel.querySelector('#invPatientSelect')?.value || 0);
+        const recordIdRaw = panel.querySelector('#invRecordIdInput')?.value?.trim() || '';
+        const recordId = recordIdRaw ? Number(recordIdRaw) : null;
+        const autoImportFromRecord = Boolean(panel.querySelector('#invAutoImportChk')?.checked);
+        const skipMedicinePurchase = Boolean(panel.querySelector('#invSkipMedPurchaseChk')?.checked);
+        const discount = Math.max(0, Number(discountEl?.value || 0));
+
         if (!patientId) {
             if (errEl) errEl.textContent = 'Vui lòng chọn bệnh nhân.';
             return;
         }
-        if (draftItems.length === 0) {
-            if (errEl) errEl.textContent = 'Vui lòng thêm ít nhất 1 dịch vụ hoặc khoản phí.';
+        if (draftItems.length === 0 && !(recordId && autoImportFromRecord)) {
+            if (errEl) {
+                errEl.textContent =
+                    'Vui lòng thêm ít nhất 1 dịch vụ/thuốc hoặc nhập mã hồ sơ khám kèm chọn tự động gom.';
+            }
             return;
         }
 
@@ -675,15 +926,32 @@ function openCreateInvoiceDrawer(triggerEl) {
         }
 
         try {
-            const res = await api.post('/invoices', {
-                patientId: Number(patientId),
-                appointmentId: appointmentId ? Number(appointmentId) : null,
-                items: draftItems
-            });
+            const payload = {
+                patientId,
+                discount
+            };
+            if (recordId) {
+                payload.recordId = recordId;
+                payload.autoImportFromRecord = autoImportFromRecord;
+                if (skipMedicinePurchase) {
+                    payload.skipMedicinePurchase = true;
+                }
+            }
+            if (draftItems.length > 0) {
+                payload.items = draftItems.map((it) =>
+                    it.itemType === 'medicine'
+                        ? { itemType: 'medicine', medicineId: it.medicineId, quantity: it.quantity }
+                        : { itemType: 'service', serviceId: it.serviceId, quantity: it.quantity }
+                );
+            }
+
+            const res = await api.post('/invoices', payload);
             Toast.success(res.message || 'Đã tạo hóa đơn mới.');
             closeOverlays();
             await loadInvoices();
-            if (res.data) openDetailDrawer(res.data);
+            if (res.data?.id) {
+                await openDetailDrawer(res.data.id);
+            }
         } catch (err) {
             if (errEl) errEl.textContent = err?.message || 'Không thể tạo hóa đơn.';
             if (submitBtn) {
@@ -703,8 +971,8 @@ function renderShellAndFilters() {
     root.innerHTML = `
         <section class="inv-header">
             <div>
-                <h2>Hóa đơn & Thu phí</h2>
-                <p class="text-muted" style="margin:0;font-size:var(--font-size-sm);">Quản lý hóa đơn khám bệnh, thu tiền toàn bộ hoặc nhiều đợt và in biên lai.</p>
+                <h2>Hóa đơn &amp; Thu phí</h2>
+                <p class="text-muted" style="margin:0;font-size:var(--font-size-sm);">Lập hóa đơn theo bảng giá chuẩn, thu tiền toàn bộ hoặc nhiều đợt, điều chỉnh/hoàn tiền và in biên lai.</p>
             </div>
             <button type="button" class="btn btn-primary" id="invCreateOpenBtn" style="min-height:44px;">
                 <i data-lucide="plus" style="width:16px;height:16px;"></i>
@@ -735,10 +1003,10 @@ function renderShellAndFilters() {
             <div class="inv-filters">
                 <div class="form-group" style="margin:0;">
                     <label for="invSearchInput" class="form-label">Tìm kiếm</label>
-                    <input type="text" id="invSearchInput" class="form-input" placeholder="Mã hóa đơn, tên hoặc mã BN..." value="${escapeHtml(filterState.q)}">
+                    <input type="text" id="invSearchInput" class="form-input" placeholder="Mã hóa đơn, tên, mã BN, SĐT..." value="${escapeHtml(filterState.q)}">
                 </div>
                 <div class="form-group" style="margin:0;">
-                    <label for="invDateInput" class="form-label">Ngày tạo</label>
+                    <label for="invDateInput" class="form-label">Ngày lập</label>
                     <input type="date" id="invDateInput" class="form-input" value="${escapeHtml(filterState.date)}">
                 </div>
                 <div class="form-group" style="margin:0;">
@@ -746,17 +1014,10 @@ function renderShellAndFilters() {
                     <select id="invStatusFilter" class="form-select">
                         <option value="all">Tất cả trạng thái</option>
                         <option value="unpaid">Chưa thanh toán</option>
-                        <option value="partially_paid">Thanh toán một phần</option>
+                        <option value="partial">Thanh toán một phần</option>
                         <option value="paid">Đã thanh toán</option>
+                        <option value="cancelled">Đã hủy</option>
                         <option value="refunded">Đã hoàn tiền</option>
-                    </select>
-                </div>
-                <div class="form-group" style="margin:0;">
-                    <label for="invMethodFilter" class="form-label">Phương thức TT</label>
-                    <select id="invMethodFilter" class="form-select">
-                        <option value="all">Tất cả phương thức</option>
-                        <option value="cash">Tiền mặt</option>
-                        <option value="transfer">Chuyển khoản</option>
                     </select>
                 </div>
                 <button type="button" class="btn btn-outline" id="invClearFiltersBtn">Xóa lọc</button>
@@ -774,19 +1035,21 @@ function renderShellAndFilters() {
         emptyDescription: 'Thử thay đổi bộ lọc hoặc lập hóa đơn mới.',
         columns: [
             {
-                key: 'code',
+                key: 'invoiceCode',
                 label: 'Mã hóa đơn',
-                render: (_v, row) => `<strong>${escapeHtml(row.code)}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(formatVnDateTime(row.createdAt))}</div>`
+                render: (_v, row) =>
+                    `<strong>${escapeHtml(row.invoiceCode || `HD-${row.id}`)}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(formatVnDateTime(row.createdAt))}</div>`
             },
             {
                 key: 'patientName',
                 label: 'Bệnh nhân',
-                render: (_v, row) => `<strong>${escapeHtml(row.patientName)}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(row.patientCode)}</div>`
+                render: (_v, row) =>
+                    `<strong>${escapeHtml(row.patientName || '—')}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(row.patientCode || '—')}${row.patientPhone ? ` • ${escapeHtml(row.patientPhone)}` : ''}</div>`
             },
             {
-                key: 'appointmentCode',
-                label: 'Lịch khám',
-                render: (_v, row) => escapeHtml(row.appointmentCode || '—')
+                key: 'recordId',
+                label: 'Hồ sơ khám',
+                render: (_v, row) => (row.recordId ? `BA-${escapeHtml(String(row.recordId))}` : '—')
             },
             {
                 key: 'total',
@@ -815,7 +1078,7 @@ function renderShellAndFilters() {
                 key: 'actions',
                 label: 'Thao tác',
                 render: (_v, row) => {
-                    const canPay = row.status === 'unpaid' || row.status === 'partially_paid';
+                    const canPay = (row.status === 'unpaid' || row.status === 'partial') && Number(row.remainingAmount || 0) > 0;
                     return `
                         <div class="inv-actions-cell">
                             <button type="button" class="btn btn-sm btn-outline inv-btn-detail" data-inv-id="${escapeHtml(String(row.id))}">Chi tiết</button>
@@ -831,20 +1094,20 @@ function renderShellAndFilters() {
     tableWrap?.addEventListener('click', (e) => {
         const detailBtn = e.target.closest('.inv-btn-detail');
         if (detailBtn) {
-            const inv = invoicesState.find(i => String(i.id) === detailBtn.getAttribute('data-inv-id'));
-            if (inv) openDetailDrawer(inv, detailBtn);
+            const id = Number(detailBtn.getAttribute('data-inv-id'));
+            if (id) openDetailDrawer(id, detailBtn);
             return;
         }
         const payBtn = e.target.closest('.inv-btn-pay');
         if (payBtn) {
-            const inv = invoicesState.find(i => String(i.id) === payBtn.getAttribute('data-inv-id'));
+            const inv = invoicesState.find((i) => String(i.id) === payBtn.getAttribute('data-inv-id'));
             if (inv) openPaymentModal(inv, payBtn);
             return;
         }
         const printBtn = e.target.closest('.inv-btn-print');
         if (printBtn) {
-            const inv = invoicesState.find(i => String(i.id) === printBtn.getAttribute('data-inv-id'));
-            if (inv) handlePrintInvoice(inv);
+            const id = Number(printBtn.getAttribute('data-inv-id'));
+            if (id) handlePrintInvoice(id);
         }
     });
 
@@ -852,9 +1115,11 @@ function renderShellAndFilters() {
         openCreateInvoiceDrawer(e.currentTarget);
     });
 
+    let searchTimer = null;
     document.getElementById('invSearchInput')?.addEventListener('input', (e) => {
         filterState.q = e.target.value;
-        loadInvoices();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadInvoices(), 250);
     });
     document.getElementById('invDateInput')?.addEventListener('change', (e) => {
         filterState.date = e.target.value;
@@ -864,19 +1129,13 @@ function renderShellAndFilters() {
         filterState.status = e.target.value;
         loadInvoices();
     });
-    document.getElementById('invMethodFilter')?.addEventListener('change', (e) => {
-        filterState.method = e.target.value;
-        loadInvoices();
-    });
     document.getElementById('invClearFiltersBtn')?.addEventListener('click', () => {
         filterState.q = '';
         filterState.date = '';
         filterState.status = 'all';
-        filterState.method = 'all';
         document.getElementById('invSearchInput').value = '';
         document.getElementById('invDateInput').value = '';
         document.getElementById('invStatusFilter').value = 'all';
-        document.getElementById('invMethodFilter').value = 'all';
         loadInvoices();
     });
 
@@ -884,27 +1143,33 @@ function renderShellAndFilters() {
 }
 
 function updateSummaryCards() {
-    const s = summaryState || {};
+    const active = invoicesState.filter((i) => i.status !== 'cancelled');
+    const totalAmount = active.reduce((s, i) => s + Number(i.total || 0), 0);
+    const paidAmount = active.reduce((s, i) => s + Number(i.paidAmount || 0), 0);
+    const remainingAmount = active.reduce((s, i) => s + Number(i.remainingAmount || 0), 0);
+
     const cEl = document.getElementById('invSumCount');
     const tEl = document.getElementById('invSumTotal');
     const pEl = document.getElementById('invSumPaid');
     const rEl = document.getElementById('invSumRemaining');
-    if (cEl) cEl.textContent = String(s.totalCount ?? invoicesState.length);
-    if (tEl) tEl.textContent = formatCurrency(s.totalAmount || 0);
-    if (pEl) pEl.textContent = formatCurrency(s.paidAmount || 0);
-    if (rEl) rEl.textContent = formatCurrency(s.remainingAmount || 0);
+    if (cEl) cEl.textContent = String(invoicesState.length);
+    if (tEl) tEl.textContent = formatCurrency(totalAmount);
+    if (pEl) pEl.textContent = formatCurrency(paidAmount);
+    if (rEl) rEl.textContent = formatCurrency(remainingAmount);
 }
 
 async function loadInvoices() {
     try {
         const params = new URLSearchParams();
         if (filterState.q.trim()) params.set('q', filterState.q.trim());
-        if (filterState.date) params.set('date', filterState.date);
+        if (filterState.date) {
+            params.set('from', filterState.date);
+            params.set('to', filterState.date);
+        }
         if (filterState.status !== 'all') params.set('status', filterState.status);
-        if (filterState.method !== 'all') params.set('method', filterState.method);
-        const res = await api.get(`/invoices?${params.toString()}`);
+        const qs = params.toString();
+        const res = await api.get(`/invoices${qs ? `?${qs}` : ''}`);
         invoicesState = Array.isArray(res.data) ? res.data : [];
-        summaryState = res.summary || {};
         updateSummaryCards();
         dataTableInstance?.setData(invoicesState);
     } catch (err) {
@@ -913,14 +1178,14 @@ async function loadInvoices() {
 }
 
 async function loadReferenceData() {
-    const [svcRes, patRes, apptRes] = await Promise.allSettled([
+    const [svcRes, medRes, patRes] = await Promise.allSettled([
         api.get('/services'),
-        api.get('/patients'),
-        api.get('/appointments')
+        api.get('/medicines?limit=200'),
+        api.get('/patients?limit=200')
     ]);
     servicesCache = svcRes.status === 'fulfilled' && Array.isArray(svcRes.value?.data) ? svcRes.value.data : [];
+    medicinesCache = medRes.status === 'fulfilled' && Array.isArray(medRes.value?.data) ? medRes.value.data : [];
     patientsCache = patRes.status === 'fulfilled' && Array.isArray(patRes.value?.data) ? patRes.value.data : [];
-    appointmentsCache = apptRes.status === 'fulfilled' && Array.isArray(apptRes.value?.data) ? apptRes.value.data : [];
 }
 
 document.addEventListener('keydown', (e) => {
@@ -934,7 +1199,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const shell = initStaffShell({ allowedRoles: ['receptionist'], activePage: 'invoices' });
+    const shell = await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'invoices' });
     if (!shell) return;
     const root = document.getElementById('invoicesMainView');
     if (root) renderSkeleton(root, 4);

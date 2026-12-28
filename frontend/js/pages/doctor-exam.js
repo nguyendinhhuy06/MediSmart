@@ -27,6 +27,7 @@ const state = {
     prescription: null,
     medicinesCatalog: [],
     servicesCatalog: [],
+    icd10Catalog: [],
     draftRxItems: [],
     rxInstructions: 'Uống thuốc đúng giờ theo chỉ dẫn của bác sĩ.',
     activeTab: 'exam',
@@ -34,6 +35,109 @@ const state = {
     isDirty: false,
     autoSaveTimer: null
 };
+
+function mapBeRecordToExam(rec, existingLocal = null) {
+    const vitalsRaw = rec?.vitals || {};
+    const diagnoses = Array.isArray(rec?.diagnoses) ? rec.diagnoses : [];
+    const primaryDiag = diagnoses.find((d) => d.isPrimary) || diagnoses[0] || null;
+    const secondaryDiags = diagnoses.filter((d) => d !== primaryDiag);
+    const labOrders = Array.isArray(rec?.labOrders) ? rec.labOrders : [];
+    const revisions = Array.isArray(rec?.revisions) ? rec.revisions : [];
+
+    return {
+        ...(existingLocal || {}),
+        id: rec.id,
+        code: `BA-${rec.id}`,
+        appointmentId: rec.appointmentId || existingLocal?.appointmentId || null,
+        patientId: rec.patientId,
+        patientName: rec.patientName || existingLocal?.patientName || '',
+        doctorId: rec.doctorId,
+        doctorName: rec.doctorName || '',
+        specialty: rec.specialtyName || '',
+        date: rec.visitDate ? String(rec.visitDate).slice(0, 10) : '',
+        examStatus: rec.status || 'draft',
+        reason: rec.chiefComplaint || '',
+        symptoms: rec.symptoms || '',
+        symptomOnset: vitalsRaw.symptomOnset || existingLocal?.symptomOnset || '',
+        medicalHistory: vitalsRaw.medicalHistory || existingLocal?.medicalHistory || '',
+        vitalSigns: {
+            pulse: vitalsRaw.pulse ?? '',
+            systolic: vitalsRaw.systolic ?? '',
+            diastolic: vitalsRaw.diastolic ?? '',
+            temperature: vitalsRaw.temperature ?? '',
+            spO2: vitalsRaw.spO2 ?? '',
+            weight: vitalsRaw.weight ?? '',
+            height: vitalsRaw.height ?? ''
+        },
+        clinicalExam: vitalsRaw.clinicalExam || existingLocal?.clinicalExam || {},
+        icd10List: diagnoses.map((d) => ({ id: d.id, code: d.icd10Code, name: d.icd10Name, isPrimary: d.isPrimary })),
+        primaryIcd10: primaryDiag?.icd10Code || '',
+        diagnosis: primaryDiag ? `${primaryDiag.icd10Code} - ${primaryDiag.icd10Name}` : (vitalsRaw.diagnosisText || existingLocal?.diagnosis || ''),
+        secondaryDiagnosis: secondaryDiags.map((d) => `${d.icd10Code} - ${d.icd10Name}`).join('; ') || (vitalsRaw.secondaryDiagnosis || ''),
+        clinicalNotes: vitalsRaw.clinicalNotes || '',
+        conclusion: rec.conclusion || '',
+        treatmentPlan: rec.plan || '',
+        advice: vitalsRaw.advice || '',
+        orderedServices: labOrders.map((lo) => ({
+            labOrderId: lo.id,
+            serviceId: lo.serviceId,
+            name: lo.serviceName,
+            category: lo.category || 'Dịch vụ',
+            price: Number(lo.servicePrice || 0),
+            quantity: 1,
+            status: lo.status
+        })),
+        addendums: revisions.map((rv) => ({
+            at: rv.revisedAt,
+            reason: rv.reason,
+            content: rv.snapshot?.plan || rv.snapshot?.conclusion || 'Đã cập nhật hồ sơ'
+        }))
+    };
+}
+
+function mapBePrescriptionToUi(rx) {
+    if (!rx) return null;
+    const items = Array.isArray(rx.items) ? rx.items : [];
+    return {
+        id: rx.id,
+        code: `DT-${rx.id}`,
+        status: rx.status,
+        instructions: rx.note || '',
+        medicines: items.map((it) => ({
+            id: it.medicineId,
+            name: it.medicineName,
+            unit: it.unitName || 'Viên',
+            unitPrice: Number(it.unitPrice || 0),
+            dosage: it.dosage || '',
+            days: it.days || 1,
+            quantity: Number(it.quantity || 1),
+            route: '',
+            note: ''
+        }))
+    };
+}
+
+function buildBeExamPatchPayload(localPayload) {
+    const planParts = [];
+    if (localPayload.treatmentPlan?.trim()) planParts.push(localPayload.treatmentPlan.trim());
+    if (localPayload.advice?.trim()) planParts.push(`Dặn dò: ${localPayload.advice.trim()}`);
+    return {
+        chiefComplaint: localPayload.reason?.trim() || null,
+        symptoms: localPayload.symptoms?.trim() || null,
+        vitals: {
+            ...localPayload.vitalSigns,
+            symptomOnset: localPayload.symptomOnset || '',
+            medicalHistory: localPayload.medicalHistory || '',
+            clinicalExam: localPayload.clinicalExam || {},
+            diagnosisText: localPayload.diagnosis || '',
+            secondaryDiagnosis: localPayload.secondaryDiagnosis || '',
+            clinicalNotes: localPayload.clinicalNotes || '',
+            advice: localPayload.advice || ''
+        },
+        conclusion: localPayload.conclusion?.trim() || null,
+        plan: planParts.join('\n') || null
+    };
+}
 
 function markDirty(val = true) {
     state.isDirty = Boolean(val);
@@ -48,9 +152,9 @@ function markDirty(val = true) {
 async function autoSaveDraftSilent() {
     if (!state.exam || state.exam.examStatus === 'confirmed' || !state.isDirty) return;
     try {
-        const payload = collectExamFormPayload();
-        const res = await api.patch(`/exams/${state.exam.id}`, payload);
-        state.exam = res.data;
+        const localPayload = collectExamFormPayload();
+        const res = await api.patch(`/exams/${state.exam.id}`, buildBeExamPatchPayload(localPayload));
+        if (res?.data) state.exam = mapBeRecordToExam(res.data, { ...state.exam, ...localPayload });
         state.isDirty = false;
         const badge = document.getElementById('examDraftSyncBadge');
         if (badge) badge.textContent = 'Đã tự động lưu nháp';
@@ -153,13 +257,48 @@ function renderAllergySection() {
                     if (!reason) return false;
                 }
 
-                const res = await api.patch(`/patients/${state.patient.id}`, {
-                    allergies: nextAllergies,
-                    chronicDiseases: parseCsvTags(values.chronicDiseases),
-                    reason
-                });
-                state.patient = res.data;
-                Toast.success('Đã cập nhật thông tin dị ứng (bác sĩ xác nhận).');
+                const existingAllergies = Array.isArray(state.patient.allergies) ? state.patient.allergies : [];
+                const existingConds = Array.isArray(state.patient.chronicDiseases) ? state.patient.chronicDiseases : [];
+                const nextConds = parseCsvTags(values.chronicDiseases);
+
+                // Sync allergies via Step 4 APIs
+                for (const a of existingAllergies) {
+                    if (a.id && !nextLower.has(String(a.name || '').toLowerCase())) {
+                        await api.delete(`/patients/${state.patient.id}/allergies/${a.id}`);
+                    }
+                }
+                const oldAlgSet = new Set(existingAllergies.map((a) => String(a.name || '').toLowerCase()));
+                for (const name of nextAllergies) {
+                    if (!oldAlgSet.has(name.toLowerCase())) {
+                        await api.post(`/patients/${state.patient.id}/allergies`, { allergen: name, severity: 'moderate' });
+                    }
+                }
+
+                // Sync conditions via Step 4 APIs
+                const nextCondSet = new Set(nextConds.map((s) => s.toLowerCase()));
+                for (const c of existingConds) {
+                    if (c.id && !nextCondSet.has(String(c.name || '').toLowerCase())) {
+                        await api.delete(`/patients/${state.patient.id}/conditions/${c.id}`);
+                    }
+                }
+                const oldCondSet = new Set(existingConds.map((c) => String(c.name || '').toLowerCase()));
+                for (const cname of nextConds) {
+                    if (!oldCondSet.has(cname.toLowerCase())) {
+                        await api.post(`/patients/${state.patient.id}/conditions`, { conditionName: cname });
+                    }
+                }
+
+                const freshPat = await api.get(`/patients/${state.patient.id}`);
+                if (freshPat?.data) {
+                    state.patient = {
+                        ...freshPat.data,
+                        code: freshPat.data.patientCode,
+                        dob: freshPat.data.dateOfBirth,
+                        allergies: (freshPat.data.allergies || []).map((a) => ({ id: a.id, name: a.allergen, severity: a.severity || 'moderate' })),
+                        chronicDiseases: (freshPat.data.conditions || []).map((c) => ({ id: c.id, name: c.conditionName }))
+                    };
+                }
+                Toast.success('Đã cập nhật thông tin dị ứng & bệnh nền.');
                 renderPatientInfoCard();
                 renderAllergySection();
                 renderRxSafetyBox();
@@ -814,7 +953,7 @@ function bindWorkspaceEvents() {
         svcSelect.innerHTML = filtered.map(s => `<option value="${s.id}">${escapeHtml(s.name)} • ${escapeHtml(s.category || 'Dịch vụ')} (${escapeHtml(formatCurrency(s.price))})</option>`).join('');
     });
 
-    document.getElementById('btnAddExamService')?.addEventListener('click', () => {
+    document.getElementById('btnAddExamService')?.addEventListener('click', async () => {
         const sid = Number(svcSelect?.value);
         const svc = state.servicesCatalog.find(s => Number(s.id) === sid);
         if (!svc || !state.exam) return;
@@ -823,33 +962,47 @@ function bindWorkspaceEvents() {
             Toast.info(`Dịch vụ "${svc.name}" đã được chỉ định.`);
             return;
         }
-        list.push({
-            serviceId: svc.id,
-            name: svc.name,
-            category: svc.category || 'Dịch vụ',
-            price: Number(svc.price || 0),
-            quantity: 1
-        });
-        state.exam.orderedServices = list;
-        markDirty(true);
-        renderOrderedServices();
+        try {
+            const res = await api.post(`/medical-records/${state.exam.id}/lab-orders`, { serviceId: svc.id });
+            list.push({
+                labOrderId: res?.data?.id || null,
+                serviceId: svc.id,
+                name: svc.name,
+                category: svc.category || 'Dịch vụ',
+                price: Number(svc.price || 0),
+                quantity: 1
+            });
+            state.exam.orderedServices = list;
+            renderOrderedServices();
+            Toast.success(`Đã chỉ định dịch vụ "${svc.name}".`);
+        } catch (err) {
+            Toast.error(err?.message || 'Không thể chỉ định dịch vụ.');
+        }
     });
 
     document.getElementById('examOrderedServicesList')?.addEventListener('click', (e) => {
         const rem = e.target.closest('[data-svc-remove]');
         if (!rem || !state.exam) return;
-        const idx = Number(rem.getAttribute('data-svc-remove'));
-        state.exam.orderedServices.splice(idx, 1);
-        markDirty(true);
-        renderOrderedServices();
+        Toast.info('Chỉ định đã lưu trong hệ thống không thể xóa trực tiếp tại đây.');
     });
 
-    // ICD-10 search
+    // ICD-10 search (live from GET /api/icd10)
     const icdSearch = document.getElementById('examIcdSearch');
     const icdResults = document.getElementById('examIcdResults');
-    const renderIcdOptions = (q) => {
+    const renderIcdOptions = async (q) => {
         if (!icdResults) return;
-        const matches = searchIcd10(q).slice(0, 6);
+        let matches = [];
+        const qTrim = String(q || '').trim().toLowerCase();
+        if (state.icd10Catalog.length > 0 && !qTrim) {
+            matches = state.icd10Catalog.slice(0, 6);
+        } else {
+            try {
+                const res = await api.get(`/icd10?q=${encodeURIComponent(qTrim)}&limit=8`);
+                matches = Array.isArray(res?.data) ? res.data : [];
+            } catch {
+                matches = searchIcd10(q).slice(0, 6);
+            }
+        }
         icdResults.innerHTML = matches.map((m) => `
             <button type="button" class="btn btn-outline btn-sm" data-icd-add="${escapeHtml(m.code)}" data-icd-name="${escapeHtml(m.name)}">
                 + ${escapeHtml(m.code)} ${escapeHtml(m.name)}
@@ -858,37 +1011,59 @@ function bindWorkspaceEvents() {
     };
     renderIcdOptions('');
     icdSearch?.addEventListener('input', (e) => renderIcdOptions(e.target.value));
-    icdResults?.addEventListener('click', (e) => {
+    icdResults?.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-icd-add]');
         if (!btn) return;
         const code = btn.dataset.icdAdd;
         const name = btn.dataset.icdName;
         const list = state.exam.icd10List || [];
-        if (!list.some((x) => x.code === code)) {
-            list.push({ code, name });
+        if (list.some((x) => x.code === code)) return;
+
+        const isPrimary = !state.exam.primaryIcd10;
+        try {
+            const res = await api.post(`/medical-records/${state.exam.id}/diagnoses`, {
+                icd10Code: code,
+                isPrimary
+            });
+            const createdDiag = Array.isArray(res?.data)
+                ? res.data.find((d) => d.icd10Code === code)
+                : res?.data;
+            list.push({ id: createdDiag?.id, code, name, isPrimary });
             state.exam.icd10List = list;
-            if (!state.exam.primaryIcd10) state.exam.primaryIcd10 = code;
-            markDirty(true);
+            if (isPrimary) {
+                state.exam.primaryIcd10 = code;
+                const diagEl = document.getElementById('examDiagnosis');
+                if (diagEl && !diagEl.value.trim()) diagEl.value = `${code} - ${name}`;
+            }
             renderIcdTags();
+        } catch (err) {
+            Toast.error(err?.message || 'Không thể thêm chẩn đoán ICD-10.');
         }
     });
 
-    document.getElementById('examIcdTags')?.addEventListener('click', (e) => {
+    document.getElementById('examIcdTags')?.addEventListener('click', async (e) => {
         const primBtn = e.target.closest('[data-icd-primary]');
         if (primBtn) {
             state.exam.primaryIcd10 = primBtn.dataset.icdPrimary;
-            markDirty(true);
             renderIcdTags();
             return;
         }
         const remBtn = e.target.closest('[data-icd-remove]');
         if (remBtn) {
             const c = remBtn.dataset.icdRemove;
+            const found = (state.exam.icd10List || []).find((x) => x.code === c);
+            if (found?.id) {
+                try {
+                    await api.delete(`/record-diagnoses/${found.id}`);
+                } catch (err) {
+                    Toast.error(err?.message || 'Không thể xóa chẩn đoán.');
+                    return;
+                }
+            }
             state.exam.icd10List = (state.exam.icd10List || []).filter((x) => x.code !== c);
             if (state.exam.primaryIcd10 === c) {
                 state.exam.primaryIcd10 = state.exam.icd10List[0]?.code || '';
             }
-            markDirty(true);
             renderIcdTags();
         }
     });
@@ -900,8 +1075,9 @@ function bindWorkspaceEvents() {
             return;
         }
         try {
-            const res = await api.patch(`/exams/${state.exam.id}`, collectExamFormPayload());
-            state.exam = res.data;
+            const localPayload = collectExamFormPayload();
+            const res = await api.patch(`/exams/${state.exam.id}`, buildBeExamPatchPayload(localPayload));
+            if (res?.data) state.exam = mapBeRecordToExam(res.data, { ...state.exam, ...localPayload });
             markDirty(false);
             Toast.success('Đã lưu nháp hồ sơ khám.');
         } catch (err) {
@@ -915,8 +1091,8 @@ function bindWorkspaceEvents() {
             Toast.error(invalidErr);
             return;
         }
-        const payload = collectExamFormPayload();
-        if (!payload.diagnosis.trim() || !payload.conclusion.trim()) {
+        const localPayload = collectExamFormPayload();
+        if (!localPayload.diagnosis.trim() || !localPayload.conclusion.trim()) {
             Toast.error('Vui lòng nhập đầy đủ chẩn đoán và kết luận trước khi hoàn tất.');
             return;
         }
@@ -933,16 +1109,20 @@ function bindWorkspaceEvents() {
 
         const confirmed = await confirmDialog({
             title: 'Hoàn tất khám bệnh',
-            message: 'Sau khi hoàn tất, hồ sơ sẽ được khóa (chỉ được bổ sung có dấu vết) và chuyển sang Bệnh nhân / Nhà thuốc.',
+            message: 'Sau khi hoàn tất, hồ sơ sẽ được xác nhận và đồng bộ hoàn thành lịch hẹn / hàng chờ.',
             confirmText: 'Hoàn tất khám',
             type: 'primary'
         });
         if (!confirmed) return;
 
         try {
-            await api.patch(`/exams/${state.exam.id}`, payload);
-            const res = await api.post(`/exams/${state.exam.id}/complete`, {});
-            state.exam = res.data;
+            await api.patch(`/exams/${state.exam.id}`, buildBeExamPatchPayload(localPayload));
+            if (state.prescription?.id && state.prescription.status === 'draft') {
+                const issuedRes = await api.post(`/prescriptions/${state.prescription.id}/issue`, {});
+                if (issuedRes?.data) state.prescription = mapBePrescriptionToUi(issuedRes.data);
+            }
+            const res = await api.post(`/exams/${state.exam.id}/confirm`, {});
+            if (res?.data) state.exam = mapBeRecordToExam(res.data, { ...state.exam, ...localPayload });
             markDirty(false);
             Toast.success('Đã hoàn tất khám bệnh.');
             renderExamWorkspace();
@@ -953,8 +1133,8 @@ function bindWorkspaceEvents() {
 
     document.getElementById('btnAddExamAddendum')?.addEventListener('click', async () => {
         const reason = await promptReason({
-            title: 'Lý do bổ sung hồ sơ đã xác nhận',
-            message: 'Nhập lý do bổ sung (nội dung gốc được giữ nguyên):',
+            title: 'Lý do đính chính / bổ sung hồ sơ đã xác nhận',
+            message: 'Nhập lý do bổ sung (bản gốc được lưu vào lịch sử chỉnh sửa record_revisions):',
             placeholder: 'Ví dụ: Bổ sung kết quả xét nghiệm vừa có...',
             confirmText: 'Tiếp tục'
         });
@@ -968,9 +1148,10 @@ function bindWorkspaceEvents() {
         if (!content) return;
 
         try {
-            const res = await api.post(`/exams/${state.exam.id}/addendum`, { reason, content });
-            state.exam = res.data;
-            Toast.success('Đã bổ sung ghi chú vào hồ sơ.');
+            const nextPlan = [state.exam.treatmentPlan, `[Bổ sung]: ${content}`].filter(Boolean).join('\n');
+            const res = await api.patch(`/exams/${state.exam.id}`, { plan: nextPlan, reason });
+            if (res?.data) state.exam = mapBeRecordToExam(res.data, state.exam);
+            Toast.success('Đã bổ sung ghi chú vào hồ sơ (đã lưu phiên bản gốc).');
             renderExamWorkspace();
         } catch (err) {
             Toast.error(err?.message || 'Không thể bổ sung hồ sơ.');
@@ -1044,42 +1225,58 @@ function bindWorkspaceEvents() {
     });
 
     document.getElementById('btnSaveRx')?.addEventListener('click', async () => {
+        if (!state.draftRxItems.length) {
+            Toast.warning('Vui lòng thêm ít nhất 1 thuốc vào đơn.');
+            return;
+        }
         const instructions = document.getElementById('rxGeneralInstructions')?.value || '';
         state.rxInstructions = instructions;
-        const saveRx = async (bypassWarningReason = '') => {
-            if (state.prescription) {
+
+        const itemsPayload = state.draftRxItems.map((it) => ({
+            medicineId: Number(it.id),
+            quantity: Number(it.quantity) || 1,
+            dosage: [it.dosage, it.frequency, it.route, it.note].filter(Boolean).join(' • ').slice(0, 255) || 'Theo chỉ dẫn',
+            days: Number(it.days) || 1
+        }));
+
+        const saveRx = async (allergyOverrideReason = null) => {
+            if (state.prescription && state.prescription.status === 'draft') {
                 return api.patch(`/prescriptions/${state.prescription.id}`, {
-                    medicines: state.draftRxItems,
-                    instructions,
-                    bypassWarningReason
+                    items: itemsPayload,
+                    note: instructions,
+                    ...(allergyOverrideReason ? { allergyOverrideReason } : {})
                 });
             }
             return api.post('/prescriptions', {
-                examId: state.exam.id,
-                medicines: state.draftRxItems,
-                instructions,
-                bypassWarningReason
+                recordId: state.exam.id,
+                items: itemsPayload,
+                note: instructions,
+                ...(allergyOverrideReason ? { allergyOverrideReason } : {})
             });
         };
 
         try {
             const res = await saveRx();
-            state.prescription = res.data;
-            Toast.success(res.message || 'Đã lưu đơn thuốc.');
+            state.prescription = mapBePrescriptionToUi(res.data);
+            Toast.success(res.message || 'Đã lưu đơn thuốc nháp.');
             renderExamWorkspace();
         } catch (err) {
-            if (err?.statusCode === 409 && err.safety) {
+            if (err?.statusCode === 409) {
                 const reason = await promptReason({
-                    title: 'Bắt buộc nhập lý do bỏ qua cảnh báo',
-                    message: 'Đơn thuốc có cảnh báo dị ứng / trùng hoạt chất. Nhập lý do chuyên môn nếu vẫn kê:',
+                    title: 'Cảnh báo dị ứng / trùng hoạt chất',
+                    message: `${err.message} Nhập lý do chuyên môn nếu vẫn quyết định kê đơn:`,
                     placeholder: 'Ví dụ: Bệnh nhân dung nạp tốt trước đây / đã hội chẩn...',
                     confirmText: 'Lưu đơn thuốc'
                 });
                 if (!reason) return;
-                const res2 = await saveRx(reason);
-                state.prescription = res2.data;
-                Toast.success(res2.message || 'Đã lưu đơn thuốc (đã bỏ qua cảnh báo).');
-                renderExamWorkspace();
+                try {
+                    const res2 = await saveRx(reason);
+                    state.prescription = mapBePrescriptionToUi(res2.data);
+                    Toast.success(res2.message || 'Đã lưu đơn thuốc (có ghi nhận lý do vượt cảnh báo).');
+                    renderExamWorkspace();
+                } catch (err2) {
+                    Toast.error(err2?.message || 'Không thể lưu đơn thuốc.');
+                }
                 return;
             }
             Toast.error(err?.message || 'Không thể lưu đơn thuốc.');
@@ -1088,7 +1285,7 @@ function bindWorkspaceEvents() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    if (!initStaffShell({ allowedRoles: ['doctor'], activePage: 'doctor-exam' })) return;
+    if (!(await initStaffShell({ allowedRoles: ['doctor', 'admin'], activePage: 'doctor-exam' }))) return;
 
     window.addEventListener('beforeunload', (e) => {
         if (state.isDirty) {
@@ -1099,26 +1296,143 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const params = new URLSearchParams(window.location.search);
     let apptId = params.get('appointmentId') ? Number(params.get('appointmentId')) : null;
+    const paramRecordId = params.get('recordId') ? Number(params.get('recordId')) : null;
+    let patientId = params.get('patientId') ? Number(params.get('patientId')) : null;
 
     const root = document.getElementById('staffPageContent');
     if (root) root.innerHTML = `<div class="skeleton" style="height: 220px; width: 100%;"></div>`;
 
     try {
-        const [qRes, medRes, svcRes] = await Promise.all([
-            api.get('/doctor/queue'),
-            api.get('/medicines'),
-            api.get('/services').catch(() => ({ data: [] }))
+        const [qRes, medRes, svcRes, icdRes] = await Promise.all([
+            api.get('/doctor/queue').catch(() => ({ data: [] })),
+            api.get('/medicines?limit=200').catch(() => ({ data: [] })),
+            api.get('/services').catch(() => ({ data: [] })),
+            api.get('/icd10?limit=100').catch(() => ({ data: [] }))
         ]);
-        state.medicinesCatalog = medRes?.data || [];
-        state.servicesCatalog = svcRes?.data || [];
 
-        if (!apptId) {
-            const tickets = qRes?.data?.tickets || [];
-            const active = tickets.find((t) => t.status === 'in_progress') || tickets.find((t) => t.status === 'called') || tickets[0];
-            apptId = active?.appointmentId || null;
+        state.medicinesCatalog = (Array.isArray(medRes?.data) ? medRes.data : []).map((m) => ({
+            ...m,
+            unit: m.baseUnitName || 'Viên',
+            stock: Number(m.usableStock || 0),
+            price: Number(m.salePrice || 0),
+            status: m.isActive ? 'active' : 'inactive'
+        }));
+        state.servicesCatalog = Array.isArray(svcRes?.data) ? svcRes.data : [];
+        state.icd10Catalog = Array.isArray(icdRes?.data) ? icdRes.data : [];
+
+        const tickets = Array.isArray(qRes?.data) ? qRes.data : [];
+        let recordDetail = null;
+        if (!paramRecordId && !apptId && !patientId) {
+            const draftsRes = await api.get('/medical-records?status=draft&limit=10').catch(() => ({ data: [] }));
+            const draftList = Array.isArray(draftsRes?.data) ? draftsRes.data : [];
+            const activeTickets = tickets.filter((t) => ['in_progress', 'called', 'waiting'].includes(t.status));
+
+            const statusLabelMap = {
+                in_progress: { text: 'Đang khám', cls: 'badge-primary' },
+                called: { text: 'Đang gọi', cls: 'badge-warning' },
+                waiting: { text: 'Đang chờ', cls: 'badge-neutral' }
+            };
+
+            if (root) {
+                root.innerHTML = `
+                    <div class="exam-section-card" style="margin-bottom: var(--space-4);">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--space-3);">
+                            <div>
+                                <h2 style="margin:0;font-size:var(--font-size-lg);">Chưa chọn bệnh nhân khám</h2>
+                                <p class="text-muted" style="margin:4px 0 0;font-size:var(--font-size-sm);">Vui lòng chọn một bệnh nhân từ hàng đợi hoặc tiếp tục hồ sơ nháp bên dưới.</p>
+                            </div>
+                            <a href="queue.html" class="btn btn-primary" style="min-height:42px;display:inline-flex;align-items:center;">Mở Hàng đợi khám</a>
+                        </div>
+
+                        <h3 style="font-size:var(--font-size-base);margin:var(--space-3) 0 var(--space-2);">Bệnh nhân trong hàng đợi hôm nay (${activeTickets.length})</h3>
+                        ${activeTickets.length ? `
+                            <div style="display:flex;flex-direction:column;gap:8px;">
+                                ${activeTickets.map((t) => {
+                                    const st = statusLabelMap[t.status] || { text: t.status, cls: 'badge-neutral' };
+                                    const href = t.appointmentId
+                                        ? `exam.html?appointmentId=${t.appointmentId}`
+                                        : `exam.html?patientId=${t.patientId}`;
+                                    return `
+                                        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 14px;">
+                                            <div>
+                                                <strong>Số #${escapeHtml(String(t.queueNumber ?? '—'))} — ${escapeHtml(t.patientName || 'Bệnh nhân')}</strong>
+                                                <span class="badge ${st.cls}" style="margin-left:8px;">${escapeHtml(st.text)}</span>
+                                                <div class="text-muted" style="font-size:12px;margin-top:2px;">
+                                                    ${escapeHtml(t.patientCode || '')}${t.patientPhone ? ` • ${escapeHtml(t.patientPhone)}` : ''}${t.reason ? ` • ${escapeHtml(t.reason)}` : ''}
+                                                </div>
+                                            </div>
+                                            <a href="${href}" class="btn btn-sm btn-primary">Bắt đầu / Tiếp tục khám</a>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : '<p class="text-muted" style="font-size:var(--font-size-sm);margin:0;">Hiện chưa có bệnh nhân nào trong hàng đợi hôm nay.</p>'}
+                    </div>
+
+                    <div class="exam-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--space-2);">
+                            <h3 style="margin:0;font-size:var(--font-size-base);">Hồ sơ nháp đang khám dở (${draftList.length})</h3>
+                            <a href="history.html" class="btn btn-sm btn-outline">Xem toàn bộ Lịch sử khám</a>
+                        </div>
+                        ${draftList.length ? `
+                            <div style="display:flex;flex-direction:column;gap:8px;">
+                                ${draftList.map((d) => `
+                                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 14px;">
+                                        <div>
+                                            <strong>BA-${escapeHtml(String(d.id))} — ${escapeHtml(d.patientName || 'Bệnh nhân')}</strong>
+                                            <span class="badge badge-warning" style="margin-left:8px;">Bản nháp</span>
+                                            <div class="text-muted" style="font-size:12px;margin-top:2px;">
+                                                ${escapeHtml(d.patientCode || '')}${d.patientPhone ? ` • ${escapeHtml(d.patientPhone)}` : ''} • ${escapeHtml(formatDate(d.createdAt))}${d.chiefComplaint ? ` • ${escapeHtml(d.chiefComplaint)}` : ''}
+                                            </div>
+                                        </div>
+                                        <a href="exam.html?recordId=${d.id}" class="btn btn-sm btn-outline">Tiếp tục khám</a>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : '<p class="text-muted" style="font-size:var(--font-size-sm);margin:0;">Không có hồ sơ nháp nào đang dang dở.</p>'}
+                    </div>
+                `;
+            }
+            return;
         }
 
-        if (!apptId) {
+        if (!recordDetail) {
+            if (paramRecordId) {
+                const r = await api.get(`/medical-records/${paramRecordId}`);
+                recordDetail = r?.data;
+            } else if (apptId) {
+                const existingList = await api.get(`/medical-records?appointmentId=${apptId}&limit=1`);
+                const existing = Array.isArray(existingList?.data) ? existingList.data[0] : null;
+                if (existing?.id) {
+                    const r = await api.get(`/medical-records/${existing.id}`);
+                    recordDetail = r?.data;
+                } else {
+                    const apptRes = await api.get(`/appointments/${apptId}`);
+                    const appt = apptRes?.data;
+                    if (!appt) throw new Error('Không tìm thấy lịch hẹn để mở phiên khám.');
+                    const created = await api.post('/exams', {
+                        patientId: appt.patientId,
+                        appointmentId: appt.id,
+                        chiefComplaint: appt.reason || ''
+                    });
+                    recordDetail = created?.data;
+                }
+            } else if (patientId) {
+                const existingDrafts = await api.get(
+                    `/medical-records?patientId=${patientId}&status=draft&limit=1`
+                );
+                const existingDraft = Array.isArray(existingDrafts?.data) ? existingDrafts.data[0] : null;
+                if (existingDraft?.id) {
+                    const r = await api.get(`/medical-records/${existingDraft.id}`);
+                    recordDetail = r?.data;
+                } else {
+                    const created = await api.post('/exams', { patientId });
+                    recordDetail = created?.data;
+                }
+            }
+        }
+
+        if (!recordDetail) {
             if (root) {
                 root.innerHTML = `
                     <div class="admin-placeholder-card">
@@ -1130,13 +1444,33 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
 
-        state.appointmentId = apptId;
-        const examRes = await api.post('/exams', { appointmentId: apptId });
-        state.exam = examRes.data.exam;
-        state.patient = examRes.data.patient;
-        state.prescription = examRes.data.prescription;
+        if (!paramRecordId && recordDetail.id) {
+            const nextUrl = recordDetail.appointmentId
+                ? `exam.html?appointmentId=${recordDetail.appointmentId}&recordId=${recordDetail.id}`
+                : `exam.html?recordId=${recordDetail.id}`;
+            window.history.replaceState({}, '', nextUrl);
+        }
+
+        state.appointmentId = recordDetail.appointmentId || apptId;
+        state.exam = mapBeRecordToExam(recordDetail);
+        state.prescription = mapBePrescriptionToUi(recordDetail.prescription);
         state.draftRxItems = state.prescription?.medicines ? [...state.prescription.medicines] : [];
         state.rxInstructions = state.prescription?.instructions || state.rxInstructions;
+
+        // Tải tóm tắt lâm sàng & dị ứng của bệnh nhân từ BE thật
+        const sumRes = await api.get(`/doctors/patients/${recordDetail.patientId}/summary`);
+        const sum = sumRes?.data || {};
+        const p = sum.patient || {};
+        state.patient = {
+            ...p,
+            id: p.id || recordDetail.patientId,
+            code: p.patientCode || `BN-${recordDetail.patientId}`,
+            fullName: p.fullName || recordDetail.patientName || '',
+            dob: p.dateOfBirth || '',
+            gender: p.gender === 'male' ? 'Nam' : (p.gender === 'female' ? 'Nữ' : (p.gender === 'other' ? 'Khác' : '—')),
+            allergies: (sum.allergies || []).map((a) => ({ id: a.id, name: a.allergen, severity: a.severity || 'moderate' })),
+            chronicDiseases: (sum.conditions || []).map((c) => ({ id: c.id, name: c.conditionName }))
+        };
 
         renderExamWorkspace();
     } catch (err) {

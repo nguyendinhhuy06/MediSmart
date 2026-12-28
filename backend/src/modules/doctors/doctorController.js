@@ -5,7 +5,9 @@ import {
     validateUpdateDoctor,
     validateCreateSchedule,
     validateUpdateSchedule,
-    validateCreateException
+    validateCreateException,
+    validateSyncSchedules,
+    validateNotifyReschedule
 } from './doctorValidators.js';
 
 /**
@@ -332,6 +334,110 @@ export const deleteDoctorException = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             message: 'Xóa lịch nghỉ thành công'
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Admin đồng bộ toàn bộ lịch làm việc tuần của bác sĩ (PUT /api/doctors/:id/schedules)
+ */
+export const syncDoctorSchedules = async (req, res, next) => {
+    try {
+        const doctorId = parsePositiveIntId(req.params.id);
+        if (!doctorId) {
+            return res.status(400).json({ success: false, message: 'Mã bác sĩ không hợp lệ' });
+        }
+
+        const errors = validateSyncSchedules(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, message: errors[0], errors });
+        }
+
+        const data = await doctorServices.syncDoctorSchedules(doctorId, req.body, {
+            adminUserId: req.user.id,
+            ip: req.ip
+        });
+        return res.status(200).json({
+            success: true,
+            message: 'Đã lưu lịch làm việc tuần thành công',
+            data
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Admin kiểm tra danh sách lịch hẹn bị ảnh hưởng (GET /api/doctors/:id/affected-appointments)
+ */
+export const listAffectedAppointments = async (req, res, next) => {
+    try {
+        const doctorId = parsePositiveIntId(req.params.id);
+        if (!doctorId) {
+            return res.status(400).json({ success: false, message: 'Mã bác sĩ không hợp lệ' });
+        }
+
+        let startDate = null;
+        if (req.query.startDate !== undefined && req.query.startDate !== '') {
+            if (!isRealCalendarDate(req.query.startDate)) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Tham số startDate phải là ngày hợp lệ YYYY-MM-DD'
+                });
+            }
+            startDate = req.query.startDate.trim();
+        }
+
+        let endDate = null;
+        if (req.query.endDate !== undefined && req.query.endDate !== '') {
+            if (!isRealCalendarDate(req.query.endDate)) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Tham số endDate phải là ngày hợp lệ YYYY-MM-DD'
+                });
+            }
+            endDate = req.query.endDate.trim();
+        }
+
+        const checkSchedule =
+            req.query.checkSchedule === '1' || req.query.checkSchedule === 'true';
+
+        const data = await doctorServices.listAffectedAppointments(doctorId, {
+            startDate,
+            endDate,
+            checkSchedule
+        });
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Admin gửi thông báo cần đổi giờ cho bệnh nhân (POST /api/doctors/:id/notify-reschedule)
+ */
+export const notifyRescheduleAppointments = async (req, res, next) => {
+    try {
+        const doctorId = parsePositiveIntId(req.params.id);
+        if (!doctorId) {
+            return res.status(400).json({ success: false, message: 'Mã bác sĩ không hợp lệ' });
+        }
+
+        const errors = validateNotifyReschedule(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, message: errors[0], errors });
+        }
+
+        const data = await doctorServices.notifyRescheduleAppointments(doctorId, req.body, {
+            adminUserId: req.user.id,
+            ip: req.ip
+        });
+        return res.status(200).json({
+            success: true,
+            message: `Đã gửi thông báo cần đổi giờ cho ${data.notifiedCount}/${data.matchedAppointments} lịch hẹn`,
+            data
         });
     } catch (error) {
         return next(error);

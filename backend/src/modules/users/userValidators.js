@@ -20,8 +20,10 @@ export const validateCreateUser = (data = {}) => {
 
     checkUsernameField(body.username, errors);
 
-    if (typeof body.password !== 'string' || body.password.length < 8) {
-        errors.push('Mật khẩu phải có ít nhất 8 ký tự');
+    if (body.password !== undefined && body.password !== null && body.password !== '') {
+        if (typeof body.password !== 'string' || body.password.length < 8) {
+            errors.push('Mật khẩu phải có ít nhất 8 ký tự');
+        }
     }
 
     checkFullNameField(body.fullName, errors);
@@ -89,6 +91,12 @@ export const validateUpdateUser = (data = {}) => {
         }
     }
 
+    if (body.reason !== undefined && body.reason !== null && body.reason !== '') {
+        if (typeof body.reason !== 'string' || body.reason.trim().length > 255) {
+            errors.push('Lý do cập nhật không được vượt quá 255 ký tự');
+        }
+    }
+
     return errors;
 };
 
@@ -101,6 +109,12 @@ export const validateUpdateUserStatus = (data = {}) => {
 
     if (typeof body.isActive !== 'boolean') {
         errors.push('Trường isActive bắt buộc phải là kiểu boolean (true hoặc false)');
+    }
+
+    if (body.reason !== undefined && body.reason !== null && body.reason !== '') {
+        if (typeof body.reason !== 'string' || body.reason.trim().length > 255) {
+            errors.push('Lý do không được vượt quá 255 ký tự');
+        }
     }
 
     return errors;

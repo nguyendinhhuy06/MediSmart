@@ -9,9 +9,12 @@ import {
     createDoctorSchedule,
     updateDoctorSchedule,
     deleteDoctorSchedule,
+    syncDoctorSchedules,
     listDoctorExceptions,
     createDoctorException,
-    deleteDoctorException
+    deleteDoctorException,
+    listAffectedAppointments,
+    notifyRescheduleAppointments
 } from './doctorController.js';
 
 const router = express.Router();
@@ -20,12 +23,19 @@ const router = express.Router();
 router.get('/', listDoctors);
 router.get('/:id/schedules', listDoctorSchedules);
 router.get('/:id/exceptions', listDoctorExceptions);
+router.get(
+    '/:id/affected-appointments',
+    authenToken,
+    authorizeRoles('admin'),
+    listAffectedAppointments
+);
 router.get('/:id', getDoctorById);
 
 // Chỉ Admin: quản lý hồ sơ bác sĩ, ca làm việc theo tuần và ngày nghỉ/ngoại lệ
 router.post('/', authenToken, authorizeRoles('admin'), createDoctor);
 router.patch('/:id', authenToken, authorizeRoles('admin'), updateDoctor);
 
+router.put('/:id/schedules', authenToken, authorizeRoles('admin'), syncDoctorSchedules);
 router.post('/:id/schedules', authenToken, authorizeRoles('admin'), createDoctorSchedule);
 router.patch(
     '/:id/schedules/:scheduleId',
@@ -46,6 +56,13 @@ router.delete(
     authenToken,
     authorizeRoles('admin'),
     deleteDoctorException
+);
+
+router.post(
+    '/:id/notify-reschedule',
+    authenToken,
+    authorizeRoles('admin'),
+    notifyRescheduleAppointments
 );
 
 export default router;

@@ -1,7 +1,10 @@
 import { randomBytes, randomInt } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import pool from '../../config/database.js';
 import * as patientModel from './patientModel.js';
 import * as userModel from '../users/userModel.js';
+import * as roleModel from '../users/roleModel.js';
+import { checkPasswordStrength } from '../../shared/passwordStrength.js';
 import * as activeIngredientModel from '../pharmacy/activeIngredientModel.js';
 import * as appointmentModel from '../appointments/appointmentModel.js';
 import * as medicalRecordModel from '../medical-records/medicalRecordModel.js';
@@ -30,11 +33,14 @@ const toNullableTrimmed = (value, lowercase = false) => {
 /**
  * Helper dùng chung cho cả Bệnh nhân (/me) và Nhân viên (/:id): ghép hồ sơ + dị ứng + bệnh nền
  */
-const buildFullPatientProfile = async (patient) => {
+const buildFullPatientProfile = async (patient, viewerUserId = null) => {
     const [allergies, conditions] = await Promise.all([
         patientModel.listAllergiesByPatientId(patient.id),
         patientModel.listConditionsByPatientId(patient.id)
     ]);
+
+    const isSelfOwned = (createdBy) =>
+        viewerUserId !== null && createdBy !== null && createdBy !== undefined && Number(createdBy) === Number(viewerUserId);
 
     return {
         id: patient.id,
@@ -58,12 +64,18 @@ const buildFullPatientProfile = async (patient) => {
             activeIngredientId: a.active_ingredient_id,
             reaction: a.reaction,
             severity: a.severity,
+            createdBy: a.created_by ?? null,
+            canEdit: viewerUserId === null ? true : isSelfOwned(a.created_by),
+            isClinicRecorded: viewerUserId === null ? false : !isSelfOwned(a.created_by),
             createdAt: a.created_at
         })),
         conditions: conditions.map((c) => ({
             id: c.id,
             conditionName: c.condition_name,
             note: c.note,
+            createdBy: c.created_by ?? null,
+            canEdit: viewerUserId === null ? true : isSelfOwned(c.created_by),
+            isClinicRecorded: viewerUserId === null ? false : !isSelfOwned(c.created_by),
             createdAt: c.created_at
         }))
     };
@@ -79,7 +91,7 @@ export const getMyProfile = async (userId) => {
         throw createHttpError('Không tìm thấy hồ sơ bệnh nhân gắn với tài khoản này', 404);
     }
 
-    return buildFullPatientProfile(patient);
+    return buildFullPatientProfile(patient, userId);
 };
 
 /**
@@ -307,17 +319,33 @@ export const createMyAllergy = async (userId, data) => {
 
 /**
  * Bệnh nhân xóa mềm dị ứng trên cổng cá nhân (/me/allergies/:id)
+ * Chỉ cho phép xóa mục có created_by là chính bệnh nhân; mục do phòng khám nhập hoặc NULL trả 403
  */
 export const deleteMyAllergy = async (userId, allergyId) => {
     const patient = await requireMyPatient(userId);
+    const existing = await patientModel.findAllergyById(allergyId);
+    if (!existing || Number(existing.patient_id) !== Number(patient.id)) {
+        throw createHttpError('Không tìm thấy thông tin dị ứng cần xóa', 404);
+    }
+    if (existing.created_by === null || existing.created_by === undefined || Number(existing.created_by) !== Number(userId)) {
+        throw createHttpError('Bạn không có quyền xóa thông tin dị ứng do phòng khám ghi nhận', 403);
+    }
     return removeAllergyForPatient(patient.id, allergyId);
 };
 
 /**
  * Bệnh nhân sửa thông tin dị ứng trên cổng cá nhân (/me/allergies/:id)
+ * Chỉ cho phép sửa mục có created_by là chính bệnh nhân; mục do phòng khám nhập hoặc NULL trả 403
  */
 export const updateMyAllergy = async (userId, allergyId, data) => {
     const patient = await requireMyPatient(userId);
+    const existing = await patientModel.findAllergyById(allergyId);
+    if (!existing || Number(existing.patient_id) !== Number(patient.id)) {
+        throw createHttpError('Không tìm thấy thông tin dị ứng cần cập nhật', 404);
+    }
+    if (existing.created_by === null || existing.created_by === undefined || Number(existing.created_by) !== Number(userId)) {
+        throw createHttpError('Bạn không có quyền chỉnh sửa thông tin dị ứng do phòng khám ghi nhận', 403);
+    }
     return editAllergyForPatient(patient.id, allergyId, data);
 };
 
@@ -331,9 +359,17 @@ export const createMyCondition = async (userId, data) => {
 
 /**
  * Bệnh nhân xóa mềm bệnh nền trên cổng cá nhân (/me/conditions/:id)
+ * Chỉ cho phép xóa mục có created_by là chính bệnh nhân; mục do phòng khám nhập hoặc NULL trả 403
  */
 export const deleteMyCondition = async (userId, conditionId) => {
     const patient = await requireMyPatient(userId);
+    const existing = await patientModel.findConditionById(conditionId);
+    if (!existing || Number(existing.patient_id) !== Number(patient.id)) {
+        throw createHttpError('Không tìm thấy thông tin bệnh nền cần xóa', 404);
+    }
+    if (existing.created_by === null || existing.created_by === undefined || Number(existing.created_by) !== Number(userId)) {
+        throw createHttpError('Bạn không có quyền xóa thông tin bệnh nền do phòng khám ghi nhận', 403);
+    }
     return removeConditionForPatient(patient.id, conditionId);
 };
 
@@ -1382,7 +1418,10 @@ export const updatePatientForStaff = async (patientId, data, { actorUserId, ip }
             action: 'update_patient',
             entityType: 'patient',
             entityId: patientId,
-            detail: { updatedFields: Object.keys(normalized) },
+            detail: {
+                updatedFields: Object.keys(normalized),
+                ...(toNullableTrimmed(data.reason) ? { reason: toNullableTrimmed(data.reason) } : {})
+            },
             ipAddress: ip
         });
 
@@ -1477,4 +1516,373 @@ export const deletePatientConditionForStaff = async (patientId, conditionId, act
     await requirePatientById(patientId);
     await removeConditionForPatient(patientId, conditionId);
     await accessLogModel.create(pool, { userId: actorUserId, patientId, action: 'update' });
+};
+
+/**
+ * Sinh mật khẩu tạm ngẫu nhiên 12 ký tự bằng node:crypto (gồm chữ hoa, chữ thường, số, ký tự đặc biệt)
+ */
+const generateSecureTempPassword = (userInputs = []) => {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const symbols = '!@#$%^&*';
+    const all = upper + lower + digits + symbols;
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const chars = [
+            upper[randomInt(upper.length)],
+            upper[randomInt(upper.length)],
+            lower[randomInt(lower.length)],
+            lower[randomInt(lower.length)],
+            digits[randomInt(digits.length)],
+            digits[randomInt(digits.length)],
+            symbols[randomInt(symbols.length)],
+            symbols[randomInt(symbols.length)]
+        ];
+        while (chars.length < 12) {
+            chars.push(all[randomInt(all.length)]);
+        }
+        // Xáo trộn Fisher-Yates bằng crypto.randomInt
+        for (let i = chars.length - 1; i > 0; i--) {
+            const j = randomInt(i + 1);
+            [chars[i], chars[j]] = [chars[j], chars[i]];
+        }
+        const candidate = chars.join('');
+        if (checkPasswordStrength(candidate, userInputs).isStrong) {
+            return candidate;
+        }
+    }
+    return `Ms@${randomBytes(6).toString('base64url')}9!`;
+};
+
+const normalizePhoneCompare = (phone) => String(phone || '').replace(/[\s.-]/g, '').trim();
+
+/**
+ * Lễ tân / Admin cấp tài khoản hoặc liên kết tài khoản cho hồ sơ bệnh nhân chưa có user_id
+ * POST /api/patients/:id/account
+ * - mode = 'create': tạo users (role patient, must_change_password = 1) + gán patients.user_id, trả tempPassword 1 lần
+ * - mode = 'link_existing': chuyển liên kết từ tài khoản khách lỡ tự đăng ký (khớp SĐT & ngày sinh, hồ sơ mới chưa có dữ liệu)
+ * - mode = 'link_relation': gắn hồ sơ vào patient_relations của chủ tài khoản (người thân dùng chung SĐT, có đồng ý)
+ */
+export const provisionPatientAccountForStaff = async (
+    patientId,
+    actorUserId,
+    body = {},
+    ipAddress = null
+) => {
+    const mode = body.mode ? String(body.mode).trim() : 'create';
+
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        const patient = await patientModel.findByIdForUpdate(connection, patientId);
+        if (!patient) {
+            throw createHttpError('Không tìm thấy hồ sơ bệnh nhân', 404);
+        }
+
+        if (patient.user_id !== null && patient.user_id !== undefined) {
+            throw createHttpError(
+                'Hồ sơ bệnh nhân này đã được liên kết với một tài khoản đăng nhập',
+                409
+            );
+        }
+
+        // -----------------------------------------------------------------
+        // CHẾ ĐỘ 1: TẠO TÀI KHOẢN MỚI & GÁN VÀO HỒ SƠ CŨ
+        // -----------------------------------------------------------------
+        if (mode === 'create') {
+            const phone =
+                body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== ''
+                    ? normalizePhoneCompare(body.phone)
+                    : normalizePhoneCompare(patient.phone);
+            const email = toNullableTrimmed(body.email, true);
+            const username =
+                body.username !== undefined &&
+                body.username !== null &&
+                String(body.username).trim() !== ''
+                    ? String(body.username).trim()
+                    : phone || patient.patient_code.toLowerCase();
+
+            const conflicts = await userModel.findConflictsForProvision(connection, {
+                username,
+                email,
+                phone: phone || null
+            });
+
+            if (conflicts.length > 0) {
+                const sameUsername = conflicts.find((c) => c.username === username);
+                if (sameUsername) {
+                    throw createHttpError(`Username '${username}' đã thuộc tài khoản khác`, 409);
+                }
+                const sameEmail = email
+                    ? conflicts.find((c) => c.email && c.email.toLowerCase() === email)
+                    : null;
+                if (sameEmail) {
+                    throw createHttpError(`Email '${email}' đã thuộc tài khoản khác`, 409);
+                }
+                const samePhone = phone
+                    ? conflicts.find((c) => normalizePhoneCompare(c.phone) === phone)
+                    : null;
+                if (samePhone) {
+                    throw createHttpError(
+                        `Số điện thoại '${phone}' đã thuộc tài khoản '${samePhone.username}'. Nếu là người thân dùng chung SĐT hãy chọn liên kết người thân; nếu khách đã lỡ tự đăng ký hãy chọn chuyển liên kết tài khoản.`,
+                        409
+                    );
+                }
+            }
+
+            const role = await roleModel.findIdByCode(connection, 'patient');
+            if (!role) {
+                throw createHttpError('Không tìm thấy vai trò patient trong hệ thống', 500);
+            }
+
+            const tempPassword = generateSecureTempPassword([
+                username,
+                email,
+                patient.full_name,
+                patient.patient_code
+            ]);
+            const passwordHash = await bcrypt.hash(tempPassword, 10);
+
+            const newUserId = await userModel.create(connection, {
+                roleId: role.id,
+                username,
+                email,
+                phone: phone || null,
+                passwordHash,
+                fullName: patient.full_name,
+                isActive: 1,
+                mustChangePassword: 1
+            });
+
+            const assigned = await patientModel.assignUserId(connection, patient.id, newUserId);
+            if (!assigned) {
+                throw createHttpError(
+                    'Không thể gán tài khoản cho hồ sơ bệnh nhân (có thể đã được cấp trước đó)',
+                    409
+                );
+            }
+
+            if (phone && phone !== normalizePhoneCompare(patient.phone)) {
+                await patientModel.updateById(connection, patient.id, { phone });
+            }
+
+            // Ghi audit_logs — TUYỆT ĐỐI KHÔNG ghi tempPassword
+            await auditLogModel.create(connection, {
+                userId: actorUserId,
+                action: 'patient_account_provision',
+                entityType: 'patient',
+                entityId: patient.id,
+                detail: {
+                    mode: 'create',
+                    patientCode: patient.patient_code,
+                    createdUserId: newUserId,
+                    username,
+                    identityVerified: true,
+                    mustChangePassword: true
+                },
+                ipAddress
+            });
+
+            await connection.commit();
+            return {
+                mode: 'create',
+                patientId: patient.id,
+                patientCode: patient.patient_code,
+                userId: newUserId,
+                username,
+                email,
+                phone: phone || null,
+                mustChangePassword: true,
+                tempPassword
+            };
+        }
+
+        // -----------------------------------------------------------------
+        // CHẾ ĐỘ 2: CHUYỂN LIÊN KẾT TỪ TÀI KHOẢN KHÁCH ĐÃ LỠ TỰ ĐĂNG KÝ
+        // -----------------------------------------------------------------
+        if (mode === 'link_existing') {
+            const identifier =
+                body.existingAccount ?? body.existingUserId ?? body.username ?? body.phone;
+            const targetUser = await userModel.findActivePatientUserByIdentifier(
+                connection,
+                identifier,
+                { forUpdate: true }
+            );
+            if (!targetUser) {
+                throw createHttpError(
+                    'Không tìm thấy tài khoản bệnh nhân đang hoạt động tương ứng',
+                    404
+                );
+            }
+            if (targetUser.ambiguous) {
+                throw createHttpError(
+                    'Có nhiều tài khoản khớp thông tin này, vui lòng nhập chính xác username hoặc email',
+                    409
+                );
+            }
+
+            const existingProfile = await patientModel.findByUserIdForUpdate(
+                connection,
+                targetUser.id
+            );
+
+            if (existingProfile) {
+                if (Number(existingProfile.id) === Number(patient.id)) {
+                    throw createHttpError('Tài khoản này đã được liên kết với hồ sơ hiện tại', 409);
+                }
+
+                // Kiểm tra SĐT và ngày sinh giữa hai hồ sơ phải khớp
+                const oldPhone = normalizePhoneCompare(patient.phone);
+                const newPhone = normalizePhoneCompare(existingProfile.phone || targetUser.phone);
+                const oldDob = patient.date_of_birth || null;
+                const newDob = existingProfile.date_of_birth || null;
+
+                if (!oldPhone || !newPhone || oldPhone !== newPhone) {
+                    throw createHttpError(
+                        'Số điện thoại của hồ sơ cũ và hồ sơ mới không khớp, không thể chuyển liên kết',
+                        400
+                    );
+                }
+                if (!oldDob || !newDob || oldDob !== newDob) {
+                    throw createHttpError(
+                        'Ngày sinh của hồ sơ cũ và hồ sơ mới không khớp, không thể chuyển liên kết',
+                        400
+                    );
+                }
+
+                // Kiểm tra hồ sơ mới chưa phát sinh dữ liệu
+                const activity = await patientModel.countPatientActivity(
+                    connection,
+                    existingProfile.id
+                );
+                if (activity.total > 0) {
+                    throw createHttpError(
+                        'Hồ sơ của tài khoản này đã phát sinh dữ liệu (lịch hẹn, bệnh án, hóa đơn hoặc thông tin y tế), cần chức năng gộp hồ sơ của Quản trị viên',
+                        409
+                    );
+                }
+
+                // Bắt buộc gỡ user_id khỏi hồ sơ trống TRƯỚC khi gán sang hồ sơ cũ vì uq_patients_user
+                await patientModel.unlinkAndSoftDeleteEmptyProfile(connection, existingProfile.id);
+            }
+
+            const assigned = await patientModel.assignUserId(
+                connection,
+                patient.id,
+                targetUser.id
+            );
+            if (!assigned) {
+                throw createHttpError(
+                    'Không thể liên kết tài khoản cho hồ sơ bệnh nhân này',
+                    409
+                );
+            }
+
+            await auditLogModel.create(connection, {
+                userId: actorUserId,
+                action: 'patient_account_link_existing',
+                entityType: 'patient',
+                entityId: patient.id,
+                detail: {
+                    mode: 'link_existing',
+                    patientCode: patient.patient_code,
+                    linkedUserId: targetUser.id,
+                    username: targetUser.username,
+                    archivedEmptyPatientId: existingProfile?.id ?? null,
+                    identityVerified: true
+                },
+                ipAddress
+            });
+
+            await connection.commit();
+            return {
+                mode: 'link_existing',
+                patientId: patient.id,
+                patientCode: patient.patient_code,
+                userId: targetUser.id,
+                username: targetUser.username,
+                archivedEmptyPatientId: existingProfile?.id ?? null
+            };
+        }
+
+        // -----------------------------------------------------------------
+        // CHẾ ĐỘ 3: LIÊN KẾT NGƯỜI THÂN QUA patient_relations (DÙNG CHUNG SĐT)
+        // -----------------------------------------------------------------
+        const accountIdentifier = body.accountIdentifier ?? body.accountUserId ?? body.phone;
+        const ownerUser = await userModel.findActivePatientUserByIdentifier(
+            connection,
+            accountIdentifier,
+            { forUpdate: true }
+        );
+        if (!ownerUser) {
+            throw createHttpError(
+                'Không tìm thấy tài khoản chủ (role bệnh nhân) đang hoạt động tương ứng',
+                404
+            );
+        }
+        if (ownerUser.ambiguous) {
+            throw createHttpError(
+                'Có nhiều tài khoản khớp thông tin này, vui lòng nhập chính xác username hoặc email chủ tài khoản',
+                409
+            );
+        }
+
+        const existingRel = await patientModel.existsRelation(
+            connection,
+            ownerUser.id,
+            patient.id
+        );
+        if (existingRel) {
+            throw createHttpError(
+                `Hồ sơ này đã được liên kết người thân (${existingRel.relationship}) với tài khoản '${ownerUser.username}'`,
+                409
+            );
+        }
+
+        const relationship = String(body.relationship).trim();
+        const relationId = await patientModel.createRelationLink(connection, {
+            accountUserId: ownerUser.id,
+            patientId: patient.id,
+            relationship
+        });
+
+        await auditLogModel.create(connection, {
+            userId: actorUserId,
+            action: 'patient_relation_link',
+            entityType: 'patient',
+            entityId: patient.id,
+            detail: {
+                mode: 'link_relation',
+                patientCode: patient.patient_code,
+                accountUserId: ownerUser.id,
+                accountUsername: ownerUser.username,
+                relationId,
+                relationship,
+                identityVerified: true,
+                accountOwnerConsent: true
+            },
+            ipAddress
+        });
+
+        await connection.commit();
+        return {
+            mode: 'link_relation',
+            relationId,
+            patientId: patient.id,
+            patientCode: patient.patient_code,
+            accountUserId: ownerUser.id,
+            accountUsername: ownerUser.username,
+            relationship
+        };
+    } catch (error) {
+        await connection.rollback();
+        if (error.code === 'ER_DUP_ENTRY') {
+            throw createHttpError('Tài khoản, email hoặc liên kết người thân đã tồn tại', 409);
+        }
+        throw error;
+    } finally {
+        connection.release();
+    }
 };

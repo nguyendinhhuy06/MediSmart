@@ -92,9 +92,57 @@ function handlePrintRecord(rec) {
     window.print();
 }
 
-function openRecordDetailDrawer(rec, triggerEl) {
+async function openRecordDetailDrawer(recSummary, triggerEl) {
     closeDetailDrawer();
     activeTrigger = triggerEl || document.activeElement;
+
+    let rec = recSummary;
+    try {
+        const [detailRes, sumRes] = await Promise.all([
+            api.get(`/medical-records/${recSummary.id}`).catch(() => null),
+            recSummary.patientId
+                ? api.get(`/doctors/patients/${recSummary.patientId}/summary`).catch(() => null)
+                : Promise.resolve(null)
+        ]);
+        const d = detailRes?.data;
+        const p = sumRes?.data?.patient || {};
+        const genderMap = { male: 'Nam', female: 'Nữ', other: 'Khác' };
+        if (d) {
+            const v = d.vitals || {};
+            const diags = Array.isArray(d.diagnoses) ? d.diagnoses : [];
+            const primary = diags.find(x => x.isPrimary) || diags[0];
+            rec = {
+                ...recSummary,
+                ...d,
+                code: `BA-${d.id}`,
+                date: d.visitDate ? String(d.visitDate).slice(0, 10) : recSummary.date,
+                specialty: d.specialtyName || recSummary.specialty,
+                examStatus: d.status || recSummary.examStatus,
+                vitalSigns: v,
+                clinicalExam: v.clinicalExam || {},
+                diagnosis: primary ? `${primary.icd10Code} - ${primary.icd10Name}` : (v.diagnosisText || '—'),
+                secondaryDiagnosis: diags.filter(x => x !== primary).map(x => `${x.icd10Code} - ${x.icd10Name}`).join('; '),
+                orderedServices: (d.labOrders || []).map(lo => ({ name: lo.serviceName, price: Number(lo.servicePrice || 0), quantity: 1 })),
+                prescription: d.prescription ? {
+                    code: `DT-${d.prescription.id}`,
+                    medicines: (d.prescription.items || []).map(it => ({
+                        name: it.medicineName,
+                        quantity: it.quantity,
+                        unit: it.unitName || 'Viên',
+                        dosage: it.dosage || ''
+                    }))
+                } : null,
+                patientCode: p.patientCode || d.patientCode || recSummary.patientCode,
+                patientName: p.fullName || d.patientName || recSummary.patientName,
+                patientPhone: p.phone || d.patientPhone || recSummary.patientPhone || '',
+                patientDob: p.dateOfBirth || d.patientDob || recSummary.patientDob || '',
+                patientGender: genderMap[p.gender || d.patientGender] || recSummary.patientGender || '—',
+                patientAddress: p.address || '',
+                allergies: (sumRes?.data?.allergies || []).map(a => ({ name: a.allergen, severity: a.severity })),
+                chronicDiseases: (sumRes?.data?.conditions || []).map(c => ({ name: c.conditionName }))
+            };
+        }
+    } catch {}
 
     const backdrop = document.createElement('div');
     backdrop.id = 'histDrawerBackdrop';
@@ -133,9 +181,16 @@ function openRecordDetailDrawer(rec, triggerEl) {
 
             <div style="background:var(--border-light);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);display:grid;grid-template-columns:120px 1fr;gap:4px;">
                 <span class="text-muted">Bệnh nhân:</span><strong>${escapeHtml(rec.patientName)} (${escapeHtml(rec.patientCode)})</strong>
-                <span class="text-muted">Tuổi / Giới:</span><span>${escapeHtml(ageStr)} • ${escapeHtml(rec.patientGender || '—')}</span>
-                <span class="text-muted">Điện thoại:</span><span>${escapeHtml(rec.patientPhone || '—')}</span>
+                <span class="text-muted">Ngày sinh / Tuổi:</span><span>${escapeHtml(rec.patientDob ? formatDate(rec.patientDob) : '—')} (${escapeHtml(ageStr)}) • ${escapeHtml(rec.patientGender || '—')}</span>
+                <span class="text-muted">Điện thoại:</span><strong>${escapeHtml(rec.patientPhone || '—')}</strong>
+                ${rec.patientAddress ? `<span class="text-muted">Địa chỉ:</span><span>${escapeHtml(rec.patientAddress)}</span>` : ''}
             </div>
+
+            ${rec.examStatus === 'draft' ? `
+                <div style="display:flex;justify-content:flex-end;">
+                    <a href="exam.html?recordId=${encodeURIComponent(String(rec.id))}" class="btn btn-primary btn-sm">Tiếp tục khám &amp; Hoàn tất hồ sơ này</a>
+                </div>
+            ` : ''}
 
             ${buildAllergyBannerHtml({ allergies: rec.allergies || [], chronicDiseases: rec.chronicDiseases || [], compact: true })}
 
@@ -270,43 +325,62 @@ async function loadHistoryData() {
     if (contentErrEl) contentErrEl.innerHTML = '';
 
     try {
-        if (filterState.patientId && !filterState.q && !filterState.date && !filterState.from && !filterState.to && filterState.specialtyId === 'all') {
-            const res = await api.get(`/patients/${filterState.patientId}/records`);
-            selectedPatientObj = res.data.patient || null;
-            recordsState = (res.data.records || []).map(r => ({
-                ...r,
-                patientCode: selectedPatientObj?.code || `BN-${r.patientId}`,
-                patientName: selectedPatientObj?.fullName || (r.patientName && r.patientName !== 'Bệnh nhân' ? r.patientName : '') || '—',
-                patientPhone: selectedPatientObj?.phone || '',
-                patientDob: selectedPatientObj?.dob || '',
-                patientGender: selectedPatientObj?.gender || '',
-                allergies: selectedPatientObj?.allergies || [],
-                chronicDiseases: selectedPatientObj?.chronicDiseases || [],
-                examStatus: r.examStatus || 'confirmed'
-            }));
+        const params = new URLSearchParams({ limit: '100' });
+        if (filterState.q.trim()) params.set('q', filterState.q.trim());
+        if (filterState.patientId) params.set('patientId', filterState.patientId);
+        if (filterState.date) {
+            params.set('from', filterState.date);
+            params.set('to', filterState.date);
         } else {
-            selectedPatientObj = null;
-            const params = new URLSearchParams();
-            if (filterState.q.trim()) params.set('q', filterState.q.trim());
-            if (filterState.patientId) params.set('patientId', filterState.patientId);
-            if (filterState.date) params.set('date', filterState.date);
             if (filterState.from) params.set('from', filterState.from);
             if (filterState.to) params.set('to', filterState.to);
-            if (filterState.specialtyId !== 'all') params.set('specialtyId', filterState.specialtyId);
-
-            const res = await api.get(`/doctor/history?${params.toString()}`);
-            recordsState = res.data.records || [];
-            if (Array.isArray(res.data.specialties) && !specialtiesState.length) {
-                specialtiesState = res.data.specialties;
-                const specSel = document.getElementById('docHistSpecialtyFilter');
-                if (specSel) {
-                    specSel.innerHTML = [
-                        '<option value="all">Tất cả chuyên khoa</option>',
-                        ...specialtiesState.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`)
-                    ].join('');
-                }
-            }
         }
+
+        const [histRes, sumRes] = await Promise.all([
+            api.get(`/doctor/history?${params.toString()}`),
+            filterState.patientId
+                ? api.get(`/doctors/patients/${filterState.patientId}/summary`).catch(() => null)
+                : Promise.resolve(null)
+        ]);
+
+        if (sumRes?.data?.patient) {
+            const p = sumRes.data.patient;
+            selectedPatientObj = {
+                ...p,
+                code: p.patientCode,
+                dob: p.dateOfBirth,
+                allergies: (sumRes.data.allergies || []).map((a) => ({ name: a.allergen, severity: a.severity })),
+                chronicDiseases: (sumRes.data.conditions || []).map((c) => ({ name: c.conditionName }))
+            };
+        } else {
+            selectedPatientObj = null;
+        }
+
+        const rawList = Array.isArray(histRes?.data) ? histRes.data : [];
+        recordsState = rawList.map((r) => {
+            const v = r.vitals || {};
+            const diags = Array.isArray(r.diagnoses) ? r.diagnoses : [];
+            const primaryDiag = diags.find((d) => d.isPrimary) || diags[0];
+            return {
+                ...r,
+                code: `BA-${r.id}`,
+                date: r.visitDate ? String(r.visitDate).slice(0, 10) : '',
+                specialty: r.specialtyName || '',
+                examStatus: r.status || 'confirmed',
+                vitalSigns: v,
+                clinicalExam: v.clinicalExam || {},
+                diagnosis: primaryDiag ? `${primaryDiag.icd10Code} - ${primaryDiag.icd10Name}` : (v.diagnosisText || '—'),
+                secondaryDiagnosis: diags.filter((d) => d !== primaryDiag).map((d) => `${d.icd10Code} - ${d.icd10Name}`).join('; '),
+                advice: r.plan || v.advice || '',
+                patientCode: r.patientCode || selectedPatientObj?.code || `BN-${r.patientId}`,
+                patientPhone: r.patientPhone || selectedPatientObj?.phone || '',
+                patientDob: r.patientDob || selectedPatientObj?.dob || '',
+                patientGender: r.patientGender === 'male' ? 'Nam' : (r.patientGender === 'female' ? 'Nữ' : (r.patientGender === 'other' ? 'Khác' : (selectedPatientObj?.gender || ''))),
+                allergies: selectedPatientObj?.allergies || [],
+                chronicDiseases: selectedPatientObj?.chronicDiseases || []
+            };
+        });
+
         renderRecordsView();
     } catch (err) {
         recordsState = [];
@@ -343,8 +417,8 @@ function renderShell() {
         <section class="hist-card">
             <div class="hist-filters">
                 <div class="form-group" style="margin:0;">
-                    <label for="docHistSearchInput" class="form-label">Tìm kiếm (Tên/Mã BN, Mã khám, Chẩn đoán)</label>
-                    <input type="text" id="docHistSearchInput" class="form-input" placeholder="Nhập tên, mã BN, chẩn đoán...">
+                    <label for="docHistSearchInput" class="form-label">Tìm kiếm (Tên, SĐT, Mã BN, Chẩn đoán)</label>
+                    <input type="text" id="docHistSearchInput" class="form-input" placeholder="Nhập tên, SĐT, mã BN, chẩn đoán...">
                 </div>
                 <div class="form-group" style="margin:0;">
                     <label for="docHistoryPatientSelect" class="form-label">Bệnh nhân hàng chờ</label>
@@ -393,7 +467,12 @@ function renderShell() {
             {
                 key: 'patientName',
                 label: 'Bệnh nhân',
-                render: (_v, row) => `<strong>${escapeHtml(row.patientName)}</strong><div class="text-muted" style="font-size:11px;">${escapeHtml(row.patientCode)}</div>`
+                render: (_v, row) => `
+                    <strong>${escapeHtml(row.patientName)}</strong>
+                    <div class="text-muted" style="font-size:11px;">
+                        ${escapeHtml(row.patientCode)}${row.patientPhone ? ` • ${escapeHtml(row.patientPhone)}` : ''}${row.patientDob ? ` • NS: ${escapeHtml(formatDate(row.patientDob))}` : ''}
+                    </div>
+                `
             },
             {
                 key: 'date',
@@ -420,7 +499,7 @@ function renderShell() {
                 label: 'Thao tác',
                 render: (_v, row) => `
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        ${row.examStatus === 'draft' && row.appointmentId ? `<a href="exam.html?appointmentId=${encodeURIComponent(String(row.appointmentId))}" class="btn btn-sm btn-primary" style="white-space:nowrap;">Tiếp tục khám</a>` : ''}
+                        ${row.examStatus === 'draft' ? `<a href="exam.html?recordId=${encodeURIComponent(String(row.id))}" class="btn btn-sm btn-primary" style="white-space:nowrap;">Tiếp tục khám</a>` : ''}
                         <button type="button" class="btn btn-sm btn-outline hist-btn-detail" data-rec-id="${escapeHtml(String(row.id))}" style="white-space:nowrap;">Chi tiết</button>
                         <button type="button" class="btn btn-sm btn-outline hist-btn-print" data-rec-id="${escapeHtml(String(row.id))}" style="white-space:nowrap;">In</button>
                     </div>
@@ -500,7 +579,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', async () => {
-    if (!initStaffShell({ allowedRoles: ['doctor'], activePage: 'doctor-history' })) return;
+    if (!(await initStaffShell({ allowedRoles: ['doctor'], activePage: 'doctor-history' }))) return;
 
     renderShell();
 

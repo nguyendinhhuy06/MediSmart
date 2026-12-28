@@ -14,12 +14,13 @@ import { Toast } from '../components/toast.js';
 import { formatCurrency, formatDateTime, escapeHtml } from '../utils/helpers.js';
 
 const SERVICE_CATEGORIES = [
-    { value: 'Khám bệnh', label: 'Khám bệnh' },
-    { value: 'Xét nghiệm', label: 'Xét nghiệm' },
-    { value: 'Chẩn đoán hình ảnh', label: 'Chẩn đoán hình ảnh' },
-    { value: 'Thủ thuật', label: 'Thủ thuật' },
-    { value: 'Tư vấn', label: 'Tư vấn' }
+    { value: 'consultation', label: 'Khám bệnh' },
+    { value: 'lab', label: 'Xét nghiệm' },
+    { value: 'procedure', label: 'Thủ thuật' },
+    { value: 'other', label: 'Khác' }
 ];
+
+const SERVICE_CATEGORY_LABELS = Object.fromEntries(SERVICE_CATEGORIES.map(c => [c.value, c.label]));
 
 const state = {
     services: [],
@@ -27,7 +28,7 @@ const state = {
 };
 
 export async function initServicesPage() {
-    if (!initAdminShell({ activePage: 'services' })) return;
+    if (!(await initAdminShell({ activePage: 'services' }))) return;
 
     const root = document.getElementById('adminPageContent');
     if (!root) return;
@@ -72,18 +73,13 @@ export async function initServicesPage() {
                 key: 'name',
                 label: 'Tên dịch vụ',
                 sortable: true,
-                render: (val, row) => `
-                    <div>
-                        <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(val)}</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">${escapeHtml(row.description || '—')}</div>
-                    </div>
-                `
+                render: (val) => `<div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(val || '—')}</div>`
             },
             {
                 key: 'category',
                 label: 'Nhóm',
                 sortable: true,
-                render: (val) => escapeHtml(val || '—')
+                render: (val) => escapeHtml(SERVICE_CATEGORY_LABELS[val] || val || '—')
             },
             {
                 key: 'price',
@@ -153,7 +149,10 @@ async function loadServices() {
     state.table?.setLoading(true);
     try {
         const res = await api.get('/services?includeInactive=1');
-        state.services = res?.data || [];
+        state.services = (res?.data || []).map(s => ({
+            ...s,
+            status: s.isActive ? 'active' : 'inactive'
+        }));
         state.table?.setData(state.services);
     } catch (err) {
         state.table?.setError(err?.message || 'Không thể tải bảng giá dịch vụ.');
@@ -163,16 +162,22 @@ async function loadServices() {
 function openServiceDrawer(svc) {
     const isEdit = Boolean(svc);
     const fields = [
-        ...(isEdit
-            ? [{ name: 'code', label: 'Mã dịch vụ', type: 'text', readOnly: true }]
-            : [{ name: 'code', label: 'Mã dịch vụ (để trống để tự sinh)', type: 'text', placeholder: 'VD: DV-007' }]),
+        {
+            name: 'code',
+            label: 'Mã dịch vụ',
+            type: 'text',
+            required: true,
+            minLength: 2,
+            maxLength: 30,
+            placeholder: 'VD: DV-KHAM-01'
+        },
         {
             name: 'name',
             label: 'Tên dịch vụ',
             type: 'text',
             required: true,
             minLength: 2,
-            maxLength: 100,
+            maxLength: 150,
             placeholder: 'VD: Khám tim mạch chuyên sâu'
         },
         {
@@ -192,21 +197,7 @@ function openServiceDrawer(svc) {
                 step: 1000,
                 placeholder: 'VD: 300000'
             }]
-            : []),
-        {
-            name: 'duration',
-            label: 'Thời lượng dự kiến (phút)',
-            type: 'number',
-            min: 5,
-            max: 180
-        },
-        {
-            name: 'description',
-            label: 'Mô tả dịch vụ',
-            type: 'textarea',
-            rows: 3,
-            maxLength: 300
-        }
+            : [])
     ];
 
     openFormDrawer({
@@ -217,36 +208,29 @@ function openServiceDrawer(svc) {
             ? {
                 code: svc.code || '',
                 name: svc.name || '',
-                category: svc.category || 'Khám bệnh',
-                duration: svc.duration ?? 30,
-                description: svc.description || ''
+                category: svc.category || 'consultation'
             }
             : {
                 code: '',
                 name: '',
-                category: 'Khám bệnh',
-                price: 300000,
-                duration: 30,
-                description: ''
+                category: 'consultation',
+                price: 300000
             },
         fields,
         onSubmit: async (values) => {
             if (isEdit) {
                 await api.patch(`/services/${svc.id}`, {
-                    name: values.name,
-                    category: values.category,
-                    duration: Number(values.duration) || 30,
-                    description: values.description
+                    code: values.code.trim().toUpperCase(),
+                    name: values.name.trim(),
+                    category: values.category
                 });
                 Toast.success('Đã cập nhật thông tin dịch vụ.');
             } else {
                 await api.post('/services', {
-                    code: values.code,
-                    name: values.name,
+                    code: values.code.trim().toUpperCase(),
+                    name: values.name.trim(),
                     category: values.category,
-                    price: values.price,
-                    duration: Number(values.duration) || 30,
-                    description: values.description
+                    price: Number(values.price)
                 });
                 Toast.success('Đã thêm dịch vụ mới.');
             }
@@ -306,9 +290,9 @@ function openPriceChangeDrawer(svc) {
                 throw new Error('Đã hủy xác nhận đổi giá.');
             }
 
-            await api.patch(`/services/${svc.id}/price`, {
+            await api.patch(`/services/${svc.id}`, {
                 price: newPrice,
-                reason
+                priceChangeReason: reason
             });
             Toast.success(`Đã cập nhật giá "${svc.name}" thành ${formatCurrency(newPrice)}.`);
             await loadServices();
@@ -362,8 +346,8 @@ async function openPriceHistoryModal(svc) {
 
     const bodyEl = modal.querySelector('#priceHistBody');
     try {
-        const res = await api.get(`/services/${svc.id}/price-history`);
-        const history = res?.data || [];
+        const res = await api.get(`/services/${svc.id}`);
+        const history = res?.data?.priceHistory || [];
         if (history.length === 0) {
             bodyEl.innerHTML = `<div class="admin-state-box"><p class="admin-state-title">Chưa có lịch sử điều chỉnh giá</p><p class="admin-state-desc">Dịch vụ đang dùng mức giá khởi tạo ban đầu.</p></div>`;
             return;
@@ -382,10 +366,10 @@ async function openPriceHistoryModal(svc) {
                 <tbody>
                     ${history.map(item => `
                         <tr>
-                            <td>${formatDateTime(item.effectiveFrom)}</td>
+                            <td>${formatDateTime(item.changedAt)}</td>
                             <td>${item.oldPrice !== null && item.oldPrice !== undefined ? formatCurrency(item.oldPrice) : 'Khởi tạo'}</td>
                             <td><strong style="color: var(--primary);">${formatCurrency(item.newPrice)}</strong></td>
-                            <td>${escapeHtml(item.changedBy || 'Quản trị viên')}</td>
+                            <td>${escapeHtml(item.changedByName || 'Quản trị viên')}</td>
                             <td>${escapeHtml(item.reason || '—')}</td>
                         </tr>
                     `).join('')}
@@ -398,7 +382,7 @@ async function openPriceHistoryModal(svc) {
 }
 
 async function handleToggleService(svc) {
-    const isActive = (svc.status || 'active') === 'active';
+    const isActive = Boolean(svc.isActive);
     if (isActive) {
         const reason = await promptReason({
             title: `Ngừng dịch vụ "${svc.name}"`,
@@ -410,7 +394,7 @@ async function handleToggleService(svc) {
         if (!reason) return;
 
         try {
-            await api.patch(`/services/${svc.id}`, { status: 'inactive', auditReason: reason });
+            await api.patch(`/services/${svc.id}`, { isActive: false });
             Toast.success(`Đã ngừng dịch vụ "${svc.name}".`);
             await loadServices();
         } catch (err) {
@@ -429,7 +413,7 @@ async function handleToggleService(svc) {
     if (!ok) return;
 
     try {
-        await api.patch(`/services/${svc.id}`, { status: 'active', auditReason: 'Kích hoạt lại dịch vụ' });
+        await api.patch(`/services/${svc.id}`, { isActive: true });
         Toast.success(`Đã kích hoạt dịch vụ "${svc.name}".`);
         await loadServices();
     } catch (err) {

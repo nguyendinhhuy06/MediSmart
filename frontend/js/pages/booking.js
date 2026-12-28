@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { getUserDisplay } from '../auth.js';
 import { refreshIcons } from '../app.js';
 import { formatCurrency, formatDate, escapeHtml } from '../utils/helpers.js';
+import { openAiChatPanel } from '../components/ai-chat-panel.js';
 import { getInitials } from '../utils/formatters.js';
 import {
     Toast,
@@ -150,29 +151,40 @@ async function handleQueryPrefill() {
                 return;
             }
 
-            state.rescheduleAppointment = target;
+            state.rescheduleAppointment = {
+                ...target,
+                code: target.code || target.appointmentCode || '',
+                time: target.slotStart || target.time || '',
+                specialty: target.specialtyName || target.specialty || ''
+            };
             state.reason = target.reason || '';
             state.notes = target.notes || '';
             state.selectedDate = target.date || '';
-            state.selectedTime = target.time || '';
+            state.selectedTime = target.slotStart || target.time || '';
             if (!paramDoctorId && target.doctorId) paramDoctorId = Number(target.doctorId);
             if (!paramSpecialtyId && target.specialtyId) paramSpecialtyId = Number(target.specialtyId);
         }
 
         if (paramDoctorId) {
             const doc = allDoctors.find(d => Number(d.id) === paramDoctorId);
-            if (doc && doc.status === 'active') {
-                state.selectedDoctor = doc;
+            const docIsActive = doc && (doc.isActive !== undefined ? Boolean(doc.isActive) : doc.status === 'active');
+            if (doc && docIsActive) {
+                state.selectedDoctor = {
+                    ...doc,
+                    name: doc.displayName || doc.fullName || doc.name || '',
+                    specialty: doc.specialtyName || doc.specialty || '',
+                    status: 'active'
+                };
                 state.selectedSpecialty = state.specialties.find(s => Number(s.id) === Number(doc.specialtyId)) || {
                     id: doc.specialtyId,
-                    name: doc.specialty,
+                    name: doc.specialtyName || doc.specialty || '',
                     price: doc.price
                 };
                 state.doctors = allDoctors.filter(d => Number(d.specialtyId) === Number(doc.specialtyId));
                 state.step = 3;
                 return;
             }
-            if (doc && doc.status !== 'active') {
+            if (doc && !docIsActive) {
                 Toast.warning('Bác sĩ được chọn hiện đang nghỉ. Vui lòng chọn bác sĩ khác.');
             }
         }
@@ -374,7 +386,7 @@ function drawSpecialties(listArea) {
     }).join('');
 
     const unknownCardHtml = `
-        <a href="../ai/chat.html" class="booking-option-card booking-option-card--ai">
+        <button type="button" class="booking-option-card booking-option-card--ai" data-open-ai-chat="1">
             <div class="booking-option-card__top">
                 <div class="booking-option-card__icon" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
@@ -387,11 +399,15 @@ function drawSpecialties(listArea) {
                 <span>Mở trợ lý tư vấn</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </div>
-        </a>
+        </button>
     `;
 
     listArea.innerHTML = `<div class="booking-specialty-grid">${cardsHtml}${unknownCardHtml}</div>`;
     refreshIcons(listArea);
+
+    listArea.querySelector('[data-open-ai-chat]')?.addEventListener('click', (e) => {
+        openAiChatPanel(e.currentTarget);
+    });
 
     listArea.querySelectorAll('[data-specialty-id]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -479,7 +495,13 @@ function drawDoctors(listArea) {
         return;
     }
 
-    const html = state.doctors.map(doc => {
+    const html = state.doctors.map(rawDoc => {
+        const doc = {
+            ...rawDoc,
+            name: rawDoc.displayName || rawDoc.fullName || rawDoc.name || '',
+            specialty: rawDoc.specialtyName || rawDoc.specialty || '',
+            status: rawDoc.isActive !== undefined ? (rawDoc.isActive ? 'active' : 'inactive') : (rawDoc.status || 'active')
+        };
         const isActive = doc.status === 'active';
         const isSelected = state.selectedDoctor && Number(state.selectedDoctor.id) === Number(doc.id);
         const initials = getInitials(doc.name);
@@ -496,12 +518,12 @@ function drawDoctors(listArea) {
                         <div class="booking-doctor-card__spec">${escapeHtml(doc.specialty)}</div>
                     </div>
                     ${!isActive
-                        ? `<span class="badge badge-secondary">${escapeHtml(doc.leaveNote || 'Đang nghỉ')}</span>`
+                        ? `<span class="badge badge-secondary">Tạm nghỉ</span>`
                         : (isSelected ? '<span class="badge badge-primary">Đã chọn</span>' : '<span class="badge badge-success">Đang khám</span>')
                     }
                 </div>
                 <div class="booking-option-card__meta">
-                    <span>${doc.experience || 5} năm kinh nghiệm • ${escapeHtml(doc.education || '')}</span>
+                    <span>${escapeHtml(doc.title || 'Bác sĩ chuyên khoa')} • ${Number(doc.defaultSlotMinutes || 20)} phút/lượt</span>
                     <strong>${formatCurrency(doc.price || state.selectedSpecialty?.price || 300000)}</strong>
                 </div>
             </button>
@@ -514,8 +536,16 @@ function drawDoctors(listArea) {
     listArea.querySelectorAll('[data-doctor-id]:not(:disabled)').forEach(btn => {
         btn.addEventListener('click', () => {
             const docId = Number(btn.dataset.doctorId);
-            const chosen = state.doctors.find(d => Number(d.id) === docId);
-            if (!chosen || chosen.status !== 'active') return;
+            const rawChosen = state.doctors.find(d => Number(d.id) === docId);
+            const isActive = rawChosen && (rawChosen.isActive !== undefined ? Boolean(rawChosen.isActive) : rawChosen.status === 'active');
+            if (!rawChosen || !isActive) return;
+
+            const chosen = {
+                ...rawChosen,
+                name: rawChosen.displayName || rawChosen.fullName || rawChosen.name || '',
+                specialty: rawChosen.specialtyName || rawChosen.specialty || '',
+                status: 'active'
+            };
 
             if (!state.selectedDoctor || Number(state.selectedDoctor.id) !== docId) {
                 state.selectedDoctor = chosen;
@@ -651,24 +681,32 @@ async function loadSlotsAndAppointments() {
     renderSkeleton(slotsArea, 2);
 
     try {
-        const user = getUserDisplay();
         const excludeParam = state.rescheduleAppointment
             ? `&excludeAppointmentId=${encodeURIComponent(state.rescheduleAppointment.id)}`
             : '';
         const [slotsRes, apptsRes] = await Promise.all([
-            api.get(`/doctors/${state.selectedDoctor.id}/slots?date=${encodeURIComponent(state.selectedDate)}${excludeParam}`),
-            api.get(`/appointments?patientId=${encodeURIComponent(user.patientId || user.id || 1)}`)
+            api.get(`/slots?doctorId=${encodeURIComponent(state.selectedDoctor.id)}&date=${encodeURIComponent(state.selectedDate)}${excludeParam}`),
+            api.get('/appointments').catch(() => ({ success: true, data: [] }))
         ]);
 
         if (!slotsRes.success) throw new Error(slotsRes.message || 'Không tải được khung giờ khám.');
 
+        const rawSlots = Array.isArray(slotsRes.data) ? slotsRes.data : (slotsRes.data?.slots || []);
+        const anyAvail = rawSlots.some(s => s.available);
         state.slotsMeta = {
-            isAvailable: slotsRes.data.isAvailable,
-            allExpiredToday: Boolean(slotsRes.data.allExpiredToday),
-            reason: slotsRes.data.reason || ''
+            isAvailable: rawSlots.length > 0,
+            allExpiredToday: state.selectedDate === getTodayVnDateStr() && rawSlots.length > 0 && !anyAvail,
+            reason: rawSlots.length === 0 ? 'Bác sĩ không có lịch khám vào ngày này.' : ''
         };
-        state.slots = slotsRes.data.slots || [];
-        state.myAppointments = apptsRes.success ? (apptsRes.data || []) : [];
+        state.slots = rawSlots;
+        state.myAppointments = apptsRes.success
+            ? (apptsRes.data || []).map(a => ({
+                ...a,
+                code: a.code || a.appointmentCode || '',
+                time: a.slotStart || a.time || '',
+                specialty: a.specialtyName || a.specialty || ''
+            }))
+            : [];
 
         drawSlots(slotsArea);
         updatePatientConflictBanner();
@@ -988,37 +1026,46 @@ async function submitBooking(reasonTrimmed) {
     }
 
     try {
-        const user = getUserDisplay();
         const isReschedule = Boolean(state.rescheduleAppointment);
+        const startTimeStr = `${state.selectedDate} ${state.selectedTime}`;
+        const combinedReason = state.notes.trim()
+            ? `${reasonTrimmed} (${state.notes.trim()})`.slice(0, 255)
+            : reasonTrimmed;
+
         const res = isReschedule
-            ? await api.patch(`/appointments/${state.rescheduleAppointment.id}/reschedule`, {
-                specialtyId: state.selectedSpecialty?.id || state.selectedDoctor.specialtyId,
+            ? await api.patch(`/patients/me/appointments/${state.rescheduleAppointment.id}`, {
                 doctorId: state.selectedDoctor.id,
-                date: state.selectedDate,
-                time: state.selectedTime,
-                reason: reasonTrimmed,
-                notes: state.notes.trim()
+                startTime: startTimeStr,
+                reason: combinedReason,
+                rescheduleReason: 'Bệnh nhân đổi lịch hẹn trực tuyến'
             })
             : await api.post('/appointments', {
-                patientId: user.patientId || user.id || 1,
-                patientName: user.name,
                 specialtyId: state.selectedSpecialty?.id || state.selectedDoctor.specialtyId,
                 doctorId: state.selectedDoctor.id,
                 date: state.selectedDate,
-                time: state.selectedTime,
-                reason: reasonTrimmed,
-                notes: state.notes.trim()
+                slotStart: state.selectedTime,
+                reason: combinedReason
             });
 
         if (!res.success || !res.data) {
             throw new Error(res.message || 'Không thể xử lý lịch hẹn.');
         }
 
+        const apptData = {
+            ...res.data,
+            code: res.data.code || res.data.appointmentCode || '',
+            specialty: res.data.specialtyName || res.data.specialty || state.selectedSpecialty?.name || '',
+            doctorName: res.data.doctorName || state.selectedDoctor?.name || '',
+            date: res.data.date || state.selectedDate,
+            time: res.data.slotStart || res.data.time || state.selectedTime,
+            reason: res.data.reason || reasonTrimmed
+        };
+
         state.wasRescheduled = isReschedule;
-        state.createdAppointment = res.data;
+        state.createdAppointment = apptData;
         state.rescheduleAppointment = null;
         await refreshPortalNotifications();
-        Toast.success(isReschedule ? `Đã đổi lịch ${res.data.code} thành công!` : `Đặt lịch thành công! Mã lịch: ${res.data.code}`);
+        Toast.success(isReschedule ? `Đã đổi lịch ${apptData.code} thành công!` : `Đặt lịch thành công! Mã lịch: ${apptData.code}`);
         renderWizard();
     } catch (err) {
         const msg = err.message || 'Đặt lịch thất bại. Vui lòng thử lại.';

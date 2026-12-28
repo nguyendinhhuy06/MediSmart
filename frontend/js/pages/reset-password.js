@@ -82,7 +82,10 @@ export function initResetPassword() {
     function showFieldError(input, errorEl, message) {
         if (input) input.classList.add('error');
         if (errorEl) {
-            errorEl.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
+            errorEl.innerHTML = '<i data-lucide="alert-circle"></i>';
+            const span = document.createElement('span');
+            span.textContent = String(message || '');
+            errorEl.appendChild(span);
             if (window.lucide) window.lucide.createIcons();
         }
     }

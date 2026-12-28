@@ -4,12 +4,34 @@ import pool from '../../config/database.js';
  * Lấy danh sách chuyên khoa (mặc định chỉ lấy chuyên khoa đang hoạt động)
  */
 export const findAll = async ({ includeInactive = false } = {}, executor = pool) => {
-    const whereClause = includeInactive ? '' : 'WHERE is_active = 1';
+    const whereClause = includeInactive ? '' : 'WHERE s.is_active = 1';
     const [rows] = await executor.execute(
-        `SELECT id, name, description, is_active
-         FROM specialties
+        `SELECT
+            s.id,
+            s.name,
+            s.description,
+            s.is_active,
+            (
+                SELECT COUNT(*)
+                FROM doctors d
+                JOIN users u ON u.id = d.user_id
+                WHERE d.specialty_id = s.id
+                  AND d.deleted_at IS NULL
+                  AND u.deleted_at IS NULL
+            ) AS doctor_count,
+            (
+                SELECT COUNT(*)
+                FROM doctors d
+                JOIN users u ON u.id = d.user_id
+                WHERE d.specialty_id = s.id
+                  AND d.deleted_at IS NULL
+                  AND u.deleted_at IS NULL
+                  AND d.is_active = 1
+                  AND u.is_active = 1
+            ) AS active_doctor_count
+         FROM specialties s
          ${whereClause}
-         ORDER BY id ASC`
+         ORDER BY s.id ASC`
     );
     return rows;
 };
@@ -19,9 +41,31 @@ export const findAll = async ({ includeInactive = false } = {}, executor = pool)
  */
 export const findById = async (id, executor = pool) => {
     const [rows] = await executor.execute(
-        `SELECT id, name, description, is_active
-         FROM specialties
-         WHERE id = ?
+        `SELECT
+            s.id,
+            s.name,
+            s.description,
+            s.is_active,
+            (
+                SELECT COUNT(*)
+                FROM doctors d
+                JOIN users u ON u.id = d.user_id
+                WHERE d.specialty_id = s.id
+                  AND d.deleted_at IS NULL
+                  AND u.deleted_at IS NULL
+            ) AS doctor_count,
+            (
+                SELECT COUNT(*)
+                FROM doctors d
+                JOIN users u ON u.id = d.user_id
+                WHERE d.specialty_id = s.id
+                  AND d.deleted_at IS NULL
+                  AND u.deleted_at IS NULL
+                  AND d.is_active = 1
+                  AND u.is_active = 1
+            ) AS active_doctor_count
+         FROM specialties s
+         WHERE s.id = ?
          LIMIT 1`,
         [id]
     );

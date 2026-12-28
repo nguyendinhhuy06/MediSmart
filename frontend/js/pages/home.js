@@ -8,6 +8,7 @@
 import { auth } from '../auth.js';
 import { api } from '../api.js';
 import { Toast } from '../components/toast.js';
+import { openSosRequestModal } from '../components/sos-request-modal.js';
 import { CLINIC_CONFIG } from '../clinic-config.js';
 import { refreshIcons } from '../app.js';
 
@@ -23,6 +24,10 @@ export function initHome() {
     // 1. Đồng bộ trạng thái tài khoản vào Header (nếu đã đăng nhập) & cấu hình phòng khám
     updateAuthButtons();
     syncPublicClinicSettings();
+
+    document.getElementById('btnPublicSosRequest')?.addEventListener('click', (e) => {
+        openSosRequestModal({ triggerEl: e.currentTarget });
+    });
 
     // 2. Sticky Header & Nút Back to top
     window.addEventListener('scroll', () => {

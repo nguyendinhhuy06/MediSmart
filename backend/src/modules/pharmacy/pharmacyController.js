@@ -215,6 +215,58 @@ export const updateMedicine = async (req, res, next) => {
 // CỤM D2: CONTROLLERS CHO LÔ THUỐC & SỔ KHO
 // =====================================================================
 
+const ALLOWED_BATCH_STATUSES = [
+    'expired',
+    'expiring_30',
+    'expiring_60',
+    'low_stock',
+    'out_of_stock',
+    'active'
+];
+
+/**
+ * Lấy danh sách toàn bộ lô thuốc toàn kho theo thứ tự FEFO (GET /api/medicine-batches)
+ */
+export const listAllMedicineBatches = async (req, res, next) => {
+    try {
+        const q = typeof req.query.q === 'string' && req.query.q.trim() ? req.query.q.trim() : null;
+
+        let medicineId = null;
+        if (req.query.medicineId !== undefined && req.query.medicineId !== '') {
+            medicineId = parsePositiveIntId(req.query.medicineId);
+            if (!medicineId) {
+                return res.status(400).json({ success: false, message: 'Tham số medicineId không hợp lệ' });
+            }
+        }
+
+        let supplierId = null;
+        if (req.query.supplierId !== undefined && req.query.supplierId !== '') {
+            supplierId = parsePositiveIntId(req.query.supplierId);
+            if (!supplierId) {
+                return res.status(400).json({ success: false, message: 'Tham số supplierId không hợp lệ' });
+            }
+        }
+
+        let status = null;
+        if (req.query.status !== undefined && req.query.status !== '') {
+            const rawStatus = String(req.query.status).trim().toLowerCase();
+            if (!ALLOWED_BATCH_STATUSES.includes(rawStatus)) {
+                return res.status(400).json({ success: false, message: 'Tham số status không hợp lệ' });
+            }
+            status = rawStatus;
+        }
+
+        const result = await pharmacyServices.listAllBatches({ q, medicineId, supplierId, status });
+        return res.status(200).json({
+            success: true,
+            data: result.data,
+            summary: result.summary
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 /**
  * Lấy danh sách lô thuốc của 1 thuốc (GET /api/medicines/:id/batches)
  */

@@ -246,6 +246,13 @@ export const SIDEBAR_MENU_CONFIG = [
                 icon: 'siren',
                 href: 'sos.html',
                 roles: ['receptionist']
+            },
+            {
+                id: 'reception-chat',
+                title: 'Hỗ trợ Chat',
+                icon: 'message-square',
+                href: 'chat.html',
+                roles: ['receptionist']
             }
         ]
     },

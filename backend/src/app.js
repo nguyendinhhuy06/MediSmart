@@ -1,4 +1,6 @@
 
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -19,6 +21,10 @@ import medicalRecordRouter from './modules/medical-records/medicalRecordRouter.j
 import prescriptionRouter from './modules/pharmacy/prescriptionRouter.js';
 import pharmacyRouter from './modules/pharmacy/pharmacyRouter.js';
 import aiRouter from './modules/ai/aiRouter.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const FRONTEND_DIR = path.resolve(__dirname, '../../frontend');
 
 const app = express();
 
@@ -54,12 +60,22 @@ app.use('/api', medicalRecordRouter);
 app.use('/api', pharmacyRouter);
 app.use('/api', aiRouter);
 
+// 2b. Phục vụ file tĩnh Frontend tại http://localhost:3000 (hỗ trợ cả URL có hoặc không có đuôi .html)
+app.use(express.static(FRONTEND_DIR, { extensions: ['html'] }));
+
 // 3. 404 handler (đặt sau các route và trước global error handler)
-app.use((req, res) => {
+app.use('/api', (req, res) => {
     res.status(404).json({
         success: false,
         message: `Endpoint không tồn tại: ${req.method} ${req.originalUrl}`
     });
+});
+app.use((req, res) => {
+    // Không trả index.html cho file tĩnh bị thiếu (.css, .js, ảnh...) để tránh lỗi MIME/CSS
+    if (path.extname(req.path)) {
+        return res.status(404).send('Not Found');
+    }
+    return res.redirect('/');
 });
 
 // 4. Global error handler

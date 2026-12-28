@@ -10,6 +10,7 @@ import {
     validateCreatePatientAppointment,
     validateCreatePatientByStaff,
     validateUpdatePatientByStaff,
+    validateProvisionPatientAccount,
     parsePositiveIntId,
     APPOINTMENT_STATUSES
 } from './patientValidators.js';
@@ -763,6 +764,51 @@ export const deletePatientConditionForStaff = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             message: 'Xóa thông tin bệnh nền thành công'
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Lễ tân / Admin cấp tài khoản hoặc liên kết tài khoản cho hồ sơ bệnh nhân (POST /api/patients/:id/account)
+ */
+export const provisionPatientAccountForStaff = async (req, res, next) => {
+    try {
+        const patientId = parsePositiveIntId(req.params.id);
+        if (!patientId) {
+            return res.status(400).json({ success: false, message: 'Mã bệnh nhân không hợp lệ' });
+        }
+
+        const errors = validateProvisionPatientAccount(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: errors[0],
+                errors
+            });
+        }
+
+        const data = await patientServices.provisionPatientAccountForStaff(
+            patientId,
+            req.user.id,
+            req.body,
+            req.ip
+        );
+
+        res.set('Cache-Control', 'no-store');
+        res.set('Pragma', 'no-cache');
+
+        const messageByMode = {
+            create: 'Cấp tài khoản bệnh nhân thành công (mật khẩu tạm chỉ hiển thị một lần)',
+            link_existing: 'Chuyển liên kết tài khoản sang hồ sơ bệnh nhân thành công',
+            link_relation: 'Liên kết hồ sơ người thân vào tài khoản thành công'
+        };
+
+        return res.status(data.mode === 'link_existing' ? 200 : 201).json({
+            success: true,
+            message: messageByMode[data.mode] || 'Thao tác thành công',
+            data
         });
     } catch (error) {
         return next(error);

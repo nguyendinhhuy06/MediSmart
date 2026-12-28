@@ -216,6 +216,9 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
     const rawItems = Array.isArray(body.items) ? body.items : [];
     const shouldAutoImport =
         Boolean(recordId) && (body.autoImportFromRecord === true || rawItems.length === 0);
+    const skipMedicinePurchase = body.skipMedicinePurchase === true;
+    const skipMedicineReason =
+        toNullableTrimmed(body.skipMedicineReason) || 'Bệnh nhân không mua thuốc tại phòng khám';
 
     const createdInvoiceId = await runInTransaction(async (connection) => {
         const patient = await patientModel.findById(patientId, connection);
@@ -223,13 +226,36 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
             throw createHttpError('Không tìm thấy hồ sơ bệnh nhân', 404);
         }
 
+        let skippedPrescription = null;
+
         if (recordId) {
-            const record = await billingModel.findMedicalRecordById(recordId, connection);
+            const record = await billingModel.findMedicalRecordByIdForUpdate(recordId, connection);
             if (!record) {
                 throw createHttpError('Không tìm thấy hồ sơ khám bệnh (recordId)', 404);
             }
             if (Number(record.patient_id) !== patientId) {
                 throw createHttpError('Hồ sơ khám không khớp với bệnh nhân đã chọn', 400);
+            }
+
+            const existingInvoice = await billingModel.findBlockingInvoiceByRecordId(recordId, connection);
+            if (existingInvoice) {
+                const statusMsg = existingInvoice.status === 'refunded'
+                    ? `Hồ sơ khám #${recordId} đã có hóa đơn ${existingInvoice.invoice_code} ở trạng thái hoàn tiền (refunded)`
+                    : `Hồ sơ khám #${recordId} đã có hóa đơn còn hiệu lực (${existingInvoice.invoice_code}, trạng thái: ${existingInvoice.status})`;
+                throw createHttpError(statusMsg, 409);
+            }
+
+            const presc = await billingModel.findPrescriptionByRecordIdForUpdate(recordId, connection);
+            if (presc && ['draft', 'issued', 'partially_dispensed'].includes(presc.status)) {
+                if (!skipMedicinePurchase) {
+                    const err = createHttpError(
+                        `Hồ sơ khám #${recordId} còn đơn thuốc #${presc.id} chưa cấp phát xong (trạng thái: ${presc.status}). Vui lòng chờ dược sĩ cấp phát hoặc xác nhận bệnh nhân không mua thuốc tại phòng khám.`,
+                        409
+                    );
+                    err.code = 'UNDISPENSED_PRESCRIPTION';
+                    throw err;
+                }
+                skippedPrescription = presc;
             }
         }
 
@@ -393,10 +419,29 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
                 itemCount: resolvedItems.length,
                 subtotal,
                 discount: requestedDiscount,
-                total
+                total,
+                skipMedicinePurchase: Boolean(skippedPrescription)
             },
             ipAddress
         });
+
+        if (skippedPrescription) {
+            await auditLogModel.create(connection, {
+                userId: currentUser.id,
+                action: 'invoice_skip_medicine_purchase',
+                entityType: 'prescription',
+                entityId: skippedPrescription.id,
+                detail: {
+                    invoiceId,
+                    invoiceCode,
+                    recordId,
+                    prescriptionId: skippedPrescription.id,
+                    prescriptionStatus: skippedPrescription.status,
+                    reason: skipMedicineReason
+                },
+                ipAddress
+            });
+        }
 
         if (patient.user_id) {
             await notificationModel.create(connection, {

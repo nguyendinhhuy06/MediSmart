@@ -38,9 +38,24 @@ export const getDashboardSummary = async (executor = pool) => {
         ),
         executor.execute(
             `SELECT
-                COALESCE(SUM(IF(DATE(paid_at) = CURDATE(), amount, 0)), 0) AS today_revenue,
-                COALESCE(SUM(IF(YEAR(paid_at) = YEAR(CURDATE()) AND MONTH(paid_at) = MONTH(CURDATE()), amount, 0)), 0) AS month_revenue
-             FROM payments`
+                COALESCE(SUM(IF(DATE(p.paid_at) = CURDATE(), p.amount, 0)), 0)
+                - COALESCE((
+                    SELECT SUM(ia.amount)
+                    FROM invoice_adjustments ia
+                    JOIN invoices inv2 ON inv2.id = ia.invoice_id
+                    WHERE ia.adj_type = 'refund' AND inv2.status <> 'cancelled' AND DATE(ia.created_at) = CURDATE()
+                ), 0) AS today_revenue,
+                COALESCE(SUM(IF(YEAR(p.paid_at) = YEAR(CURDATE()) AND MONTH(p.paid_at) = MONTH(CURDATE()), p.amount, 0)), 0)
+                - COALESCE((
+                    SELECT SUM(ia.amount)
+                    FROM invoice_adjustments ia
+                    JOIN invoices inv2 ON inv2.id = ia.invoice_id
+                    WHERE ia.adj_type = 'refund' AND inv2.status <> 'cancelled'
+                      AND YEAR(ia.created_at) = YEAR(CURDATE()) AND MONTH(ia.created_at) = MONTH(CURDATE())
+                ), 0) AS month_revenue
+             FROM payments p
+             JOIN invoices inv ON inv.id = p.invoice_id
+             WHERE inv.status <> 'cancelled'`
         ),
         executor.execute(
             `SELECT
@@ -86,7 +101,7 @@ export const getDashboardSummary = async (executor = pool) => {
 };
 
 /**
- * Báo cáo lượt khám đã xác nhận theo khoảng ngày
+ * Báo cáo lượt khám đã xác nhận theo khoảng ngày (DB lưu DATETIME theo +07:00)
  */
 export const getVisitsReport = async ({ from, to }, executor = pool) => {
     const startDt = `${from} 00:00:00`;
@@ -135,7 +150,7 @@ export const getVisitsReport = async ({ from, to }, executor = pool) => {
 };
 
 /**
- * Báo cáo lịch hẹn theo trạng thái, kênh đặt và ngày
+ * Báo cáo lịch hẹn theo trạng thái, kênh đặt và ngày (DB lưu DATETIME theo +07:00)
  */
 export const getAppointmentsReport = async ({ from, to }, executor = pool) => {
     const startDt = `${from} 00:00:00`;
@@ -170,25 +185,44 @@ export const getAppointmentsReport = async ({ from, to }, executor = pool) => {
 };
 
 /**
- * Báo cáo doanh thu thực thu (payments) và cơ cấu doanh thu dịch vụ / thuốc
+ * Báo cáo doanh thu theo giờ Việt Nam (+07:00):
+ * - Thực thu từ payments (bỏ qua hóa đơn đã hủy 'cancelled')
+ * - Trừ hoàn tiền từ invoice_adjustments (adj_type = 'refund', bỏ qua hóa đơn hủy)
  */
 export const getRevenueReport = async ({ from, to }, executor = pool) => {
     const startDt = `${from} 00:00:00`;
     const endDt = `${to} 23:59:59`;
 
-    const [[byMethod], [byDate], [byItemType]] = await Promise.all([
+    const [[byMethod], [collectedByDate], [refundedByDate], [byItemType]] = await Promise.all([
         executor.execute(
-            `SELECT method, COALESCE(SUM(amount), 0) AS amount, COUNT(*) AS transaction_count
-             FROM payments
-             WHERE paid_at BETWEEN ? AND ?
-             GROUP BY method`,
+            `SELECT p.method, COALESCE(SUM(p.amount), 0) AS amount, COUNT(*) AS transaction_count
+             FROM payments p
+             JOIN invoices inv ON inv.id = p.invoice_id
+             WHERE inv.status <> 'cancelled'
+               AND p.paid_at BETWEEN ? AND ?
+             GROUP BY p.method`,
             [startDt, endDt]
         ),
         executor.execute(
-            `SELECT DATE_FORMAT(paid_at, '%Y-%m-%d') AS date, COALESCE(SUM(amount), 0) AS amount
-             FROM payments
-             WHERE paid_at BETWEEN ? AND ?
-             GROUP BY DATE_FORMAT(paid_at, '%Y-%m-%d')
+            `SELECT DATE_FORMAT(p.paid_at, '%Y-%m-%d') AS date,
+                    COALESCE(SUM(p.amount), 0) AS amount
+             FROM payments p
+             JOIN invoices inv ON inv.id = p.invoice_id
+             WHERE inv.status <> 'cancelled'
+               AND p.paid_at BETWEEN ? AND ?
+             GROUP BY DATE_FORMAT(p.paid_at, '%Y-%m-%d')
+             ORDER BY date ASC`,
+            [startDt, endDt]
+        ),
+        executor.execute(
+            `SELECT DATE_FORMAT(ia.created_at, '%Y-%m-%d') AS date,
+                    COALESCE(SUM(ia.amount), 0) AS amount
+             FROM invoice_adjustments ia
+             JOIN invoices inv ON inv.id = ia.invoice_id
+             WHERE ia.adj_type = 'refund'
+               AND inv.status <> 'cancelled'
+               AND ia.created_at BETWEEN ? AND ?
+             GROUP BY DATE_FORMAT(ia.created_at, '%Y-%m-%d')
              ORDER BY date ASC`,
             [startDt, endDt]
         ),
@@ -203,7 +237,7 @@ export const getRevenueReport = async ({ from, to }, executor = pool) => {
         )
     ]);
 
-    return { byMethod, byDate, byItemType };
+    return { byMethod, collectedByDate, refundedByDate, byItemType };
 };
 
 /**

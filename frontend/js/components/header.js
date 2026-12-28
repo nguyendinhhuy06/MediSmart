@@ -30,12 +30,12 @@ export function renderUserInfo() {
         el.textContent = user.roleName;
     });
 
-    // Avatar hoặc Initials
+    // Avatar hoặc Initials (escapeHtml chống XSS)
     document.querySelectorAll('.header-avatar-container, .user-avatar-container').forEach(container => {
         if (user.avatar) {
-            container.innerHTML = `<img src="${user.avatar}" alt="${user.name}" class="avatar-img" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">`;
+            container.innerHTML = `<img src="${escapeHtml(user.avatar)}" alt="${escapeHtml(user.name)}" class="avatar-img" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">`;
         } else {
-            container.innerHTML = `<span class="user-avatar-initials">${user.initials}</span>`;
+            container.innerHTML = `<span class="user-avatar-initials">${escapeHtml(user.initials)}</span>`;
         }
     });
 }

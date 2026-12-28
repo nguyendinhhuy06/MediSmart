@@ -29,7 +29,10 @@ export function checkPasswordStrength(password, userInputs = []) {
         };
     }
 
-    const result = zxcvbn.check(password, userInputs);
+    const safeInputs = Array.isArray(userInputs)
+        ? userInputs.filter((v) => typeof v === 'string' && v.trim())
+        : [];
+    const result = zxcvbn.check(password, safeInputs);
 
     const levels = [
         'very-weak',

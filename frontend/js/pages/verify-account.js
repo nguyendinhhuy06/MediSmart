@@ -5,7 +5,6 @@
 
 import { verifyOTP, resendOtp } from '../auth.js';
 import { Toast } from '../components/toast.js';
-import { USE_MOCK } from '../api.js';
 import { refreshIcons } from '../app.js';
 
 const RESET_CTX_KEY = 'medismart_reset_ctx';
@@ -29,10 +28,10 @@ export function initVerifyAccount() {
 
     if (!verifyForm || otpBoxes.length !== 6) return;
 
-    // Ẩn khung gợi ý OTP Demo khi đang kết nối Backend thật
-    if (!USE_MOCK && quickFillOtp) {
+    // Luôn ẩn khung gợi ý OTP Demo vì hệ thống nối trực tiếp Backend thật
+    if (quickFillOtp) {
         const demoBox = quickFillOtp.closest('div[style*="background-color"]');
-        if (demoBox) demoBox.style.display = 'none';
+        if (demoBox) demoBox.remove();
     }
 
     const params = new URLSearchParams(window.location.search);
@@ -114,7 +113,10 @@ export function initVerifyAccount() {
 
     function showOtpError(message) {
         if (otpError) {
-            otpError.innerHTML = `<i data-lucide="alert-circle"></i><span>${message}</span>`;
+            otpError.innerHTML = '<i data-lucide="alert-circle"></i>';
+            const span = document.createElement('span');
+            span.textContent = String(message || '');
+            otpError.appendChild(span);
             refreshIcons();
         }
         otpBoxes.forEach(b => b.classList.add('error'));

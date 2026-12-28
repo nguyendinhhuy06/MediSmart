@@ -174,6 +174,16 @@ export const login = async (data, metadata) => {
             return { error: createHttpError('Sai tài khoản hoặc mật khẩu', 401) };
         }
 
+        if (user.ambiguousPhone) {
+            await writeLoginLog('failed');
+            return {
+                error: createHttpError(
+                    'Số điện thoại này đang gắn với nhiều tài khoản. Vui lòng đăng nhập bằng username hoặc email.',
+                    409
+                )
+            };
+        }
+
         if (user.deleted_at || !user.is_active) {
             await writeLoginLog('failed', user.id);
             return {
@@ -238,7 +248,8 @@ export const login = async (data, metadata) => {
                     email: user.email,
                     phone: user.phone,
                     full_name: user.full_name,
-                    role: user.role
+                    role: user.role,
+                    mustChangePassword: Boolean(user.must_change_password)
                 }
             }
         };
@@ -254,8 +265,19 @@ export const login = async (data, metadata) => {
 /**
  * Lấy thông tin user đang hoạt động theo ID
  */
-export const getUserById = (userId) =>
-    userModel.findActiveById(pool, userId);
+export const getUserById = async (userId) => {
+    const user = await userModel.findActiveById(pool, userId);
+    if (!user) return null;
+    return {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        phone: user.phone,
+        full_name: user.full_name,
+        role: user.role,
+        mustChangePassword: Boolean(user.must_change_password)
+    };
+};
 
 /**
  * Đăng xuất: thu hồi JWT hiện tại và ghi nhật ký vào audit_logs

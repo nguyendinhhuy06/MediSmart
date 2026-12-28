@@ -145,32 +145,32 @@
                     Chưa có tài khoản? <a href="register.html">Đăng ký tài khoản bệnh nhân</a>
                 </div>
 
-                <!-- Demo Credentials Collapse (Hỗ trợ chạy thử nghiệm, không làm bẩn giao diện chính) -->
-                <details class="auth-demo-details">
+                <!-- Demo Credentials Collapse (Chỉ hiển thị ở môi trường dev — khớp database/seed.sql) -->
+                <details class="auth-demo-details" id="devDemoAccountsBox" style="display: none;">
                     <summary class="auth-demo-summary">
                         <i data-lucide="key-round"></i>
-                        <span>Xem tài khoản Demo thử nghiệm</span>
+                        <span>Tài khoản Demo (môi trường dev)</span>
                     </summary>
                     <div class="auth-demo-grid">
-                        <div class="auth-demo-item demo-fill-trigger" data-account="admin@medismart.vn" data-pass="admin123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                        <div class="auth-demo-item demo-fill-trigger" data-account="admin" data-pass="123456" style="cursor: pointer;" title="Nhấn để điền nhanh">
                             <strong>Quản trị viên (Admin)</strong>
-                            <code>admin@medismart.vn / admin123</code>
+                            <code>admin / 123456</code>
                         </div>
-                        <div class="auth-demo-item demo-fill-trigger" data-account="doctor@medismart.vn" data-pass="doctor123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                        <div class="auth-demo-item demo-fill-trigger" data-account="bs.minh" data-pass="123456" style="cursor: pointer;" title="Nhấn để điền nhanh">
                             <strong>Bác sĩ (Doctor)</strong>
-                            <code>doctor@medismart.vn / doctor123</code>
+                            <code>bs.minh / 123456</code>
                         </div>
-                        <div class="auth-demo-item demo-fill-trigger" data-account="receptionist@medismart.vn" data-pass="recep123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                        <div class="auth-demo-item demo-fill-trigger" data-account="letan01" data-pass="123456" style="cursor: pointer;" title="Nhấn để điền nhanh">
                             <strong>Lễ tân (Receptionist)</strong>
-                            <code>receptionist@medismart.vn / recep123</code>
+                            <code>letan01 / 123456</code>
                         </div>
-                        <div class="auth-demo-item demo-fill-trigger" data-account="patient@medismart.vn" data-pass="patient123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                        <div class="auth-demo-item demo-fill-trigger" data-account="benhnhan01" data-pass="123456" style="cursor: pointer;" title="Nhấn để điền nhanh">
                             <strong>Bệnh nhân (Patient)</strong>
-                            <code>patient@medismart.vn / patient123</code>
+                            <code>benhnhan01 / 123456</code>
                         </div>
-                        <div class="auth-demo-item demo-fill-trigger" data-account="pharmacist@medismart.vn" data-pass="pharm123" style="cursor: pointer;" title="Nhấn để điền nhanh">
+                        <div class="auth-demo-item demo-fill-trigger" data-account="duocsi01" data-pass="123456" style="cursor: pointer;" title="Nhấn để điền nhanh">
                             <strong>Dược sĩ (Pharmacist)</strong>
-                            <code>pharmacist@medismart.vn / pharm123</code>
+                            <code>duocsi01 / 123456</code>
                         </div>
                     </div>
                 </details>

@@ -40,10 +40,13 @@ export const login = async (req, res, next) => {
             });
         }
 
-        const { username, email, password } = req.body;
-        const identifier = typeof username === 'string' && username.trim()
-            ? username.trim()
-            : email.trim().toLowerCase();
+        const { username, email, phone, password } = req.body;
+        const identifier =
+            typeof username === 'string' && username.trim()
+                ? username.trim()
+                : typeof email === 'string' && email.trim()
+                  ? email.trim().toLowerCase()
+                  : phone.trim();
 
         const data = await authServices.login(
             { identifier, password },

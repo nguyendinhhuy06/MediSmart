@@ -13,6 +13,8 @@ import { requireAuth, getUserDisplay, logout } from '../auth.js';
 import { formatDate, escapeHtml, getGreeting } from '../utils/helpers.js';
 import { initApp, refreshIcons } from '../app.js';
 import { openModal, closeModal, confirmDialog } from '../components/modal.js';
+import { openAiChatPanel, ensureAiFloatingLauncher } from '../components/ai-chat-panel.js';
+import { openSosRequestModal } from '../components/sos-request-modal.js';
 import { Toast } from '../components/toast.js';
 
 // State quản lý dữ liệu trang
@@ -30,7 +32,7 @@ export async function initPatientDashboard() {
     console.log('[Patient Dashboard] Đang khởi chạy hệ thống...');
 
     // 1. Kiểm tra quyền truy cập (Route Guard)
-    if (!requireAuth(['patient'])) {
+    if (!(await requireAuth(['patient']))) {
         return;
     }
 
@@ -70,21 +72,116 @@ function renderHeaderPatientInfo() {
     });
 }
 
+function formatVnDate(isoStr) {
+    if (!isoStr) return '';
+    try {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(new Date(isoStr));
+    } catch {
+        return String(isoStr).slice(0, 10);
+    }
+}
+
+function formatVnTime(isoStr) {
+    if (!isoStr) return '08:00';
+    try {
+        return new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        }).format(new Date(isoStr));
+    } catch {
+        return '08:00';
+    }
+}
+
 /**
- * Tải dữ liệu tổng quan bệnh nhân từ API
+ * Tải dữ liệu tổng quan bệnh nhân từ API thật (GET /api/patients/me/overview)
  */
 async function loadOverviewData() {
     state.loading = true;
     renderLoadingState(true);
 
     try {
-        const response = await api.get('/patient/overview');
-        if (response.success && response.data) {
-            state.overview = response.data;
+        const [ovRes, meRes, notifRes] = await Promise.all([
+            api.get('/patients/me/overview'),
+            api.get('/patients/me').catch(() => null),
+            api.get('/notifications').catch(() => null)
+        ]);
+        if (ovRes.success && ovRes.data) {
+            const raw = ovRes.data;
+            const me = meRes?.data || null;
+            const notifItems = Array.isArray(notifRes?.data?.items)
+                ? notifRes.data.items.slice(0, 5).map((n) => ({
+                      ...n,
+                      message: n.body || '',
+                      time: n.createdAt ? formatVnDate(n.createdAt) : 'Vừa xong',
+                      link: 'appointments.html'
+                  }))
+                : [];
+            const mappedAppt = raw.nextAppointment
+                ? {
+                      ...raw.nextAppointment,
+                      code: raw.nextAppointment.appointmentCode || `APT-${raw.nextAppointment.id}`,
+                      date: formatVnDate(raw.nextAppointment.startTime),
+                      time: formatVnTime(raw.nextAppointment.startTime),
+                      specialty: raw.nextAppointment.specialtyName || 'Đa khoa'
+                  }
+                : null;
+            const firstRec = Array.isArray(raw.recentRecords) && raw.recentRecords.length > 0
+                ? raw.recentRecords[0]
+                : null;
+            const primaryDiag = firstRec?.diagnoses?.find((d) => d.isPrimary) || firstRec?.diagnoses?.[0] || null;
+            const mappedRecord = firstRec
+                ? {
+                      ...firstRec,
+                      date: formatVnDate(firstRec.visitDate),
+                      specialty: firstRec.specialtyName || 'Đa khoa',
+                      diagnosis: primaryDiag
+                          ? `${primaryDiag.icd10Name} (${primaryDiag.icd10Code})`
+                          : (firstRec.conclusion || 'Khám bệnh'),
+                      treatmentPlan: firstRec.conclusion || 'Duy trì lối sống lành mạnh, tái khám theo hẹn.'
+                  }
+                : null;
+
+            const normalized = {
+                profile: {
+                    ...(raw.profile || {}),
+                    code: raw.profile?.patientCode || me?.patientCode || '—'
+                },
+                nextAppointment: mappedAppt,
+                activeQueueTicket: raw.activeQueueTicket || null,
+                recentRecord: mappedRecord,
+                stats: {
+                    upcomingCount: Number(raw.stats?.upcomingAppointmentsCount || 0),
+                    completedCount: Number(raw.stats?.completedVisitsCount || 0),
+                    activePrescriptionsCount: Array.isArray(raw.recentRecords)
+                        ? raw.recentRecords.filter((r) => r.hasPrescription).length
+                        : 0,
+                    unreadNotificationsCount: Number(raw.stats?.unreadNotificationsCount || 0)
+                },
+                notifications: notifItems,
+                healthTips: [],
+                emergency: me?.emergencyContactPhone
+                    ? {
+                          relative: {
+                              name: me.emergencyContactName || 'Người thân',
+                              relationship: 'Liên hệ khẩn cấp',
+                              phone: me.emergencyContactPhone
+                          }
+                      }
+                    : null
+            };
+            state.overview = normalized;
             state.error = null;
-            renderPatientDashboard(response.data);
+            renderPatientDashboard(normalized);
         } else {
-            throw new Error(response.message || 'Không thể tải thông tin hồ sơ bệnh nhân.');
+            throw new Error(ovRes.message || 'Không thể tải thông tin hồ sơ bệnh nhân.');
         }
     } catch (err) {
         console.error('[Patient Dashboard] Lỗi tải dữ liệu:', err);
@@ -137,9 +234,9 @@ function renderWelcomeBanner(profile) {
     if (!bannerEl) return;
 
     const patientName = profile?.fullName || 'Quý khách';
-    const patientCode = profile?.code || 'BN-001';
-    const bloodType   = profile?.bloodType ? `Nhóm máu: ${profile.bloodType}` : 'Nhóm máu: A+';
-    const insuranceId = profile?.insuranceId ? `BHYT: ${profile.insuranceId}` : 'Chưa có BHYT';
+    const patientCode = profile?.code || profile?.patientCode || '—';
+    const allergyText = `Dị ứng: ${Number(profile?.allergyCount || 0)}`;
+    const relativeText = `Người thân: ${Number(profile?.relativeCount || 0)}`;
 
     bannerEl.innerHTML = `
         <div class="patient-welcome-card__content">
@@ -153,12 +250,12 @@ function renderWelcomeBanner(profile) {
                         Mã BN: <strong>${escapeHtml(patientCode)}</strong>
                     </span>
                     <span class="patient-meta-pill">
-                        <i data-lucide="droplet" style="width: 14px; height: 14px;"></i>
-                        ${escapeHtml(bloodType)}
+                        <i data-lucide="alert-circle" style="width: 14px; height: 14px;"></i>
+                        ${escapeHtml(allergyText)}
                     </span>
                     <span class="patient-meta-pill">
-                        <i data-lucide="credit-card" style="width: 14px; height: 14px;"></i>
-                        ${escapeHtml(insuranceId)}
+                        <i data-lucide="users" style="width: 14px; height: 14px;"></i>
+                        ${escapeHtml(relativeText)}
                     </span>
                 </div>
             </div>
@@ -713,7 +810,7 @@ async function confirmCancelAppointment(appt) {
     if (!confirmed) return;
 
     try {
-        const res = await api.post(`/patient/appointments/${appt.id}/cancel`, {
+        const res = await api.post(`/patients/me/appointments/${appt.id}/cancel`, {
             reason: 'Bệnh nhân chủ động yêu cầu hủy'
         });
         if (res.success) {
@@ -724,7 +821,7 @@ async function confirmCancelAppointment(appt) {
         }
     } catch (err) {
         console.error('[Cancel Appt Error]', err);
-        Toast.error('Không thể hủy lịch. Vui lòng liên hệ tổng đài 1900 1234.');
+        Toast.error(err?.message || 'Không thể hủy lịch. Vui lòng liên hệ tổng đài 1900 1234.');
     }
 }
 
@@ -732,13 +829,23 @@ async function confirmCancelAppointment(appt) {
  * Gắn các sự kiện tương tác toàn cục trên trang
  */
 function setupEventListeners() {
-    // 1. Nút SOS Khẩn cấp trên Header & Phím tắt
+    // 1. Nút SOS Khẩn cấp trên Header & thanh SOS cố định
     document.querySelectorAll('.btn-emergency-sos, #headerSosBtn').forEach(btn => {
         btn.addEventListener('click', () => {
             openModal('sosEmergencyModal');
             refreshIcons();
         });
     });
+    const sosActions = document.querySelector('.portal-sos-bar__actions');
+    if (sosActions && !document.getElementById('portalSosFormBtn')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'portalSosFormBtn';
+        btn.className = 'portal-sos-btn portal-sos-btn--clinic';
+        btn.textContent = 'Gửi yêu cầu SOS';
+        btn.addEventListener('click', () => openSosRequestModal({ triggerEl: btn }));
+        sosActions.appendChild(btn);
+    }
 
     // 2. Toggle Dropdown Thông báo
     const notifBtn = document.getElementById('patientNotifBtn');
@@ -759,7 +866,7 @@ function setupEventListeners() {
     document.getElementById('btnMarkAllRead')?.addEventListener('click', async (e) => {
         e.preventDefault();
         try {
-            await api.post('/patient/notifications/read-all');
+            await api.patch('/notifications/read-all', {});
             const badge = document.querySelector('.header-notification .badge-count');
             if (badge) badge.style.display = 'none';
             document.querySelectorAll('#patientNotificationItems .dropdown-item').forEach(item => {
@@ -811,14 +918,14 @@ function setupEventListeners() {
         });
     });
 
-    // 5. Nút mở Trợ lý AI Y Tế
-    const openAiModal = (e) => {
+    // 5. Nút mở Trợ lý AI Y Tế (dùng chung AiChatPanel)
+    const openAiDrawer = (e) => {
         if (e) e.preventDefault();
-        openModal('aiAssistantModal');
-        refreshIcons();
+        openAiChatPanel(e?.currentTarget || null);
     };
-    document.getElementById('sidebarAiBtn')?.addEventListener('click', openAiModal);
-    document.getElementById('btnQuickAi')?.addEventListener('click', openAiModal);
+    document.getElementById('sidebarAiBtn')?.addEventListener('click', openAiDrawer);
+    document.getElementById('btnQuickAi')?.addEventListener('click', openAiDrawer);
+    ensureAiFloatingLauncher();
 }
 
 /**

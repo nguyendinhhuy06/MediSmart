@@ -5,7 +5,9 @@ import {
     getUserDetailById,
     createUser,
     updateUser,
-    updateUserStatus
+    updateUserStatus,
+    resetUserPassword,
+    deleteUser
 } from './userController.js';
 
 const router = express.Router();
@@ -16,7 +18,9 @@ router.use(authenToken, authorizeRoles('admin'));
 router.get('/', listUsers);
 router.get('/:id', getUserDetailById);
 router.post('/', createUser);
+router.post('/:id/reset-password', resetUserPassword);
 router.patch('/:id/status', updateUserStatus);
 router.patch('/:id', updateUser);
+router.delete('/:id', deleteUser);
 
 export default router;

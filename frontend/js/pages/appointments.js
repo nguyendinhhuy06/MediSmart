@@ -146,16 +146,18 @@ async function loadAppointmentsPageData() {
     if (listContainer) renderSkeleton(listContainer, 3);
 
     try {
-        const user = getUserDisplay();
         const [apptsRes, settingsRes] = await Promise.all([
-            api.get(`/appointments?patientId=${encodeURIComponent(user.patientId || user.id || 1)}`),
-            api.get('/clinic-settings')
+            api.get('/appointments'),
+            api.get('/clinic-settings').catch(() => ({ success: false, data: {} }))
         ]);
 
         if (!apptsRes.success) throw new Error(apptsRes.message || 'Không tải được danh sách lịch hẹn.');
 
         state.appointments = (apptsRes.data || []).map(a => ({
             ...a,
+            code: a.code || a.appointmentCode || '',
+            specialty: a.specialtyName || a.specialty || '',
+            time: a.slotStart || a.time || '',
             status: normalizeStatus(a.status)
         }));
         state.clinicSettings = settingsRes.success ? (settingsRes.data || {}) : {};
@@ -435,7 +437,7 @@ function openCancelModal(appt) {
         }
 
         try {
-            const res = await api.patch(`/appointments/${appt.id}/cancel`, { reason });
+            const res = await api.post(`/appointments/${appt.id}/cancel`, { reason });
             if (!res.success) throw new Error(res.message || 'Không thể hủy lịch.');
 
             closeModal('cancelApptModal');
@@ -492,12 +494,31 @@ async function fetchAndRenderQueue(appointmentId) {
     if (!queueContainer) return;
 
     try {
-        const res = await api.get(`/queue/status?appointmentId=${encodeURIComponent(appointmentId)}`);
-        if (!res.success || !res.data) return;
+        const res = await api.get('/queues/today');
+        const list = Array.isArray(res?.data) ? res.data : [];
+        const ticket = list.find(t => Number(t.appointmentId) === Number(appointmentId)) || list[0];
+        if (!ticket) return;
 
-        state.queueData = res.data;
+        const statusLabels = {
+            waiting: 'Đang chờ gọi số',
+            called: 'Đang mời vào phòng',
+            in_progress: 'Đang khám',
+            done: 'Đã khám xong',
+            skipped: 'Tạm bỏ lượt'
+        };
+
+        const mapped = {
+            appointmentCode: ticket.appointmentCode || `#${ticket.ticketNumber}`,
+            patientInitials: ticket.patientName || 'Bệnh nhân',
+            myNumber: ticket.ticketNumber,
+            currentNumber: ticket.ticketNumber,
+            peopleAhead: Number(ticket.peopleAhead ?? 0),
+            queueStatus: statusLabels[ticket.status] || ticket.status
+        };
+
+        state.queueData = mapped;
         state.queueLastUpdated = getCurrentVnTimeHms();
-        renderQueueCard(queueContainer, res.data);
+        renderQueueCard(queueContainer, mapped);
     } catch (err) {
         console.warn('[Queue] Không tải được trạng thái hàng chờ:', err.message);
     }

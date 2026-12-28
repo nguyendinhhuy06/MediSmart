@@ -130,15 +130,32 @@ async function loadData() {
     state.table?.setLoading(true);
     try {
         const [apptRes, specRes, docRes, patRes] = await Promise.all([
-            api.get('/appointments'),
+            api.get('/appointments?limit=200'),
             api.get('/specialties?includeInactive=1'),
             api.get('/doctors?includeInactive=1'),
-            api.get('/patients?includeInactive=1')
+            api.get('/patients?limit=200')
         ]);
-        state.appointments = apptRes?.data || [];
-        state.specialties = specRes?.data || [];
-        state.doctors = docRes?.data || [];
-        state.patients = patRes?.data || [];
+        state.appointments = (apptRes?.data || []).map((a) => ({
+            ...a,
+            code: a.code || a.appointmentCode || '',
+            specialty: a.specialtyName || a.specialty || '',
+            time: a.slotStart || a.time || '',
+            isWalkIn: a.source === 'walk_in'
+        }));
+        state.specialties = (specRes?.data || []).map((s) => ({
+            ...s,
+            status: s.isActive ? 'active' : 'inactive'
+        }));
+        state.doctors = (docRes?.data || []).map((d) => ({
+            ...d,
+            name: d.displayName || d.fullName || d.name || '',
+            specialty: d.specialtyName || d.specialty || '',
+            status: d.isActive ? 'active' : 'inactive'
+        }));
+        state.patients = (patRes?.data || []).map((p) => ({
+            ...p,
+            code: p.patientCode || p.code || ''
+        }));
 
         const specSel = document.getElementById('recApptSpecialty');
         if (specSel && specSel.options.length <= 1) {
@@ -163,7 +180,7 @@ async function loadData() {
 
 async function handleConfirmAppt(apptId) {
     try {
-        const res = await api.patch(`/appointments/${apptId}/confirm`, {});
+        const res = await api.patch(`/appointments/${apptId}/status`, { status: 'confirmed' });
         Toast.success(res?.message || 'Đã xác nhận lịch hẹn.');
         await loadData();
     } catch (err) {
@@ -174,13 +191,13 @@ async function handleConfirmAppt(apptId) {
 async function handleRejectAppt(apptId) {
     const reason = await promptReason({
         title: 'Từ chối lịch hẹn chờ xác nhận',
-        message: 'Nhập lý do từ chối (hệ thống sẽ gửi thông báo cho bệnh nhân):',
+        message: 'Nhập lý do từ chối (hệ thống sẽ ghi nhận hủy và thông báo cho bệnh nhân):',
         placeholder: 'Ví dụ: Khung giờ bác sĩ vừa có lịch đột xuất...',
         confirmText: 'Từ chối lịch'
     });
     if (!reason) return;
     try {
-        await api.patch(`/appointments/${apptId}/reject`, { reason });
+        await api.post(`/appointments/${apptId}/cancel`, { reason });
         Toast.success('Đã từ chối lịch hẹn và gửi thông báo cho bệnh nhân.');
         await loadData();
     } catch (err) {
@@ -191,13 +208,13 @@ async function handleRejectAppt(apptId) {
 async function handleCancelByClinic(apptId) {
     const reason = await promptReason({
         title: 'Hủy lịch hẹn (Phòng khám thực hiện)',
-        message: 'Nhập lý do hủy lịch (không bị giới hạn minCancelHours):',
+        message: 'Nhập lý do hủy lịch:',
         placeholder: 'Ví dụ: Bệnh nhân liên hệ hotline xin hủy / Bác sĩ nghỉ...',
         confirmText: 'Xác nhận hủy'
     });
     if (!reason) return;
     try {
-        await api.patch(`/appointments/${apptId}/cancel`, { reason, byClinic: true });
+        await api.post(`/appointments/${apptId}/cancel`, { reason });
         Toast.success('Đã hủy lịch hẹn.');
         await loadData();
     } catch (err) {
@@ -214,7 +231,7 @@ async function handleNoShow(apptId) {
     });
     if (!reason) return;
     try {
-        await api.patch(`/appointments/${apptId}/no-show`, { reason });
+        await api.patch(`/appointments/${apptId}/status`, { status: 'no_show', reason });
         Toast.success('Đã đánh dấu vắng mặt.');
         await loadData();
     } catch (err) {
@@ -306,7 +323,7 @@ function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
                 const box = document.getElementById('recBookSelectedPatient');
                 if (box) {
                     box.innerHTML = `
-                        <div style="font-size: 13px; margin-bottom: 6px;">Đã chọn: <strong>${escapeHtml(p.code)} – ${escapeHtml(p.fullName || p.name)}</strong></div>
+                        <div style="font-size: 13px; margin-bottom: 6px;">Đã chọn: <strong>${escapeHtml(p.patientCode || p.code || '')} – ${escapeHtml(p.fullName || p.name)}</strong></div>
                         ${buildAllergyBannerHtml({ allergies: p.allergies, chronicDiseases: p.chronicDiseases, compact: true })}
                     `;
                 }
@@ -333,11 +350,15 @@ function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
         const date = dateInput?.value;
         if (!did || !date || !slotSel) return;
         try {
-            const res = await api.get(`/doctors/${did}/slots?date=${encodeURIComponent(date)}`);
-            const slots = (res?.data?.slots || []).filter((s) => s.available);
+            const excludeParam = mode === 'reschedule' && appt?.id
+                ? `&excludeAppointmentId=${encodeURIComponent(appt.id)}`
+                : '';
+            const res = await api.get(`/slots?doctorId=${did}&date=${encodeURIComponent(date)}${excludeParam}`);
+            const rawSlots = Array.isArray(res?.data) ? res.data : (res?.data?.slots || []);
+            const slots = rawSlots.filter((s) => s.available);
             if (!slots.length) {
                 slotSel.innerHTML = '<option value="">Không còn khung giờ trống</option>';
-                if (slotErr) slotErr.textContent = res?.data?.message || 'Ngày này đã hết khung giờ trống hoặc bác sĩ nghỉ.';
+                if (slotErr) slotErr.textContent = 'Ngày này đã hết khung giờ trống hoặc bác sĩ nghỉ.';
             } else {
                 if (slotErr) slotErr.textContent = '';
                 slotSel.innerHTML = slots.map((s) => `<option value="${escapeHtml(s.time)}">${escapeHtml(s.time)}</option>`).join('');
@@ -372,24 +393,26 @@ function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
 
         try {
             if (mode === 'reschedule') {
-                await api.patch(`/appointments/${appt.id}/reschedule`, {
+                await api.patch(`/appointments/${appt.id}`, {
                     doctorId: Number(docSel.value),
-                    date: dateInput.value,
-                    time,
+                    startTime: `${dateInput.value} ${time}`,
                     reason,
-                    byClinic: true
+                    rescheduleReason: reason
                 });
                 Toast.success(`Đã đổi lịch ${appt.code}.`);
             } else {
-                await api.post('/appointments', {
+                const createdRes = await api.post('/appointments', {
                     patientId: selectedPatient.id,
-                    patientName: selectedPatient.fullName || selectedPatient.name,
                     doctorId: Number(docSel.value),
                     date: dateInput.value,
-                    time,
+                    slotStart: time,
                     reason,
-                    status: 'confirmed'
+                    source: 'receptionist'
                 });
+                const createdId = createdRes?.data?.id;
+                if (createdId && createdRes?.data?.status === 'pending') {
+                    await api.patch(`/appointments/${createdId}/status`, { status: 'confirmed' }).catch(() => {});
+                }
                 Toast.success('Đã đặt lịch hẹn (Đã xác nhận) cho bệnh nhân.');
             }
             closeActiveDrawer();
@@ -467,7 +490,7 @@ function openWalkInDrawer() {
             const box = document.getElementById('recWalkInSelectedPatient');
             if (box) {
                 box.innerHTML = `
-                    <div style="font-size: 13px; margin-bottom: 6px;">Đã chọn: <strong>${escapeHtml(p.code)} – ${escapeHtml(p.fullName || p.name)}</strong></div>
+                    <div style="font-size: 13px; margin-bottom: 6px;">Đã chọn: <strong>${escapeHtml(p.patientCode || p.code || '')} – ${escapeHtml(p.fullName || p.name)}</strong></div>
                     ${buildAllergyBannerHtml({ allergies: p.allergies, chronicDiseases: p.chronicDiseases, compact: true })}
                 `;
             }
@@ -488,13 +511,13 @@ function openWalkInDrawer() {
             return;
         }
         try {
-            const res = await api.post('/appointments/walk-in', {
+            const res = await api.post('/queues', {
                 patientId: selectedPatient.id,
                 doctorId,
-                reason,
-                checkInNow
+                priority: 0
             });
-            Toast.success(res?.queueTicket ? `Đã tiếp nhận ${res.data.code} – STT #${res.queueTicket}` : `Đã tiếp nhận ${res.data.code}`);
+            const ticketNo = res?.data?.ticketNumber;
+            Toast.success(ticketNo ? `Đã cấp số STT #${ticketNo} — Xem tại mục Hàng chờ.` : 'Đã tiếp nhận khách trực tiếp vào Hàng chờ.');
             closeActiveDrawer();
             await loadData();
         } catch (err) {
@@ -504,7 +527,7 @@ function openWalkInDrawer() {
 }
 
 async function initReceptionAppointmentsPage() {
-    if (!initStaffShell({ allowedRoles: ['receptionist'], activePage: 'appointments' })) return;
+    if (!(await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'appointments' }))) return;
 
     const root = document.getElementById('staffPageContent');
     if (!root) return;

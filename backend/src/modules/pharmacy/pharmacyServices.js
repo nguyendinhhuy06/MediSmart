@@ -332,6 +332,9 @@ export const updateMedicine = async (medicineId, body, currentUser, ipAddress = 
         }
         if (body.isActive !== undefined) updateFields.isActive = body.isActive;
 
+        const statusChanged =
+            body.isActive !== undefined && Boolean(body.isActive) !== Boolean(existing.is_active);
+
         let priceChanged = false;
         let nextSalePrice = Number(existing.sale_price);
         if (body.salePrice !== undefined) {
@@ -367,6 +370,21 @@ export const updateMedicine = async (medicineId, body, currentUser, ipAddress = 
                     oldPrice: Number(existing.sale_price),
                     newPrice: nextSalePrice,
                     reason
+                },
+                ipAddress
+            });
+        }
+
+        if (statusChanged) {
+            await auditLogModel.create(connection, {
+                userId: currentUser.id,
+                action: body.isActive ? 'medicine_activate' : 'medicine_deactivate',
+                entityType: 'medicine',
+                entityId: medicineId,
+                detail: {
+                    code: updateFields.code || existing.code,
+                    isActive: Boolean(body.isActive),
+                    reason: toNullableTrimmed(body.reason)
                 },
                 ipAddress
             });
@@ -508,6 +526,55 @@ const formatStockTransactionRow = (row) => ({
 });
 
 /**
+ * Phân loại trạng thái hiển thị của lô thuốc theo tồn kho & hạn sử dụng
+ */
+const classifyBatchStatus = (daysLeft, qtyRemaining, minStock = 0) => {
+    if (qtyRemaining <= 0) return 'out_of_stock';
+    if (daysLeft < 0) return 'expired';
+    if (daysLeft <= 30) return 'expiring_30';
+    if (daysLeft <= 60) return 'expiring_60';
+    if (minStock > 0 && qtyRemaining <= minStock) return 'low_stock';
+    return 'active';
+};
+
+/**
+ * Lấy danh sách toàn bộ lô thuốc toàn kho theo FEFO kèm thống kê tổng quan (GET /api/medicine-batches)
+ */
+export const listAllBatches = async ({
+    q = null,
+    medicineId = null,
+    supplierId = null,
+    status = null
+} = {}) => {
+    const rows = await pharmacyModel.listAllBatches({ q, medicineId, supplierId });
+
+    const allFormatted = rows.map((row) => {
+        const base = formatBatchRow(row);
+        const minStock = Number(row.min_stock || 0);
+        const batchStatus = classifyBatchStatus(base.daysLeft, base.qtyRemaining, minStock);
+        return {
+            ...base,
+            baseUnitName: row.base_unit_name ?? 'Viên',
+            minStock,
+            exportedQty: Math.max(0, base.qtyReceived - base.qtyRemaining),
+            status: batchStatus
+        };
+    });
+
+    const summary = {
+        total: allFormatted.length,
+        expiring30Count: allFormatted.filter((b) => b.status === 'expiring_30').length,
+        expiring60Count: allFormatted.filter((b) => b.status === 'expiring_60').length,
+        expiredCount: allFormatted.filter((b) => b.status === 'expired').length,
+        lowStockCount: allFormatted.filter((b) => b.status === 'low_stock').length,
+        outOfStockCount: allFormatted.filter((b) => b.status === 'out_of_stock').length
+    };
+
+    const data = status ? allFormatted.filter((b) => b.status === status) : allFormatted;
+    return { data, summary };
+};
+
+/**
  * Lấy danh sách lô thuốc của 1 thuốc (GET /api/medicines/:id/batches)
  */
 export const listMedicineBatches = async (medicineId, { onlyInStock = false } = {}) => {
@@ -635,6 +702,31 @@ export const createStockTransaction = async (body, currentUser, ipAddress = null
         }
 
         const currentRemaining = Number(batch.qty_remaining);
+
+        if (txnType === 'dispose') {
+            if (!reason) {
+                throw createHttpError('Bắt buộc nhập lý do khi xuất hủy lô thuốc hết hạn', 400);
+            }
+            const expStr =
+                batch.expiry_date instanceof Date
+                    ? new Intl.DateTimeFormat('en-CA', {
+                          timeZone: 'Asia/Ho_Chi_Minh',
+                          year: 'numeric',
+                          month: '2-digit',
+                          day: '2-digit'
+                      }).format(batch.expiry_date)
+                    : String(batch.expiry_date || '').slice(0, 10);
+            if (expStr >= getTodayVnDate()) {
+                throw createHttpError(
+                    `Chỉ được phép xuất hủy lô đã hết hạn sử dụng (lô ${batch.batch_no} có HSD ${expStr})`,
+                    400
+                );
+            }
+            if (currentRemaining <= 0) {
+                throw createHttpError(`Lô ${batch.batch_no} đã hết tồn kho (0), không thể xuất hủy`, 400);
+            }
+        }
+
         const projectedRemaining = currentRemaining + qtyDelta;
         if (projectedRemaining < 0) {
             throw createHttpError(

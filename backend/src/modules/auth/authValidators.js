@@ -52,18 +52,20 @@ export const validateRegister = (data = {}) => {
 };
 
 /**
- * Validate dữ liệu đăng nhập (chấp nhận username hoặc email)
+ * Validate dữ liệu đăng nhập (chấp nhận username, email hoặc số điện thoại)
  */
 export const validateLogin = (data = {}) => {
-    const { username, email, password } = ensureObject(data);
+    const { username, email, phone, password } = ensureObject(data);
     const errors = [];
 
-    const rawIdentifier = typeof username === 'string' && username.trim()
-        ? username.trim()
-        : (typeof email === 'string' ? email.trim() : '');
+    const rawIdentifier =
+        (typeof username === 'string' && username.trim()) ||
+        (typeof email === 'string' && email.trim()) ||
+        (typeof phone === 'string' && phone.trim()) ||
+        '';
 
     if (!rawIdentifier) {
-        errors.push('Vui lòng nhập tài khoản hoặc email');
+        errors.push('Vui lòng nhập tài khoản, email hoặc số điện thoại');
     }
 
     if (typeof password !== 'string' || !password) {
