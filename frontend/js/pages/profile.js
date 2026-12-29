@@ -40,6 +40,7 @@ const state = {
     activeSection: 'personal',
     profile: null,
     relations: [],
+    insuranceCards: [],
     clinicSettings: {},
 
     isEditingPersonal: false,
@@ -71,9 +72,10 @@ async function loadProfileData() {
     if (root) renderSkeleton(root, 3);
 
     try {
-        const [meRes, relRes, settingsRes] = await Promise.all([
+        const [meRes, relRes, cardsRes, settingsRes] = await Promise.all([
             api.get('/patients/me'),
             api.get('/patients/me/relations').catch(() => ({ success: true, data: [] })),
+            api.get('/patients/me/insurance-cards').catch(() => ({ success: true, data: [] })),
             api.get('/clinic-settings').catch(() => ({ success: true, data: {} }))
         ]);
 
@@ -83,6 +85,7 @@ async function loadProfileData() {
 
         state.profile = meRes.data;
         state.relations = Array.isArray(relRes?.data) ? relRes.data : [];
+        state.insuranceCards = Array.isArray(cardsRes?.data) ? cardsRes.data : [];
         state.clinicSettings = settingsRes?.success ? (settingsRes.data || {}) : {};
         renderProfilePage();
     } catch (err) {
@@ -661,6 +664,35 @@ function renderHealthSection() {
             }
         });
     });
+
+    // Khai báo thẻ BHYT mới
+    document.getElementById('declareBhytCardForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('err_bhytCard');
+        const btn = document.getElementById('btnDeclareBhytCard');
+        if (errEl) errEl.textContent = '';
+
+        const payload = {
+            cardNumber: document.getElementById('bhytCardNoInput')?.value.trim() || '',
+            benefitCode: Number(document.getElementById('bhytBenefitCodeSelect')?.value || 4),
+            validFrom: document.getElementById('bhytValidFromInput')?.value || '',
+            validTo: document.getElementById('bhytValidToInput')?.value || '',
+            initialFacilityName: document.getElementById('bhytFacilityNameInput')?.value.trim() || ''
+        };
+
+        if (btn) btn.disabled = true;
+        try {
+            const res = await api.post('/patients/me/insurance-cards', payload);
+            const cardsRes = await api.get('/patients/me/insurance-cards').catch(() => ({ data: [] }));
+            state.insuranceCards = Array.isArray(cardsRes?.data) ? cardsRes.data : [];
+            Toast.success(res.message || 'Đã khai báo thẻ BHYT.');
+            renderHealthSection();
+        } catch (err) {
+            if (errEl) errEl.textContent = err?.message || 'Không thể khai báo thẻ BHYT.';
+            Toast.error(err?.message || 'Không thể khai báo thẻ BHYT.');
+            if (btn) btn.disabled = false;
+        }
+    });
 }
 
 /* ============================================================
@@ -1026,6 +1058,77 @@ function renderPrivacySection() {
                             </button>
                         </div>
                     `).join('')}
+            </div>
+        </div>
+
+        <!-- Thẻ BHYT của bệnh nhân -->
+        <div style="margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border-light);">
+            <h2 style="font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); margin: 0 0 4px 0;">Thẻ Bảo hiểm Y tế (BHYT)</h2>
+            <p style="font-size: var(--font-size-xs); color: var(--text-secondary); margin: 0 0 var(--space-3) 0;">
+                Khai báo thông tin thẻ BHYT để lễ tân đối chiếu và xác nhận khi đến khám. Thẻ đã xác nhận không thể tự chỉnh sửa; khai thẻ mới không làm mất thẻ cũ.
+            </p>
+            <form id="declareBhytCardForm" class="profile-form-grid-2" style="align-items: end; margin-bottom: var(--space-4);" novalidate>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="bhytCardNoInput" class="form-label">Mã thẻ BHYT (15 ký tự hoặc 10 số) <span class="required">*</span></label>
+                    <input type="text" id="bhytCardNoInput" class="form-input" placeholder="VD: DN4012345678901" maxlength="20">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="bhytBenefitCodeSelect" class="form-label">Ký hiệu mức hưởng (1–5) <span class="required">*</span></label>
+                    <select id="bhytBenefitCodeSelect" class="form-select">
+                        <option value="1">1 — Hưởng 100%</option>
+                        <option value="2">2 — Hưởng 100%</option>
+                        <option value="3">3 — Hưởng 95%</option>
+                        <option value="4" selected>4 — Hưởng 80%</option>
+                        <option value="5">5 — Hưởng 100%</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="bhytValidFromInput" class="form-label">Giá trị từ ngày <span class="required">*</span></label>
+                    <input type="date" id="bhytValidFromInput" class="form-input">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="bhytValidToInput" class="form-label">Đến ngày <span class="required">*</span></label>
+                    <input type="date" id="bhytValidToInput" class="form-input">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="bhytFacilityNameInput" class="form-label">Nơi đăng ký KCB ban đầu <span class="required">*</span></label>
+                    <input type="text" id="bhytFacilityNameInput" class="form-input" placeholder="VD: Phòng khám Đa khoa MediSmart" maxlength="200">
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary" id="btnDeclareBhytCard">
+                        <i data-lucide="shield-plus" aria-hidden="true"></i>
+                        <span>Khai báo thẻ BHYT</span>
+                    </button>
+                </div>
+            </form>
+            <div id="err_bhytCard" class="form-error" style="margin-bottom: 8px;"></div>
+
+            <div class="profile-health-list">
+                ${(state.insuranceCards || []).length === 0
+                    ? '<p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 0;">Chưa có thẻ BHYT nào được khai báo.</p>'
+                    : state.insuranceCards.map((c) => {
+                        const stMap = {
+                            verified: { label: 'Đã xác nhận', cls: 'badge-success' },
+                            pending: { label: 'Chờ xác minh', cls: 'badge-warning' },
+                            rejected: { label: 'Từ chối', cls: 'badge-danger' }
+                        };
+                        const st = stMap[c.verificationStatus] || stMap.pending;
+                        return `
+                            <div class="profile-health-item">
+                                <div>
+                                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                        <strong>${escapeHtml(c.cardNumber)}</strong>
+                                        <span class="badge badge-info">Mức hưởng: ${escapeHtml(String(c.benefitCode))}</span>
+                                        <span class="badge ${st.cls}">${escapeHtml(st.label)}</span>
+                                    </div>
+                                    <div style="font-size:var(--font-size-sm);color:var(--text-secondary);margin-top:4px;">
+                                        Hạn thẻ: ${escapeHtml(formatDate(c.validFrom))} → ${escapeHtml(formatDate(c.validTo))} • Nơi ĐKKCB: ${escapeHtml(c.initialFacilityName || '—')}
+                                    </div>
+                                    ${c.verificationNote ? `<div class="profile-health-item__meta">Ghi chú: ${escapeHtml(c.verificationNote)}</div>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
             </div>
         </div>
     `;

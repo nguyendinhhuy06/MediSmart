@@ -1,0 +1,30 @@
+@startuml fig4_4_seq_analysis_billing
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam maxMessageSize 150
+skinparam shadowing false
+hide footbox
+
+actor "Thu ngân" as T
+boundary "Màn hình\nThu ngân" as B
+control "Điều phối\nHóa đơn & BHYT" as C
+entity "Hồ sơ khám &\nThẻ BHYT" as E1
+entity "Hóa đơn" as E2
+
+T -> B : Chọn lượt khám, BHYT và giảm giá
+B -> C : Yêu cầu lập hóa đơn
+activate C
+C -> E1 : Kiểm tra hồ sơ, thuốc thực cấp và thẻ BHYT
+E1 --> C : Dữ liệu chi phí và mức hưởng
+alt Hợp lệ
+  C -> C : Tính phần quỹ BHYT trả và phần khách trả
+  C -> E2 : Lưu hóa đơn và chi tiết khoản mục
+  C --> B : Trả hóa đơn chờ thanh toán
+  B --> T : Hiển thị số tiền khách phải trả
+else Trùng hóa đơn hoặc còn thuốc chưa cấp
+  C --> B : Thông báo lỗi nghiệp vụ
+  B --> T : Yêu cầu xử lý trước khi lập
+end
+deactivate C
+@enduml

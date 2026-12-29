@@ -11,7 +11,10 @@ export const ALLOWED_FIELDS = [
     'sosResponseMinutes',
     'minCancelHours',
     'defaultSlotMinutes',
-    'workingWeekdays'
+    'workingWeekdays',
+    'bhytEnabled',
+    'bhytBaseSalary',
+    'bhytBaseSalaryEffectiveFrom'
 ];
 
 const ensureObject = (data) => (
@@ -120,6 +123,24 @@ export const validateUpdateClinicSettings = (data = {}) => {
             list.every((d) => isIntInRange(d, 1, 7));
         if (!valid) {
             errors.push('Ngày làm việc workingWeekdays phải gồm các thứ từ 1 (Thứ 2) đến 7 (Chủ nhật)');
+        }
+    }
+
+    if (body.bhytEnabled !== undefined && typeof body.bhytEnabled !== 'boolean') {
+        errors.push('Cấu hình bật/tắt BHYT (bhytEnabled) phải là kiểu boolean (true/false)');
+    }
+
+    if (body.bhytBaseSalary !== undefined) {
+        const sal = Number(body.bhytBaseSalary);
+        if (typeof body.bhytBaseSalary === 'boolean' || body.bhytBaseSalary === '' || !Number.isFinite(sal) || sal <= 0 || sal > 100000000) {
+            errors.push('Lương cơ sở BHYT (bhytBaseSalary) phải là số dương hợp lệ');
+        }
+    }
+
+    if (body.bhytBaseSalaryEffectiveFrom !== undefined) {
+        const raw = typeof body.bhytBaseSalaryEffectiveFrom === 'string' ? body.bhytBaseSalaryEffectiveFrom.trim() : '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(`${raw}T00:00:00Z`))) {
+            errors.push('Ngày hiệu lực lương cơ sở (bhytBaseSalaryEffectiveFrom) phải có dạng YYYY-MM-DD');
         }
     }
 

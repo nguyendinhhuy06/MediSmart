@@ -3,6 +3,8 @@
  * Hiển thị thông báo tạm thời: success, error, warning, info
  */
 
+import { refreshIcons } from '../app.js';
+
 export function show({ type = 'info', title = '', message = '', duration = 4000 } = {}) {
     let container = document.querySelector('.toast-container') || document.getElementById('toastContainer');
     if (!container) {
@@ -36,9 +38,7 @@ export function show({ type = 'info', title = '', message = '', duration = 4000 
 
     container.appendChild(toast);
 
-    if (window.lucide) {
-        window.lucide.createIcons();
-    }
+    refreshIcons(toast);
 
     // Trigger animation
     requestAnimationFrame(() => {

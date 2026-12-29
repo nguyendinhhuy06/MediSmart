@@ -127,6 +127,30 @@ function renderGeneralFormHtml(s) {
                 </div>
             </div>
 
+            <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-4);background:var(--bg);display:flex;flex-direction:column;gap:var(--space-3);">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                    <div>
+                        <strong style="font-size:14px;">Cấu hình Bảo hiểm Y tế (BHYT mô phỏng — Ngoại trú đúng tuyến)</strong>
+                        <div class="text-muted" style="font-size:12px;">Áp dụng khi lập hóa đơn cho bệnh nhân có thẻ BHYT đã xác nhận và còn hạn vào ngày khám.</div>
+                    </div>
+                    <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:13px;cursor:pointer;">
+                        <input type="checkbox" id="setBhytEnabled" ${s.bhytEnabled ? 'checked' : ''}>
+                        <span>Bật hợp đồng BHYT</span>
+                    </label>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);">
+                    <div class="form-group" style="margin:0;">
+                        <label for="setBhytBaseSalary" class="form-label">Lương cơ sở (VNĐ)</label>
+                        <input type="number" id="setBhytBaseSalary" class="form-input" min="100000" step="10000" value="${escapeHtml(String(s.bhytBaseSalary ?? 2530000))}">
+                        <small class="text-muted">Ngưỡng 15% hưởng 100%: ${escapeHtml(Number((s.bhytBaseSalary ?? 2530000) * 0.15).toLocaleString('vi-VN'))} đ</small>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                        <label for="setBhytEffectiveFrom" class="form-label">Ngày hiệu lực lương cơ sở</label>
+                        <input type="date" id="setBhytEffectiveFrom" class="form-input" value="${escapeHtml(s.bhytBaseSalaryEffectiveFrom || '2026-07-01')}">
+                    </div>
+                </div>
+            </div>
+
             <div id="settingsFormError" class="form-error" role="alert"></div>
 
             <div style="display:flex;gap:10px;">
@@ -282,7 +306,10 @@ function renderPage() {
                 sosResponseMinutes: Number(document.getElementById('setSosMin')?.value),
                 defaultSlotMinutes: Number(document.getElementById('setSlotMin')?.value),
                 minCancelHours: Number(document.getElementById('setMinCancel')?.value),
-                workingWeekdays
+                workingWeekdays,
+                bhytEnabled: Boolean(document.getElementById('setBhytEnabled')?.checked),
+                bhytBaseSalary: Number(document.getElementById('setBhytBaseSalary')?.value),
+                bhytBaseSalaryEffectiveFrom: document.getElementById('setBhytEffectiveFrom')?.value.trim()
             };
 
             const btn = document.getElementById('btnSaveSettings');

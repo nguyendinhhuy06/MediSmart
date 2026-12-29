@@ -1,0 +1,36 @@
+@startuml fig4_1_seq_analysis_booking
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 22
+skinparam participantPadding 6
+skinparam maxMessageSize 165
+skinparam shadowing false
+hide footbox
+
+actor "Khách / Bệnh nhân" as U
+boundary "Giao diện\nĐặt lịch" as B
+control "Điều phối\nĐặt lịch\n(createAppointment)" as C
+entity "Hồ sơ &\nLịch bác sĩ" as E1
+entity "Lịch hẹn\n(appointments)" as E2
+
+U -> B : Chọn chuyên khoa, BS,\nngày, khung giờ & gửi
+B -> C : POST /api/appointments
+activate C
+C -> C : Kiểm tra quyền, ngày/giờ\n(Asia/Ho_Chi_Minh)
+C -> E1 : Tìm/tạo hồ sơ patients\n& lấy BS ứng viên
+E1 --> C : targetPatientId, candidateIds
+loop Mỗi BS ứng viên
+  C -> E1 : lockDoctorForBooking()\n(FOR UPDATE)
+  C -> E1 : Check lịch làm, ngày nghỉ,\ntrùng giờ BN/BS
+end
+alt Hợp lệ & còn slot
+  C -> E2 : Lưu appointments (pending)\n& appointment_status_logs
+  C -> E2 : Tạo notifications (nếu có TK)
+  C --> B : 201 Created (appointment_code)
+  B --> U : Hiển thị mã lịch hẹn
+else Trùng giờ / hết slot
+  C --> B : 409 Conflict (gợi ý giờ khác)
+  B --> U : Báo lỗi & gợi ý danh sách chờ
+end
+deactivate C
+@enduml

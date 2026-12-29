@@ -197,7 +197,33 @@ function openServiceDrawer(svc) {
                 step: 1000,
                 placeholder: 'VD: 300000'
             }]
-            : [])
+            : []),
+        {
+            name: 'bhytCovered',
+            label: 'Áp dụng BHYT',
+            type: 'select',
+            options: [
+                { value: '0', label: 'Không áp dụng BHYT' },
+                { value: '1', label: 'Có áp dụng BHYT' }
+            ]
+        },
+        {
+            name: 'bhytPrice',
+            label: 'Đơn giá BHYT (VND — không vượt giá bán)',
+            type: 'number',
+            min: 0,
+            step: 1000,
+            placeholder: 'Để trống nếu không áp BHYT'
+        },
+        {
+            name: 'bhytPayRate',
+            label: 'Tỷ lệ thanh toán BHYT (%)',
+            type: 'number',
+            min: 1,
+            max: 100,
+            step: 1,
+            placeholder: '100'
+        }
     ];
 
     openFormDrawer({
@@ -208,21 +234,38 @@ function openServiceDrawer(svc) {
             ? {
                 code: svc.code || '',
                 name: svc.name || '',
-                category: svc.category || 'consultation'
+                category: svc.category || 'consultation',
+                bhytCovered: svc.bhytCovered ? '1' : '0',
+                bhytPrice: svc.bhytPrice ?? '',
+                bhytPayRate: svc.bhytPayRate ?? 100
             }
             : {
                 code: '',
                 name: '',
                 category: 'consultation',
-                price: 300000
+                price: 300000,
+                bhytCovered: '0',
+                bhytPrice: '',
+                bhytPayRate: 100
             },
         fields,
         onSubmit: async (values) => {
+            const bhytCovered = String(values.bhytCovered) === '1';
+            const bhytPrice = values.bhytPrice !== '' && values.bhytPrice !== null && values.bhytPrice !== undefined
+                ? Number(values.bhytPrice)
+                : null;
+            const bhytPayRate = values.bhytPayRate !== '' && values.bhytPayRate !== null && values.bhytPayRate !== undefined
+                ? Number(values.bhytPayRate)
+                : 100;
+
             if (isEdit) {
                 await api.patch(`/services/${svc.id}`, {
                     code: values.code.trim().toUpperCase(),
                     name: values.name.trim(),
-                    category: values.category
+                    category: values.category,
+                    bhytCovered,
+                    bhytPrice,
+                    bhytPayRate
                 });
                 Toast.success('Đã cập nhật thông tin dịch vụ.');
             } else {
@@ -230,7 +273,10 @@ function openServiceDrawer(svc) {
                     code: values.code.trim().toUpperCase(),
                     name: values.name.trim(),
                     category: values.category,
-                    price: Number(values.price)
+                    price: Number(values.price),
+                    bhytCovered,
+                    bhytPrice,
+                    bhytPayRate
                 });
                 Toast.success('Đã thêm dịch vụ mới.');
             }

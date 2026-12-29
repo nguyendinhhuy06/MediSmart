@@ -1,0 +1,38 @@
+@startuml fig4_4_seq_analysis_handoff
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam maxMessageSize 145
+skinparam shadowing false
+hide footbox
+
+actor "Khách / BN" as U
+actor "Lễ tân" as R
+boundary "Khung Chat /\nTrang Lễ tân" as B
+control "Điều phối Chat\n(handoff / claim)" as C
+entity "Giờ làm &\nHeartbeat" as E1
+entity "Hội thoại &\nTin nhắn" as E2
+
+U -> B : Yêu cầu gặp lễ tân
+B -> C : POST /api/ai/conversations/:id/handoff
+activate C
+C -> E1 : Kiểm tra receptionist_working_hours\n& heartbeat lễ tân
+alt Trong giờ & có lễ tân online
+  C -> E2 : Chuyển mode = 'waiting_staff'\n& tạo notifications
+  C --> B : 200 OK (đang chờ lễ tân)
+  ... Trong vòng 5 phút ...
+  R -> B : Bấm Nhận hỗ trợ (Claim)
+  B -> C : POST /api/ai/conversations/:id/claim
+  C -> E2 : findConversationByIdForUpdate()\n(FOR UPDATE)
+  alt Chưa có ai nhận
+    C -> E2 : Cập nhật mode = 'staff',\nassigned_staff_id
+    C --> B : 200 OK (trao đổi trực tiếp)
+  else Đã có lễ tân khác nhận
+    C --> B : 409 Conflict
+  end
+else Ngoài giờ hoặc quá 5 phút
+  C -> E2 : Chuyển mode = 'callback_pending'
+  C --> B : 200 OK (xin SĐT gọi lại)
+end
+deactivate C
+@enduml

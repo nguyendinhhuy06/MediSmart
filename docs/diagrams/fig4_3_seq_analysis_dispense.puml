@@ -1,0 +1,30 @@
+@startuml fig4_3_seq_analysis_dispense
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam maxMessageSize 150
+skinparam shadowing false
+hide footbox
+
+actor "Dược sĩ" as D
+boundary "Màn hình\nCấp phát" as B
+control "Điều phối\nCấp phát thuốc" as C
+entity "Đơn thuốc &\nLô thuốc" as E1
+entity "Phiếu cấp phát &\nSổ kho" as E2
+
+D -> B : Chọn đơn thuốc và số lượng cấp
+B -> C : Yêu cầu cấp phát thuốc
+activate C
+C -> E1 : Kiểm tra hóa đơn và tìm lô hạn sớm nhất
+E1 --> C : Danh sách lô khả dụng
+alt Đủ tồn kho theo yêu cầu
+  C -> E2 : Lưu phiếu cấp phát và ghi xuất kho
+  C -> E1 : Cập nhật trạng thái đơn thuốc
+  C --> B : Trả thông tin lô đã xuất
+  B --> D : Hiển thị phiếu cấp phát
+else Đã có hóa đơn hoặc thiếu tồn
+  C --> B : Từ chối và hoàn tác giao dịch
+  B --> D : Thông báo lý do từ chối
+end
+deactivate C
+@enduml

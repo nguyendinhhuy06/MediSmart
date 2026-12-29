@@ -1,0 +1,40 @@
+@startuml fig2_1_overall_architecture
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam padding 6
+top to bottom direction
+
+package "1. Tầng Trình bày (Frontend - HTML/CSS/JS thuần)" {
+  [Trang công khai & SOS\n(index.html, queue-display)] as FE_PUB
+  [Cổng Bệnh nhân\n(booking, profile, records)] as FE_PAT
+  [Cổng Nhân viên\n(reception, doctor, pharmacy, admin)] as FE_STAFF
+  [API Client & Auth (api.js, auth.js)] as FE_API
+  FE_PUB --> FE_API
+  FE_PAT --> FE_API
+  FE_STAFF --> FE_API
+}
+
+package "2. Tầng Ứng dụng (Backend - Node.js + Express)" {
+  [Middlewares (JWT, RBAC, RateLimit)] as MW
+  [Routers & Controllers (17 module)] as RC
+  [Services & Validators (Transaction, FEFO, BHYT)] as SV
+  [Models (SQL tham số hóa)] as MD
+  MW --> RC
+  RC --> SV
+  SV --> MD
+}
+
+package "3. Tầng Dữ liệu & Dịch vụ ngoài" {
+  database "MySQL 8.0\n(51 bảng, triggers,\nmúi giờ +07:00)" as DB
+  cloud "Google Gemini API\n(gemini-3.5-flash-lite)" as GEMINI
+  cloud "SMTP Mailer\n(Nodemailer - OTP)" as SMTP
+}
+
+FE_API --> MW : REST JSON (Bearer JWT)
+MD --> DB : mysql2 Pool
+SV --> GEMINI : HTTPS REST
+SV ..> SMTP : SMTP (chưa cấu hình)
+@enduml

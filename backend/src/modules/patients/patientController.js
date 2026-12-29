@@ -1,4 +1,5 @@
 import * as patientServices from './patientServices.js';
+import * as insuranceCardServices from './insuranceCardServices.js';
 import {
     validateUpdateMyProfile,
     validateCreateAllergy,
@@ -808,6 +809,117 @@ export const provisionPatientAccountForStaff = async (req, res, next) => {
         return res.status(data.mode === 'link_existing' ? 200 : 201).json({
             success: true,
             message: messageByMode[data.mode] || 'Thao tác thành công',
+            data
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Bệnh nhân xem danh sách thẻ BHYT của mình (GET /api/patients/me/insurance-cards)
+ */
+export const listMyInsuranceCards = async (req, res, next) => {
+    try {
+        const data = await insuranceCardServices.listMyInsuranceCards(req.user.id);
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Bệnh nhân khai báo thẻ BHYT mới (POST /api/patients/me/insurance-cards)
+ */
+export const createMyInsuranceCard = async (req, res, next) => {
+    try {
+        const errors = insuranceCardServices.validateCreateInsuranceCard(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, message: errors[0], errors });
+        }
+        const data = await insuranceCardServices.createMyInsuranceCard(req.user.id, req.body, req.ip || null);
+        return res.status(201).json({
+            success: true,
+            message: 'Đã gửi khai báo thẻ BHYT. Vui lòng chờ lễ tân xác nhận.',
+            data
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Nhân viên xem danh sách thẻ BHYT của bệnh nhân (GET /api/patients/:id/insurance-cards)
+ */
+export const listPatientInsuranceCardsForStaff = async (req, res, next) => {
+    try {
+        const patientId = parsePositiveIntId(req.params.id);
+        if (!patientId) {
+            return res.status(400).json({ success: false, message: 'Mã bệnh nhân không hợp lệ' });
+        }
+        const data = await insuranceCardServices.listPatientInsuranceCardsForStaff(patientId);
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Lễ tân / Admin thêm thẻ BHYT cho bệnh nhân (POST /api/patients/:id/insurance-cards)
+ */
+export const createPatientInsuranceCardForStaff = async (req, res, next) => {
+    try {
+        const patientId = parsePositiveIntId(req.params.id);
+        if (!patientId) {
+            return res.status(400).json({ success: false, message: 'Mã bệnh nhân không hợp lệ' });
+        }
+        const errors = insuranceCardServices.validateCreateInsuranceCard(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, message: errors[0], errors });
+        }
+        const data = await insuranceCardServices.createPatientInsuranceCardForStaff(
+            patientId,
+            req.body,
+            req.user,
+            req.ip || null
+        );
+        return res.status(201).json({
+            success: true,
+            message: 'Thêm thẻ BHYT cho bệnh nhân thành công',
+            data
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Lễ tân / Admin xác nhận hoặc từ chối thẻ BHYT (PATCH /api/patients/:id/insurance-cards/:cardId/verify)
+ */
+export const verifyPatientInsuranceCard = async (req, res, next) => {
+    try {
+        const patientId = parsePositiveIntId(req.params.id);
+        const cardId = parsePositiveIntId(req.params.cardId);
+        if (!patientId || !cardId) {
+            return res.status(400).json({ success: false, message: 'Mã bệnh nhân hoặc mã thẻ không hợp lệ' });
+        }
+        const errors = insuranceCardServices.validateVerifyInsuranceCard(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, message: errors[0], errors });
+        }
+        const data = await insuranceCardServices.verifyPatientInsuranceCard(
+            patientId,
+            cardId,
+            req.body,
+            req.user,
+            req.ip || null
+        );
+        return res.status(200).json({
+            success: true,
+            message:
+                req.body.status === 'verified'
+                    ? 'Đã xác nhận thẻ BHYT hợp lệ'
+                    : 'Đã từ chối xác nhận thẻ BHYT',
             data
         });
     } catch (error) {

@@ -1,4 +1,6 @@
 import * as clinicSettingModel from './clinicSettingModel.js';
+import * as auditLogModel from '../logs/auditLogModel.js';
+import pool from '../../config/database.js';
 
 // Ánh xạ tên trường trong API (camelCase) -> setting_key trong bảng clinic_settings
 const FIELD_TO_KEY = {
@@ -10,7 +12,10 @@ const FIELD_TO_KEY = {
     sosResponseMinutes: 'sos_response_minutes',
     minCancelHours: 'cancel_before_hours',
     defaultSlotMinutes: 'default_slot_minutes',
-    workingWeekdays: 'working_weekdays'
+    workingWeekdays: 'working_weekdays',
+    bhytEnabled: 'bhyt_enabled',
+    bhytBaseSalary: 'bhyt_base_salary',
+    bhytBaseSalaryEffectiveFrom: 'bhyt_base_salary_effective_from'
 };
 
 // Parse chuỗi '1,2,3,4,5,6' thành mảng số thứ tự ngày làm việc hợp lệ [1..7]
@@ -62,17 +67,17 @@ export const getClinicSettings = async () => {
         minCancelHours: toNumberOr(settingsMap.cancel_before_hours, 2),
         defaultSlotMinutes: toNumberOr(settingsMap.default_slot_minutes, 20),
         workingWeekdays: parseWorkingWeekdays(settingsMap.working_weekdays),
-        emergencyTel: '115'
+        emergencyTel: '115',
+        bhytEnabled: settingsMap.bhyt_enabled === '1' || settingsMap.bhyt_enabled === 'true',
+        bhytBaseSalary: toNumberOr(settingsMap.bhyt_base_salary, 2530000),
+        bhytBaseSalaryEffectiveFrom: settingsMap.bhyt_base_salary_effective_from || '2026-07-01'
     };
 };
 
 /**
- * Cập nhật cấu hình phòng khám (chỉ các trường được gửi lên), trả về cấu hình mới nhất
- * @param {Object} data - Body đã qua validate
- * @param {number} userId - ID admin thực hiện cập nhật
+ * Cập nhật cấu hình phòng khám (chỉ các trường được gửi lên), ghi audit_logs và trả về cấu hình mới nhất
  */
-export const updateClinicSettings = async (data, userId) => {
-    // Chỉ lấy các trường có trong FIELD_TO_KEY và được gửi lên; bỏ qua mọi trường lạ
+export const updateClinicSettings = async (data, userId, ipAddress = null) => {
     const entries = Object.entries(FIELD_TO_KEY)
         .filter(([field]) => data[field] !== undefined)
         .map(([field, key]) => {
@@ -82,10 +87,22 @@ export const updateClinicSettings = async (data, userId) => {
                     .join(',');
                 return [key, normalized];
             }
+            if (field === 'bhytEnabled') {
+                return [key, data[field] ? '1' : '0'];
+            }
             return [key, String(data[field]).trim()];
         });
 
     await clinicSettingModel.upsertMany(entries, userId);
+
+    await auditLogModel.create(pool, {
+        userId,
+        action: 'update_clinic_settings',
+        entityType: 'clinic_settings',
+        entityId: null,
+        detail: Object.fromEntries(entries),
+        ipAddress
+    });
 
     return getClinicSettings();
 };

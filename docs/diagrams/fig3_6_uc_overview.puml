@@ -1,0 +1,49 @@
+@startuml fig3_6_uc_overview
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+left to right direction
+
+actor "Khách vãng lai" as Guest
+actor "Bệnh nhân" as Patient
+actor "Lễ tân" as Recep
+actor "Bác sĩ" as Doctor
+actor "Dược sĩ" as Pharm
+actor "Quản trị viên" as Admin
+
+Guest <|-- Patient
+
+rectangle "Hệ thống MediSmart (8 nhóm chức năng)" {
+  usecase "1. Tài khoản & OTP" as G1
+  usecase "2. Đặt lịch & Hàng chờ" as G2
+  usecase "3. Hồ sơ BN & BHYT" as G3
+  usecase "4. Khám bệnh & Kê đơn" as G4
+  usecase "5. Kho dược & FEFO" as G5
+  usecase "6. Hóa đơn & BHYT" as G6
+  usecase "7. Chat AI, Lễ tân & SOS" as G7
+  usecase "8. Quản trị, Báo cáo & Log" as G8
+}
+
+Guest --> G1
+Guest --> G2
+Guest --> G7
+Patient --> G3
+
+Recep --> G1
+Recep --> G2
+Recep --> G3
+Recep --> G6
+Recep --> G7
+
+Doctor --> G1
+Doctor --> G4
+
+Pharm --> G1
+Pharm --> G5
+
+Admin --> G1
+Admin --> G3
+Admin --> G6
+Admin --> G8
+@enduml

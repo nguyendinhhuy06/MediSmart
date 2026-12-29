@@ -16,6 +16,7 @@ import medicalServiceRouter from './modules/medical-services/medicalServiceRoute
 import logRouter from './modules/logs/logRouter.js';
 import reportRouter from './modules/reports/reportRouter.js';
 import billingRouter from './modules/billing/billingRouter.js';
+import vnpayPublicRouter from './modules/billing/vnpayPublicRouter.js';
 import sosRouter from './modules/sos/sosRouter.js';
 import medicalRecordRouter from './modules/medical-records/medicalRecordRouter.js';
 import prescriptionRouter from './modules/pharmacy/prescriptionRouter.js';
@@ -51,6 +52,7 @@ app.use('/api/users', userRouter);
 app.use('/api/doctors', doctorRouter);
 app.use('/api/services', medicalServiceRouter);
 app.use('/api/invoices', billingRouter);
+app.use('/api/payments/vnpay', vnpayPublicRouter);
 app.use('/api/emergency-requests', sosRouter);
 app.use('/api/prescriptions', prescriptionRouter);
 app.use('/api', logRouter);

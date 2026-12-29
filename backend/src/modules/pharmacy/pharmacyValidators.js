@@ -248,6 +248,22 @@ export const validateCreateMedicine = (rawBody = {}) => {
         errors.push('Trường isActive phải là kiểu boolean');
     }
 
+    if (body.bhytCovered !== undefined && typeof body.bhytCovered !== 'boolean') {
+        errors.push('Trường bhytCovered phải là kiểu boolean');
+    }
+    if (body.bhytPrice !== undefined && body.bhytPrice !== null && body.bhytPrice !== '') {
+        const bp = Number(body.bhytPrice);
+        if (typeof body.bhytPrice === 'boolean' || !Number.isFinite(bp) || bp < 0) {
+            errors.push('Giá BHYT (bhytPrice) phải là số không âm');
+        }
+    }
+    if (body.bhytPayRate !== undefined && body.bhytPayRate !== null && body.bhytPayRate !== '') {
+        const rate = Number(body.bhytPayRate);
+        if (typeof body.bhytPayRate === 'boolean' || !Number.isFinite(rate) || rate <= 0 || rate > 100) {
+            errors.push('Tỷ lệ thanh toán BHYT (bhytPayRate) phải trong khoảng (0, 100]');
+        }
+    }
+
     if (body.units !== undefined) {
         validateUnitsArray(body.units, errors, true);
     }
@@ -272,6 +288,9 @@ export const validateUpdateMedicine = (rawBody = {}) => {
         'strength',
         'dosageForm',
         'salePrice',
+        'bhytCovered',
+        'bhytPrice',
+        'bhytPayRate',
         'minStock',
         'requiresPrescription',
         'isActive',
@@ -331,6 +350,22 @@ export const validateUpdateMedicine = (rawBody = {}) => {
 
     if (body.isActive !== undefined && typeof body.isActive !== 'boolean') {
         errors.push('Trường isActive phải là kiểu boolean');
+    }
+
+    if (body.bhytCovered !== undefined && typeof body.bhytCovered !== 'boolean') {
+        errors.push('Trường bhytCovered phải là kiểu boolean');
+    }
+    if (body.bhytPrice !== undefined && body.bhytPrice !== null && body.bhytPrice !== '') {
+        const bp = Number(body.bhytPrice);
+        if (typeof body.bhytPrice === 'boolean' || !Number.isFinite(bp) || bp < 0) {
+            errors.push('Giá BHYT (bhytPrice) phải là số không âm');
+        }
+    }
+    if (body.bhytPayRate !== undefined && body.bhytPayRate !== null && body.bhytPayRate !== '') {
+        const rate = Number(body.bhytPayRate);
+        if (typeof body.bhytPayRate === 'boolean' || !Number.isFinite(rate) || rate <= 0 || rate > 100) {
+            errors.push('Tỷ lệ thanh toán BHYT (bhytPayRate) phải trong khoảng (0, 100]');
+        }
     }
 
     if (

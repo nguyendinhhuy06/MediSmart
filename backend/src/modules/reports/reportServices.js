@@ -96,8 +96,14 @@ export const getAppointmentsReport = async ({ from, to }) => {
  * Báo cáo thống kê doanh thu (tiền thực thu trừ hoàn tiền, không tính hóa đơn hủy, gom theo ngày VN UTC+7)
  */
 export const getRevenueReport = async ({ from, to }) => {
-    const { byMethod, collectedByDate, refundedByDate, byItemType } =
-        await reportModel.getRevenueReport({ from, to });
+    const {
+        byMethod,
+        collectedByDate,
+        refundedByDate,
+        byItemType,
+        bhytPendingClaim = 0,
+        bhytInvoiceCount = 0
+    } = await reportModel.getRevenueReport({ from, to });
 
     const grossCollected = byMethod.reduce((sum, r) => sum + Number(r.amount || 0), 0);
     const totalRefunded = refundedByDate.reduce((sum, r) => sum + Number(r.amount || 0), 0);
@@ -136,6 +142,8 @@ export const getRevenueReport = async ({ from, to }) => {
         totalRefunded,
         netRevenue,
         totalCollected: netRevenue,
+        bhytPendingClaim,
+        bhytInvoiceCount,
         byPaymentMethod: byMethod.map((r) => ({
             method: r.method,
             amount: Number(r.amount),
@@ -242,7 +250,7 @@ export const getReceptionistDashboardOverview = async () => {
         todayQueueByStatus[r.status] = Number(r.cnt);
     }
 
-    const todayCollectedByMethod = { cash: 0, bank_transfer: 0 };
+    const todayCollectedByMethod = { cash: 0, bank_transfer: 0, vnpay_qr: 0 };
     let todayCollectedAmount = 0;
     for (const r of raw.todayPaymentRows) {
         const amt = Number(r.amount || 0);

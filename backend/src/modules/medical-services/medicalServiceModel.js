@@ -26,7 +26,7 @@ export const findAll = async (
     }
 
     const [rows] = await executor.execute(
-        `SELECT id, code, name, category, price, is_active
+        `SELECT id, code, name, category, price, bhyt_covered, bhyt_price, bhyt_pay_rate, is_active
          FROM services
          WHERE ${conditions.join(' AND ')}
          ORDER BY id ASC`,
@@ -42,7 +42,7 @@ export const findAll = async (
 export const findById = async (serviceId, executor = pool, forUpdate = false) => {
     const lockClause = forUpdate ? 'FOR UPDATE' : '';
     const [rows] = await executor.execute(
-        `SELECT id, code, name, category, price, is_active
+        `SELECT id, code, name, category, price, bhyt_covered, bhyt_price, bhyt_pay_rate, is_active
          FROM services
          WHERE id = ?
            AND deleted_at IS NULL
@@ -80,12 +80,21 @@ export const listPriceHistory = async (serviceId, executor = pool) => {
  */
 export const create = async (
     executor,
-    { code, name, category = 'consultation', price = 0, isActive = true }
+    {
+        code,
+        name,
+        category = 'consultation',
+        price = 0,
+        bhytCovered = false,
+        bhytPrice = null,
+        bhytPayRate = 100,
+        isActive = true
+    }
 ) => {
     const [result] = await executor.execute(
-        `INSERT INTO services (code, name, category, price, is_active)
-         VALUES (?, ?, ?, ?, ?)`,
-        [code, name, category, price, isActive ? 1 : 0]
+        `INSERT INTO services (code, name, category, price, bhyt_covered, bhyt_price, bhyt_pay_rate, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [code, name, category, price, bhytCovered ? 1 : 0, bhytPrice, bhytPayRate, isActive ? 1 : 0]
     );
     return result.insertId;
 };
@@ -98,7 +107,9 @@ export const updateById = async (executor, serviceId, fields) => {
         code: 'code',
         name: 'name',
         category: 'category',
-        price: 'price'
+        price: 'price',
+        bhytPrice: 'bhyt_price',
+        bhytPayRate: 'bhyt_pay_rate'
     };
 
     const setClauses = [];
@@ -109,6 +120,11 @@ export const updateById = async (executor, serviceId, fields) => {
             setClauses.push(`${column} = ?`);
             params.push(fields[field]);
         }
+    }
+
+    if (fields.bhytCovered !== undefined) {
+        setClauses.push('bhyt_covered = ?');
+        params.push(fields.bhytCovered ? 1 : 0);
     }
 
     if (fields.isActive !== undefined) {

@@ -1,0 +1,38 @@
+@startuml fig4_2_seq_analysis_dispense
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 22
+skinparam participantPadding 6
+skinparam maxMessageSize 165
+skinparam shadowing false
+hide footbox
+
+actor "Dược sĩ" as D
+boundary "Màn hình\nCấp phát" as B
+control "Điều phối FEFO\n(createDispensing)" as C
+entity "Đơn thuốc &\nHóa đơn" as E1
+entity "Lô thuốc &\nKho (FEFO)" as E2
+entity "Phiếu cấp phát\n& Nhật ký" as E3
+
+D -> B : Chọn đơn (issued) &\nSL cấp phát
+B -> C : POST /api/prescriptions/:id/dispensings
+activate C
+C -> E1 : Khóa đơn (FOR UPDATE)\n& check HĐ hiệu lực
+alt Đã có HĐ hiệu lực
+  C --> B : 409 Conflict (chờ xử lý HĐ)
+else Hợp lệ
+  C -> E2 : listAvailableBatchesFefoForUpdate()\n(expiry_date ASC, FOR UPDATE)
+  E2 --> C : Danh sách lô còn hạn
+  alt Không đủ tồn kho
+    C --> B : 409 Conflict (Rollback)
+  else Đủ tồn cho SL yêu cầu
+    C -> E3 : Lưu medicine_dispensing\n& dispensing_items
+    C -> E2 : Ghi stock_transactions ('dispense')\n-> Trigger trừ qty_remaining
+    C -> E1 : Cập nhật partially_dispensed\nhoặc dispensed
+    C -> E3 : Ghi audit_logs & notifications
+    C --> B : 201 Created (chi tiết lô đã xuất)
+  end
+end
+deactivate C
+B --> D : Hiển thị phiếu cấp phát / thông báo
+@enduml

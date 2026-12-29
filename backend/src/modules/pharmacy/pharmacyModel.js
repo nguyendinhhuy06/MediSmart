@@ -132,6 +132,9 @@ export const listMedicines = async (
             m.strength,
             m.dosage_form,
             m.sale_price,
+            m.bhyt_covered,
+            m.bhyt_price,
+            m.bhyt_pay_rate,
             m.min_stock,
             m.requires_prescription,
             m.is_active,
@@ -148,7 +151,7 @@ export const listMedicines = async (
          WHERE ${conditions.join(' AND ')}
          GROUP BY
             m.id, m.code, m.name, m.strength, m.dosage_form,
-            m.sale_price, m.min_stock, m.requires_prescription, m.is_active
+            m.sale_price, m.bhyt_covered, m.bhyt_price, m.bhyt_pay_rate, m.min_stock, m.requires_prescription, m.is_active
          ${havingClause}
          ORDER BY ${lowStockOnly ? 'usable_stock ASC, m.name ASC' : 'm.is_active DESC, m.name ASC'}
          LIMIT ${safeLimit}`,
@@ -180,6 +183,9 @@ export const findMedicineByIdForUpdate = async (medicineId, executor) => {
             strength,
             dosage_form,
             sale_price,
+            bhyt_covered,
+            bhyt_price,
+            bhyt_pay_rate,
             min_stock,
             requires_prescription,
             is_active
@@ -205,6 +211,9 @@ export const findMedicineDetailById = async (medicineId, executor = pool) => {
             m.strength,
             m.dosage_form,
             m.sale_price,
+            m.bhyt_covered,
+            m.bhyt_price,
+            m.bhyt_pay_rate,
             m.min_stock,
             m.requires_prescription,
             m.is_active,
@@ -216,7 +225,7 @@ export const findMedicineDetailById = async (medicineId, executor = pool) => {
            AND m.deleted_at IS NULL
          GROUP BY
             m.id, m.code, m.name, m.strength, m.dosage_form,
-            m.sale_price, m.min_stock, m.requires_prescription, m.is_active
+            m.sale_price, m.bhyt_covered, m.bhyt_price, m.bhyt_pay_rate, m.min_stock, m.requires_prescription, m.is_active
          LIMIT 1`,
         [medicineId]
     );
@@ -234,6 +243,9 @@ export const createMedicine = async (
         strength = null,
         dosageForm = null,
         salePrice,
+        bhytCovered = false,
+        bhytPrice = null,
+        bhytPayRate = 100,
         minStock = 0,
         requiresPrescription = true,
         isActive = true
@@ -241,14 +253,17 @@ export const createMedicine = async (
 ) => {
     const [result] = await executor.execute(
         `INSERT INTO medicines
-         (code, name, strength, dosage_form, sale_price, min_stock, requires_prescription, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (code, name, strength, dosage_form, sale_price, bhyt_covered, bhyt_price, bhyt_pay_rate, min_stock, requires_prescription, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             code,
             name,
             strength,
             dosageForm,
             salePrice,
+            bhytCovered ? 1 : 0,
+            bhytPrice,
+            bhytPayRate,
             minStock,
             requiresPrescription ? 1 : 0,
             isActive ? 1 : 0
@@ -267,6 +282,9 @@ export const updateMedicineById = async (medicineId, fields, executor) => {
         strength: 'strength',
         dosageForm: 'dosage_form',
         salePrice: 'sale_price',
+        bhytCovered: 'bhyt_covered',
+        bhytPrice: 'bhyt_price',
+        bhytPayRate: 'bhyt_pay_rate',
         minStock: 'min_stock',
         requiresPrescription: 'requires_prescription',
         isActive: 'is_active'
@@ -278,7 +296,7 @@ export const updateMedicineById = async (medicineId, fields, executor) => {
     for (const [field, column] of Object.entries(columnMap)) {
         if (fields[field] !== undefined) {
             setClauses.push(`${column} = ?`);
-            if (field === 'requiresPrescription' || field === 'isActive') {
+            if (field === 'requiresPrescription' || field === 'isActive' || field === 'bhytCovered') {
                 params.push(fields[field] ? 1 : 0);
             } else {
                 params.push(fields[field]);

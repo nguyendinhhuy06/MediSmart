@@ -24,7 +24,7 @@ const genAppointmentCode = () =>
     `APT-${Date.now().toString(36).slice(-4).toUpperCase()}${randomInt(1000, 10000)}`;
 
 const toNullableTrimmed = (value, lowercase = false) => {
-    if (value === null || value === '') return null;
+    if (value === null || value === undefined || value === '') return null;
     const trimmed = String(value).trim();
     if (!trimmed) return null;
     return lowercase ? trimmed.toLowerCase() : trimmed;

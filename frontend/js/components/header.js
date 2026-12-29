@@ -3,9 +3,10 @@
  * Quản lý header: thông tin user động, email, vai trò, avatar/initials, thông báo và user dropdown
  */
 
-import { getUserDisplay, logout } from '../auth.js';
+import { getUserDisplay, logout, changePassword } from '../auth.js';
 import { getGreeting, escapeHtml } from '../utils/helpers.js';
 import { confirmDialog } from './modal.js';
+import { Toast } from './toast.js';
 
 let isInitialized = false;
 
@@ -188,12 +189,23 @@ export function bindHeaderUserDropdown({
             <div style="font-size: 12px; color: #475569;">Tài khoản ${esc(displayRole)}</div>
         </div>
         ${linksHtml}
+        <button type="button" class="dropdown-item btn-staff-change-password" style="display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 16px; min-height: 44px; background: none; border: none; text-align: left; color: var(--text-primary); font-size: 14px; cursor: pointer;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Đổi mật khẩu</span>
+        </button>
         <div style="border-top: 1px solid var(--border-light); margin: 4px 0;"></div>
         <a href="#" class="dropdown-item ${esc(logoutClass)}" style="display: flex; align-items: center; gap: 10px; padding: 10px 16px; min-height: 44px; text-decoration: none; color: var(--danger); font-size: 14px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
             <span>Đăng xuất</span>
         </a>
     `;
+
+    menu.querySelector('.btn-staff-change-password')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        menu.classList.remove('show');
+        btn.setAttribute('aria-expanded', 'false');
+        openStaffChangePasswordModal();
+    });
 
     if (btn.dataset.dropdownBound === '1') return;
     btn.dataset.dropdownBound = '1';
@@ -241,6 +253,117 @@ export function buildStaffWelcomeBannerHtml({ roleLabel = 'Nhân viên', pills =
             ${description ? `<p class="staff-welcome-card__desc">${escapeHtml(description)}</p>` : ''}
         </section>
     `;
+}
+
+/**
+ * Mở modal Đổi mật khẩu cho nhân viên / quản trị viên đang đăng nhập
+ */
+function openStaffChangePasswordModal() {
+    if (document.getElementById('staffChangePwdModal')) return;
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop modal-backdrop--confirm show';
+
+    const modal = document.createElement('div');
+    modal.id = 'staffChangePwdModal';
+    modal.className = 'modal modal-sm modal--confirm show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'staffChangePwdTitle');
+
+    modal.innerHTML = `
+        <div class="modal-header">
+            <h3 class="modal-title" id="staffChangePwdTitle">Đổi mật khẩu</h3>
+            <button type="button" class="modal-close" id="scpCloseBtn" aria-label="Đóng">&times;</button>
+        </div>
+        <form id="staffChangePwdForm" novalidate>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="scpOldPwd">Mật khẩu hiện tại</label>
+                    <input type="password" id="scpOldPwd" class="form-input" autocomplete="current-password" required placeholder="Nhập mật khẩu hiện tại...">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="scpNewPwd">Mật khẩu mới</label>
+                    <input type="password" id="scpNewPwd" class="form-input" autocomplete="new-password" required minlength="6" placeholder="Tối thiểu 6 ký tự...">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="scpConfirmPwd">Xác nhận mật khẩu mới</label>
+                    <input type="password" id="scpConfirmPwd" class="form-input" autocomplete="new-password" required minlength="6" placeholder="Nhập lại mật khẩu mới...">
+                </div>
+                <div id="scpError" class="form-error" role="alert" style="color: var(--danger); font-size: 13px; margin-top: 6px;"></div>
+            </div>
+            <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn btn-outline btn-sm" id="scpCancelBtn">Hủy</button>
+                <button type="submit" class="btn btn-primary btn-sm" id="scpSubmitBtn">Cập nhật mật khẩu</button>
+            </div>
+        </form>
+    `;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(modal);
+
+    const closeModal = () => {
+        document.removeEventListener('keydown', onKeyDown, true);
+        backdrop.remove();
+        modal.remove();
+    };
+    const onKeyDown = (e) => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            closeModal();
+        }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+
+    modal.querySelector('#scpCloseBtn')?.addEventListener('click', closeModal);
+    modal.querySelector('#scpCancelBtn')?.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', closeModal);
+    modal.querySelector('#scpOldPwd')?.focus();
+
+    modal.querySelector('#staffChangePwdForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = modal.querySelector('#scpError');
+        const submitBtn = modal.querySelector('#scpSubmitBtn');
+        const oldPassword = modal.querySelector('#scpOldPwd')?.value || '';
+        const newPassword = modal.querySelector('#scpNewPwd')?.value || '';
+        const confirmPassword = modal.querySelector('#scpConfirmPwd')?.value || '';
+
+        errEl.textContent = '';
+
+        if (!oldPassword || !newPassword || !confirmPassword) {
+            errEl.textContent = 'Vui lòng nhập đầy đủ các trường mật khẩu.';
+            return;
+        }
+        if (newPassword.length < 6) {
+            errEl.textContent = 'Mật khẩu mới phải có tối thiểu 6 ký tự.';
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            errEl.textContent = 'Xác nhận mật khẩu mới không khớp.';
+            return;
+        }
+        if (newPassword === oldPassword) {
+            errEl.textContent = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+            return;
+        }
+
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Đang cập nhật...';
+        }
+        try {
+            await changePassword({ oldPassword, newPassword, confirmPassword });
+            closeModal();
+            Toast.success('Đã đổi mật khẩu thành công.');
+        } catch (err) {
+            errEl.textContent = err?.message || 'Không thể đổi mật khẩu.';
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Cập nhật mật khẩu';
+            }
+        }
+    });
 }
 
 export const Header = {

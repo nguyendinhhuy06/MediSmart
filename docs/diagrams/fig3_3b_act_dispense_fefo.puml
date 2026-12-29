@@ -1,0 +1,35 @@
+@startuml fig3_3b_act_dispense_fefo
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam wrapWidth 180
+skinparam shadowing false
+skinparam padding 4
+
+|Dược sĩ|
+start
+:Chọn đơn thuốc (issued /\npartially_dispensed) & SL cấp;
+|Hệ thống & MySQL|
+:Check record_id chưa có\nHĐ hiệu lực;
+if (Có HĐ hiệu lực?) then (Có)
+  :Trả 409 (chờ xử lý HĐ);
+  stop
+else (Không)
+  :Khóa lô còn hạn (FOR UPDATE);
+  :Sắp xếp expiry_date ASC (FEFO);
+endif
+if (Đủ tồn cho SL yêu cầu?) then (Thiếu)
+  :Rollback & Trả lỗi 409\n(không đủ tồn kho);
+  stop
+else (Đủ)
+  :Lưu medicine_dispensing\n& dispensing_items;
+  :Ghi stock_transactions ('dispense');
+  :Trigger trừ qty_remaining;
+  if (Đã cấp hết cả đơn?) then (Chưa hết)
+    :Cập nhật đơn\n'partially_dispensed';
+  else (Đã đủ)
+    :Cập nhật đơn 'dispensed';
+  endif
+endif
+stop
+@enduml

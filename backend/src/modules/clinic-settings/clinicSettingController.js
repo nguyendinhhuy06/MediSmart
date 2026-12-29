@@ -30,7 +30,7 @@ export const updateClinicSettings = async (req, res, next) => {
             });
         }
 
-        const data = await clinicSettingServices.updateClinicSettings(req.body, req.user.id);
+        const data = await clinicSettingServices.updateClinicSettings(req.body, req.user.id, req.ip || null);
         return res.status(200).json({
             success: true,
             message: 'Cập nhật cấu hình phòng khám thành công',

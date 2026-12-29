@@ -106,6 +106,26 @@ export const validateCreateInvoice = (rawBody = {}) => {
         }
     }
 
+    if (body.applyBhyt !== undefined && typeof body.applyBhyt !== 'boolean') {
+        errors.push('Tham số applyBhyt phải là kiểu boolean');
+    }
+
+    if (body.applyBhyt === true && !hasRecordId) {
+        errors.push('Áp dụng BHYT bắt buộc phải gắn với mã hồ sơ khám (recordId)');
+    }
+
+    if (body.bhytFiveYearExempt !== undefined && typeof body.bhytFiveYearExempt !== 'boolean') {
+        errors.push('Tham số bhytFiveYearExempt phải là kiểu boolean');
+    }
+
+    if (body.bhytFiveYearExempt === true) {
+        if (typeof body.bhytFiveYearReason !== 'string' || !body.bhytFiveYearReason.trim()) {
+            errors.push('Xác nhận miễn cùng chi trả 5 năm liên tục bắt buộc phải nhập lý do (bhytFiveYearReason)');
+        } else if (body.bhytFiveYearReason.trim().length > 255) {
+            errors.push('Lý do miễn cùng chi trả 5 năm liên tục tối đa 255 ký tự');
+        }
+    }
+
     const hasItemsArray = Array.isArray(body.items) && body.items.length > 0;
     const willAutoImport = hasRecordId && (body.autoImportFromRecord === true || !hasItemsArray);
 

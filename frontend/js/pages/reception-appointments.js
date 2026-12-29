@@ -20,6 +20,51 @@ import { APPOINTMENT_STATUSES } from '../utils/constants.js';
 import { escapeHtml, formatCurrency, formatDate } from '../utils/helpers.js';
 import { toVnDateStr } from '../utils/reports.js';
 
+async function renderSelectedPatientBanner(box, patient, getCurrentId) {
+    if (!box || !patient) return;
+    const renderHeader = (bannerHtml) => {
+        box.innerHTML = `
+            <div style="font-size: 13px; margin-bottom: 6px;">Đã chọn: <strong>${escapeHtml(patient.patientCode || patient.code || '')} – ${escapeHtml(patient.fullName || patient.name)}</strong></div>
+            ${bannerHtml}
+        `;
+    };
+
+    const hasSummaryAlert = Number(patient.allergyCount || 0) > 0 || Number(patient.conditionCount || 0) > 0;
+    if (!hasSummaryAlert && Array.isArray(patient.allergies)) {
+        renderHeader(buildAllergyBannerHtml({
+            allergies: patient.allergies,
+            chronicDiseases: patient.chronicDiseases,
+            compact: true
+        }));
+        return;
+    }
+
+    if (hasSummaryAlert) {
+        renderHeader('<div style="font-size: 12px; color: var(--text-secondary);">Đang tải thông tin dị ứng / bệnh nền...</div>');
+    } else {
+        renderHeader(buildAllergyBannerHtml({ allergies: [], chronicDiseases: [], compact: true }));
+    }
+
+    try {
+        const res = await api.get(`/patients/${patient.id}`);
+        if (Number(getCurrentId()) !== Number(patient.id)) return;
+        const detail = res?.data || {};
+        const allergies = (detail.allergies || []).map((a) => ({
+            name: a.allergen || a.name,
+            severity: a.severity || 'moderate'
+        }));
+        const chronicDiseases = (detail.conditions || detail.chronicDiseases || []).map((c) => ({
+            name: c.conditionName || c.name
+        }));
+        renderHeader(buildAllergyBannerHtml({ allergies, chronicDiseases, compact: true }));
+    } catch {
+        if (Number(getCurrentId()) !== Number(patient.id)) return;
+        if (hasSummaryAlert) {
+            renderHeader('<div class="allergy-banner allergy-banner--warning">Bệnh nhân có ghi nhận dị ứng / bệnh nền (không tải được chi tiết).</div>');
+        }
+    }
+}
+
 const state = {
     appointments: [],
     specialties: [],
@@ -321,12 +366,7 @@ function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
             onSelect: (p) => {
                 selectedPatient = p;
                 const box = document.getElementById('recBookSelectedPatient');
-                if (box) {
-                    box.innerHTML = `
-                        <div style="font-size: 13px; margin-bottom: 6px;">Đã chọn: <strong>${escapeHtml(p.patientCode || p.code || '')} – ${escapeHtml(p.fullName || p.name)}</strong></div>
-                        ${buildAllergyBannerHtml({ allergies: p.allergies, chronicDiseases: p.chronicDiseases, compact: true })}
-                    `;
-                }
+                renderSelectedPatientBanner(box, p, () => selectedPatient?.id);
             }
         });
     }
@@ -488,12 +528,7 @@ function openWalkInDrawer() {
         onSelect: (p) => {
             selectedPatient = p;
             const box = document.getElementById('recWalkInSelectedPatient');
-            if (box) {
-                box.innerHTML = `
-                    <div style="font-size: 13px; margin-bottom: 6px;">Đã chọn: <strong>${escapeHtml(p.patientCode || p.code || '')} – ${escapeHtml(p.fullName || p.name)}</strong></div>
-                    ${buildAllergyBannerHtml({ allergies: p.allergies, chronicDiseases: p.chronicDiseases, compact: true })}
-                `;
-            }
+            renderSelectedPatientBanner(box, p, () => selectedPatient?.id);
         }
     });
 

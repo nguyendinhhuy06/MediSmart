@@ -105,6 +105,7 @@ const formatLabOrderRow = (row) => ({
     serviceCode: row.service_code,
     serviceName: row.service_name,
     category: row.category,
+    servicePrice: row.service_price !== undefined && row.service_price !== null ? Number(row.service_price) : 0,
     status: row.status,
     resultText: row.result_text,
     resultFile: row.result_file,
@@ -683,6 +684,57 @@ export const confirmMedicalRecord = async (recordId, currentUser, ipAddress = nu
                     oldStatus: appt.status,
                     newStatus: 'completed',
                     reason: 'Hoàn tất xác nhận hồ sơ khám bệnh'
+                });
+            }
+        }
+
+        const todayVnDate = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(new Date());
+        const linkedTicket = record.appointment_id
+            ? await appointmentModel.findQueueTicketByAppointmentId(record.appointment_id, connection)
+            : await appointmentModel.findActiveQueueDuplicateToday(
+                  record.patient_id,
+                  record.doctor_id,
+                  todayVnDate,
+                  connection
+              );
+        if (linkedTicket && ['waiting', 'called', 'in_progress'].includes(linkedTicket.status)) {
+            await appointmentModel.updateQueueTicketStatus(linkedTicket.id, 'done', connection);
+            await appointmentModel.createQueueStatusLog(connection, {
+                ticketId: linkedTicket.id,
+                changedBy: currentUser.id,
+                oldStatus: linkedTicket.status,
+                newStatus: 'done',
+                reason: 'Hoàn tất xác nhận hồ sơ khám bệnh'
+            });
+        }
+
+        const [draftPrescriptions] = await connection.execute(
+            `SELECT id FROM prescriptions WHERE record_id = ? AND status = 'draft' FOR UPDATE`,
+            [recordId]
+        );
+        for (const dp of draftPrescriptions) {
+            const [[countRow]] = await connection.execute(
+                `SELECT COUNT(*) AS cnt FROM prescription_items WHERE prescription_id = ?`,
+                [dp.id]
+            );
+            const itemCount = Number(countRow?.cnt || 0);
+            if (itemCount > 0) {
+                await connection.execute(
+                    `UPDATE prescriptions SET status = 'issued' WHERE id = ?`,
+                    [dp.id]
+                );
+                await auditLogModel.create(connection, {
+                    userId: currentUser.id,
+                    action: 'prescription_issue',
+                    entityType: 'prescription',
+                    entityId: dp.id,
+                    detail: { recordId, patientId: record.patient_id, itemCount, autoIssuedOnConfirm: true },
+                    ipAddress
                 });
             }
         }

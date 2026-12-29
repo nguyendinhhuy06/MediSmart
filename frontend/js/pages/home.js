@@ -9,7 +9,13 @@ import { auth } from '../auth.js';
 import { api } from '../api.js';
 import { Toast } from '../components/toast.js';
 import { openSosRequestModal } from '../components/sos-request-modal.js';
-import { CLINIC_CONFIG } from '../clinic-config.js';
+import {
+    detectEmergencyRedFlag,
+    getOrCreatePatientConversation,
+    sendPatientMessage,
+    submitOfflineMessage
+} from '../services/ai-chat-service.js';
+import { escapeHtml, formatCurrency } from '../utils/helpers.js';
 import { refreshIcons } from '../app.js';
 
 export function initHome() {
@@ -21,9 +27,10 @@ export function initHome() {
     const headerNav = document.getElementById('headerNav');
     const backToTopBtn = document.getElementById('backToTopBtn');
 
-    // 1. Đồng bộ trạng thái tài khoản vào Header (nếu đã đăng nhập) & cấu hình phòng khám
+    // 1. Đồng bộ trạng thái tài khoản vào Header (nếu đã đăng nhập), cấu hình phòng khám & danh mục công khai từ BE
     updateAuthButtons();
     syncPublicClinicSettings();
+    loadPublicShowcaseData();
 
     document.getElementById('btnPublicSosRequest')?.addEventListener('click', (e) => {
         openSosRequestModal({ triggerEl: e.currentTarget });
@@ -432,15 +439,15 @@ function setupQuickBookingModal() {
         document.body.style.overflow = '';
     }
 
-    // Gắn sự kiện mở modal cho toàn bộ nút CTA Đặt lịch
-    document.querySelectorAll('[data-open-booking]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            const specialtyId = btn.getAttribute('data-specialty-id') || '';
-            const specialtyName = btn.getAttribute('data-specialty') || '';
-            const doctorId = btn.getAttribute('data-doctor-id') || '';
-            openModal({ specialtyId, specialtyName, doctorId });
-        });
+    // Gắn sự kiện mở modal cho toàn bộ nút CTA Đặt lịch (kể cả phần tử render động)
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-booking]');
+        if (!btn) return;
+        e.preventDefault();
+        const specialtyId = btn.getAttribute('data-specialty-id') || '';
+        const specialtyName = btn.getAttribute('data-specialty') || '';
+        const doctorId = btn.getAttribute('data-doctor-id') || '';
+        openModal({ specialtyId, specialtyName, doctorId });
     });
 
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
@@ -518,7 +525,111 @@ function setupQuickBookingModal() {
 }
 
 /**
- * Mô phỏng tương tác AI Chatbot trực tiếp trên trang chủ
+ * Tải và render Chuyên khoa, Đội ngũ bác sĩ & Dịch vụ y tế từ Backend thật
+ */
+async function loadPublicShowcaseData() {
+    const specGrid = document.getElementById('homeSpecialtiesGrid');
+    const docGrid = document.getElementById('homeDoctorsGrid');
+    const svcGrid = document.getElementById('homeServicesGrid');
+
+    const iconColors = ['blue', 'amber', 'teal', 'red', 'purple', 'indigo'];
+    const avatarColors = ['', 'teal', 'purple', 'rose'];
+    const categoryLabels = {
+        consultation: 'Khám bệnh',
+        lab: 'Xét nghiệm / CLS',
+        procedure: 'Thủ thuật',
+        other: 'Dịch vụ khác'
+    };
+
+    const [specRes, docRes, svcRes] = await Promise.allSettled([
+        api.get('/specialties'),
+        api.get('/doctors'),
+        api.get('/services')
+    ]);
+
+    if (specGrid) {
+        if (specRes.status === 'fulfilled' && Array.isArray(specRes.value?.data)) {
+            const items = specRes.value.data;
+            specGrid.innerHTML = items.length === 0
+                ? '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted);">Chưa có chuyên khoa nào đang hoạt động.</div>'
+                : items.map((s, idx) => `
+                    <div class="specialty-card">
+                        <div class="specialty-icon-box ${iconColors[idx % iconColors.length]}">
+                            <i data-lucide="stethoscope"></i>
+                        </div>
+                        <h3>${escapeHtml(s.name)}</h3>
+                        <p>${escapeHtml(s.description || 'Thăm khám, chẩn đoán và theo dõi điều trị chuyên sâu cùng đội ngũ bác sĩ giàu kinh nghiệm.')}</p>
+                        <button type="button" class="specialty-action-btn" data-open-booking data-specialty-id="${escapeHtml(String(s.id))}" data-specialty="${escapeHtml(s.name)}">
+                            <span>Đặt lịch chuyên khoa</span>
+                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
+                        </button>
+                    </div>
+                `).join('');
+        } else {
+            specGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--danger);">Không tải được danh sách chuyên khoa.</div>';
+        }
+    }
+
+    if (docGrid) {
+        if (docRes.status === 'fulfilled' && Array.isArray(docRes.value?.data)) {
+            const docs = docRes.value.data;
+            docGrid.innerHTML = docs.length === 0
+                ? '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted);">Chưa có bác sĩ nào đang hoạt động.</div>'
+                : docs.map((d, idx) => {
+                    const name = d.name || d.fullName || 'Bác sĩ';
+                    const initials = name.split(/\s+/).map(w => w[0]).slice(-3).join('').toUpperCase() || 'BS';
+                    const color = avatarColors[idx % avatarColors.length];
+                    return `
+                        <div class="doctor-card">
+                            <div class="doctor-avatar-circle ${color}">
+                                <span>${escapeHtml(initials)}</span>
+                            </div>
+                            <h3>${escapeHtml(name)}</h3>
+                            <span class="doctor-specialty-tag">${escapeHtml(d.specialtyName || 'Chuyên khoa')}</span>
+                            <p><i data-lucide="award"></i> ${escapeHtml(d.bio || (d.licenseNo ? `CCHN: ${d.licenseNo}` : 'Bác sĩ chuyên khoa'))}</p>
+                            <button type="button" class="btn btn-outline" data-open-booking
+                                data-doctor-id="${escapeHtml(String(d.id))}"
+                                data-specialty-id="${escapeHtml(String(d.specialtyId || ''))}"
+                                data-doctor="${escapeHtml(name)}"
+                                data-specialty="${escapeHtml(d.specialtyName || '')}">
+                                <span>Đặt lịch khám</span>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+        } else {
+            docGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--danger);">Không tải được danh sách bác sĩ.</div>';
+        }
+    }
+
+    if (svcGrid) {
+        if (svcRes.status === 'fulfilled' && Array.isArray(svcRes.value?.data)) {
+            const svcs = svcRes.value.data.slice(0, 6);
+            svcGrid.innerHTML = svcs.length === 0
+                ? '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted);">Chưa có dịch vụ y tế nào.</div>'
+                : svcs.map((svc) => `
+                    <div class="service-item-card">
+                        <div class="service-item-icon">
+                            <i data-lucide="clipboard-check"></i>
+                        </div>
+                        <h3>${escapeHtml(svc.name)}</h3>
+                        <p>${escapeHtml(categoryLabels[svc.category] || 'Dịch vụ')} • Giá niêm yết: <strong>${escapeHtml(formatCurrency(svc.price || 0))}</strong></p>
+                        <a href="#" class="service-item-link" data-open-booking>
+                            <span>Tìm hiểu &amp; Đặt hẹn</span>
+                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
+                        </a>
+                    </div>
+                `).join('');
+        } else {
+            svcGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--danger);">Không tải được bảng dịch vụ y tế.</div>';
+        }
+    }
+
+    refreshIcons();
+}
+
+/**
+ * Kết nối khung Chat AI trên trang chủ trực tiếp tới Backend (/api/ai/*)
  */
 function setupAiChatPreview() {
     const chatBody = document.getElementById('aiChatBody');
@@ -528,23 +639,8 @@ function setupAiChatPreview() {
 
     if (!chatBody || !chatInput || !sendBtn) return;
 
-    const aiKnowledge = {
-        'dau_dau': {
-            keywords: ['đau đầu', 'nhức đầu', 'chóng mặt', 'hoa mắt'],
-            reply: 'Triệu chứng đau đầu có thể do căng thẳng, huyết áp hoặc mệt mỏi. Nếu đau đầu dữ dội kèm buồn nôn, mờ mắt hoặc sốt cao, bạn nên đến cơ sở y tế thăm khám ngay. Bạn có muốn đặt lịch hẹn cùng Bác sĩ Nội khoa không?'
-        },
-        'gio_lam_viec': {
-            keywords: ['giờ làm việc', 'mở cửa', 'thời gian', 'khi nào', 'lịch làm'],
-            reply: `Phòng khám MediSmart làm việc từ ${CLINIC_CONFIG.workingHours.weekdays}, và ${CLINIC_CONFIG.workingHours.sunday}. Hệ thống đặt lịch trực tuyến hoạt động 24/7.`
-        },
-        'tim_mach': {
-            keywords: ['tim', 'tim mạch', 'tức ngực', 'khó thở', 'hồi hộp', 'huyết áp'],
-            reply: 'Các triệu chứng tức ngực, hồi hộp hoặc khó thở cần được thăm khám cẩn trọng. Phòng khám MediSmart có chuyên khoa Tim mạch do TS.BS Trần Thị Lan phụ trách. Bạn có thể nhấn nút "Đặt lịch khám" để được đo điện tim và tư vấn chuyên sâu.'
-        },
-        'default': {
-            reply: 'Cảm ơn câu hỏi của bạn. Trợ lý AI có thể cung cấp thông tin y tế phổ thông và giải thích quy trình khám. Tuy nhiên, AI không thay thế ý kiến chuyên môn của bác sĩ. Vui lòng đặt lịch khám trực tiếp để được bác sĩ chẩn đoán chuẩn xác nhất!'
-        }
-    };
+    let activeConvId = null;
+    let sending = false;
 
     function appendMessage(text, sender = 'user') {
         const bubble = document.createElement('div');
@@ -552,31 +648,48 @@ function setupAiChatPreview() {
         bubble.textContent = text;
         chatBody.appendChild(bubble);
         chatBody.scrollTop = chatBody.scrollHeight;
+        return bubble;
     }
 
-    function handleAiReply(userText) {
-        const lower = userText.toLowerCase();
-        let matched = aiKnowledge['default'].reply;
+    async function handleSendText(userText) {
+        if (sending) return;
+        const text = String(userText || '').trim();
+        if (!text) return;
 
-        if (aiKnowledge['dau_dau'].keywords.some(k => lower.includes(k))) {
-            matched = aiKnowledge['dau_dau'].reply;
-        } else if (aiKnowledge['gio_lam_viec'].keywords.some(k => lower.includes(k))) {
-            matched = aiKnowledge['gio_lam_viec'].reply;
-        } else if (aiKnowledge['tim_mach'].keywords.some(k => lower.includes(k))) {
-            matched = aiKnowledge['tim_mach'].reply;
+        appendMessage(text, 'user');
+
+        const redFlag = detectEmergencyRedFlag(text);
+        if (redFlag.isEmergency) {
+            appendMessage('⚠️ Phát hiện dấu hiệu nghi ngờ cấp cứu! Vui lòng gọi ngay 115 hoặc bấm nút SOS khẩn cấp để được hỗ trợ ngay lập tức.', 'bot');
+            return;
         }
 
-        setTimeout(() => {
-            appendMessage(matched, 'bot');
-        }, 500);
+        sending = true;
+        sendBtn.disabled = true;
+        const typingBubble = appendMessage('Đang soạn câu trả lời...', 'bot');
+
+        try {
+            if (!activeConvId) {
+                const conv = await getOrCreatePatientConversation();
+                activeConvId = conv.id;
+            }
+            const res = await sendPatientMessage(activeConvId, text);
+            const botMsg = res?.assistantMessage?.content || 'Xin lỗi, tôi chưa thể phản hồi lúc này. Vui lòng thử lại.';
+            typingBubble.textContent = botMsg;
+        } catch (err) {
+            typingBubble.textContent = err?.message || 'Không thể kết nối Trợ lý AI lúc này. Vui lòng thử lại sau.';
+        } finally {
+            sending = false;
+            sendBtn.disabled = false;
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
     }
 
     function sendMessage() {
         const text = chatInput.value.trim();
         if (!text) return;
-        appendMessage(text, 'user');
         chatInput.value = '';
-        handleAiReply(text);
+        handleSendText(text);
     }
 
     sendBtn.addEventListener('click', sendMessage);
@@ -590,33 +703,52 @@ function setupAiChatPreview() {
     promptChips.forEach(chip => {
         chip.addEventListener('click', () => {
             const promptText = chip.getAttribute('data-prompt') || chip.textContent.trim();
-            appendMessage(promptText, 'user');
-            handleAiReply(promptText);
+            handleSendText(promptText);
         });
     });
 }
 
 /**
- * Xử lý Form gửi câu hỏi tư vấn nhanh ở Section 11
+ * Xử lý Form gửi câu hỏi tư vấn nhanh ở Section 11 -> gửi thật vào hàng chờ lễ tân (/api/ai/*)
  */
 function setupQuickContactForm() {
     const contactForm = document.getElementById('quickContactForm');
     if (!contactForm) return;
 
-    contactForm.addEventListener('submit', (e) => {
+    let submitting = false;
+    contactForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (submitting) return;
+
         const name = document.getElementById('contactName')?.value.trim();
         const phone = document.getElementById('contactPhone')?.value.trim();
-        const message = document.getElementById('contactMsg')?.value.trim();
+        const message = document.getElementById('contactMsg')?.value.trim() || 'Yêu cầu tư vấn từ trang chủ';
 
         if (!name || !phone) {
             if (Toast) Toast.warning('Vui lòng nhập họ tên và số điện thoại liên hệ.');
             return;
         }
 
-        contactForm.reset();
-        if (Toast) {
-            Toast.success('Cảm ơn bạn đã gửi câu hỏi. Đội ngũ y tế phòng khám sẽ liên hệ tư vấn trong thời gian sớm nhất!', 'Đã gửi câu hỏi');
+        const submitBtn = contactForm.querySelector('button[type="submit"]');
+        submitting = true;
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const conv = await getOrCreatePatientConversation();
+            await submitOfflineMessage(conv.id, {
+                guestName: name,
+                guestPhone: phone,
+                message
+            });
+            contactForm.reset();
+            if (Toast) {
+                Toast.success('Câu hỏi của bạn đã được chuyển tới bộ phận lễ tân phòng khám để phản hồi sớm nhất!', 'Đã gửi câu hỏi');
+            }
+        } catch (err) {
+            if (Toast) Toast.error(err?.message || 'Không thể gửi câu hỏi lúc này. Vui lòng thử lại.');
+        } finally {
+            submitting = false;
+            if (submitBtn) submitBtn.disabled = false;
         }
     });
 }
@@ -627,15 +759,31 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     });
 }
 
+function formatWorkingWeekdaysText(weekdays, hoursStr) {
+    const days = Array.isArray(weekdays) ? weekdays.map(Number) : [1, 2, 3, 4, 5, 6];
+    const hasSun = days.includes(7);
+    const hasSat = days.includes(6);
+    const rangeLabel = hasSun ? 'Thứ 2 – Chủ nhật' : (hasSat ? 'Thứ 2 – Thứ 7' : 'Thứ 2 – Thứ 6');
+    const hours = hoursStr || '07:30-19:30';
+    return `${rangeLabel}: ${hours}`;
+}
+
 async function syncPublicClinicSettings() {
     try {
         const res = await api.get('/clinic-settings');
         if (!res?.success || !res.data) return;
-        const { hotlineTel, hotlineDisplay, workingHours } = res.data;
+        const {
+            clinicName,
+            address,
+            hotlineTel,
+            hotlineDisplay,
+            receptionistWorkingHours,
+            workingWeekdays
+        } = res.data;
+
         if (hotlineTel && hotlineDisplay) {
             document.querySelectorAll('.sos-btn-clinic, .floating-pill-hotline').forEach((el) => {
                 el.setAttribute('href', `tel:${hotlineTel}`);
-                // Tránh chọn nhầm <span class="pill-icon-circle"> chứa icon điện thoại
                 const span = el.querySelector('span:not(.pill-icon-circle)');
                 if (span) {
                     span.textContent = el.classList.contains('sos-btn-clinic') ? `Hotline: ${hotlineDisplay}` : hotlineDisplay;
@@ -644,11 +792,23 @@ async function syncPublicClinicSettings() {
                     el.setAttribute('title', `Gọi Hotline: ${hotlineDisplay}`);
                 }
             });
-        }
-        if (workingHours) {
-            document.querySelectorAll('[data-public-working-hours]').forEach((el) => {
-                el.textContent = workingHours;
+            document.querySelectorAll('[data-clinic-phone]').forEach((el) => {
+                el.textContent = hotlineDisplay;
             });
         }
+
+        document.querySelectorAll('[data-clinic-address]').forEach((el) => {
+            el.textContent = address && address.trim() ? address.trim() : (clinicName || 'Phòng khám MediSmart');
+        });
+
+        const mapQuery = encodeURIComponent(address && address.trim() ? address.trim() : (clinicName || 'MediSmart'));
+        document.querySelectorAll('[data-clinic-maps]').forEach((el) => {
+            el.setAttribute('href', `https://maps.google.com/?q=${mapQuery}`);
+        });
+
+        const workingText = formatWorkingWeekdaysText(workingWeekdays, receptionistWorkingHours);
+        document.querySelectorAll('[data-public-working-hours]').forEach((el) => {
+            el.textContent = workingText;
+        });
     } catch (e) {}
 }

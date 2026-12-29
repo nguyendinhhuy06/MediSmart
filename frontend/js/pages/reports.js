@@ -28,7 +28,8 @@ const SOURCE_LABELS = {
 
 const METHOD_LABELS = {
     cash: 'Tiền mặt',
-    bank_transfer: 'Chuyển khoản'
+    bank_transfer: 'Chuyển khoản',
+    vnpay_qr: 'VNPAY-QR'
 };
 
 const VALID_TABS = new Set(['visits', 'appointments', 'revenue', 'inventory']);
@@ -288,8 +289,9 @@ async function loadReport() {
         } else if (state.tab === 'revenue') {
             area.innerHTML = renderKpiCards([
                 { label: 'Doanh thu thuần (Thực thu - Hoàn)', value: formatCurrency(d.netRevenue ?? d.totalCollected ?? 0), color: 'var(--success)' },
-                { label: 'Tổng thực thu (Payments)', value: formatCurrency(d.grossCollected ?? d.totalCollected ?? 0), color: 'var(--primary)' },
-                { label: 'Tổng hoàn tiền (Refunds)', value: formatCurrency(d.totalRefunded ?? 0), color: 'var(--danger)' }
+                { label: 'Tổng thực thu từ bệnh nhân', value: formatCurrency(d.grossCollected ?? d.totalCollected ?? 0), color: 'var(--primary)' },
+                { label: 'Tổng hoàn tiền (Refunds)', value: formatCurrency(d.totalRefunded ?? 0), color: 'var(--danger)' },
+                { label: `Chờ BHXH thanh toán (${formatNumber(d.bhytInvoiceCount || 0)} HĐ BHYT)`, value: formatCurrency(d.bhytPendingClaim || 0), color: 'var(--warning)' }
             ]);
             mountSimpleTable(area, {
                 title: 'Doanh thu theo ngày (UTC+7)',

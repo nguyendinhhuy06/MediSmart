@@ -1,0 +1,35 @@
+@startuml fig5_2_seq_design_dispense
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam participantPadding 6
+skinparam maxMessageSize 165
+skinparam shadowing false
+hide footbox
+
+participant "pharmacyRouter /\nprescriptionController" as Ctrl
+participant "prescriptionServices" as Svc
+participant "prescriptionModel /\nbillingModel" as Mod
+database "MySQL\n(medismart)" as DB
+
+-> Ctrl : POST /api/prescriptions/\n:id/dispensings
+Ctrl -> Svc : createDispensing(id, body, user)
+activate Svc
+Svc -> Mod : findByIdForUpdate(id) &\nfindBlockingInvoiceByRecordId()
+Mod -> DB : SELECT prescriptions, invoices FOR UPDATE
+alt Đã có hóa đơn hiệu lực
+  <-- Ctrl : 409 Conflict
+else Hợp lệ
+  Svc -> Mod : listAvailableBatchesFefoForUpdate()
+  Mod -> DB : SELECT medicine_batches\nORDER BY expiry_date ASC FOR UPDATE
+  alt Thiếu tồn kho
+    <-- Ctrl : 409 Conflict (Rollback)
+  else Đủ tồn cho từng dòng
+    Svc -> DB : INSERT medicine_dispensing, dispensing_items
+    Svc -> DB : pharmacyModel.createStockTransaction()\n-> trg_stock_txn_apply trừ qty_remaining
+    Svc -> DB : UPDATE prescriptions & INSERT audit_logs
+    <-- Ctrl : 201 Created
+  end
+end
+deactivate Svc
+@enduml

@@ -1,0 +1,31 @@
+@startuml fig5_3_seq_design_billing
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam participantPadding 6
+skinparam maxMessageSize 165
+skinparam shadowing false
+hide footbox
+
+participant "billingRouter /\nbillingController" as Ctrl
+participant "billingServices" as Svc
+participant "billingModel /\ninsuranceCardModel" as Mod
+database "MySQL\n(medismart)" as DB
+
+-> Ctrl : POST /api/invoices
+Ctrl -> Svc : createInvoice(body, currentUser)
+activate Svc
+Svc -> Mod : findMedicalRecordByIdForUpdate(recordId)
+Svc -> Mod : findBlockingInvoiceByRecordId() &\nfindPrescriptionByRecordIdForUpdate()
+alt Trùng HĐ hoặc còn đơn chưa cấp
+  <-- Ctrl : 409 Conflict
+else Hợp lệ
+  Svc -> Mod : listBillableLabOrdersByRecordId() &\nlistBillablePrescriptionItemsByRecordId()
+  Svc -> Mod : findValidVerifiedCardForDate()
+  Mod -> DB : SELECT patient_insurance_cards
+  Svc -> Svc : allocateBhytCoveredAcrossItems()
+  Svc -> DB : INSERT invoices, invoice_items, audit_logs
+  <-- Ctrl : 201 Created
+end
+deactivate Svc
+@enduml

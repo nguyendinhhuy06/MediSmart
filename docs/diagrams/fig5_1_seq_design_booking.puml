@@ -1,0 +1,30 @@
+@startuml fig5_1_seq_design_booking
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam participantPadding 6
+skinparam maxMessageSize 165
+skinparam shadowing false
+hide footbox
+
+participant "appointmentRouter /\nappointmentController" as Ctrl
+participant "appointmentServices" as Svc
+participant "patientModel /\nappointmentModel" as Mod
+database "MySQL\n(medismart)" as DB
+
+-> Ctrl : POST /api/appointments
+Ctrl -> Svc : createAppointment(body, currentUser)
+activate Svc
+Svc -> Mod : lockDoctorForBooking(candId)
+Mod -> DB : SELECT ... FROM doctors FOR UPDATE
+Svc -> Mod : hasPatientTimeOverlap() &\nhasDoctorExceptionConflict()
+Svc -> Mod : isWithinDoctorSchedule() &\nhasDoctorTimeOverlap()
+Mod -> DB : SELECT doctor_schedules, appointments
+alt Hợp lệ & không trùng
+  Svc -> DB : INSERT patients, appointments,\nappointment_status_logs, notifications
+  <-- Ctrl : 201 Created
+else Trùng giờ / ngoài ca làm
+  <-- Ctrl : 409 Conflict
+end
+deactivate Svc
+@enduml

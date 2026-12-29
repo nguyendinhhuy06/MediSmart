@@ -1,5 +1,6 @@
 import * as billingServices from './billingServices.js';
 import { parsePositiveIntId } from '../../shared/commonValidators.js';
+import { extractClientIp } from './vnpayHelper.js';
 import {
     validateListInvoicesQuery,
     validateCreateInvoice,
@@ -18,6 +19,38 @@ export const listInvoices = async (req, res, next) => {
         }
 
         const data = await billingServices.listInvoices(parsed, req.user);
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Lấy danh sách lượt khám đã hoàn tất chưa lập hóa đơn (GET /api/invoices/billable-records)
+ */
+export const listBillableRecords = async (req, res, next) => {
+    try {
+        const patientId = req.query.patientId ? parsePositiveIntId(req.query.patientId) : null;
+        if (req.query.patientId && !patientId) {
+            return res.status(400).json({ success: false, message: 'Mã bệnh nhân không hợp lệ' });
+        }
+        const data = await billingServices.listBillableRecords({ patientId });
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Xem trước dịch vụ & thuốc thực cấp sẽ tự động gom vào hóa đơn (GET /api/invoices/billable-records/:recordId/preview)
+ */
+export const getBillableRecordPreview = async (req, res, next) => {
+    try {
+        const recordId = parsePositiveIntId(req.params.recordId);
+        if (!recordId) {
+            return res.status(400).json({ success: false, message: 'Mã hồ sơ khám không hợp lệ' });
+        }
+        const data = await billingServices.getBillableRecordPreview(recordId);
         return res.status(200).json({ success: true, data });
     } catch (error) {
         return next(error);
@@ -163,4 +196,85 @@ export const listInvoiceAdjustments = async (req, res, next) => {
     } catch (error) {
         return next(error);
     }
+};
+
+/**
+ * Tạo hoặc mở lại link thanh toán VNPAY-QR (POST /api/invoices/:id/vnpay/create-url)
+ */
+export const createVnpayUrl = async (req, res, next) => {
+    try {
+        const invoiceId = parsePositiveIntId(req.params.id);
+        if (!invoiceId) {
+            return res.status(400).json({ success: false, message: 'Mã hóa đơn không hợp lệ' });
+        }
+        const ipAddr = extractClientIp(req);
+        const data = await billingServices.createVnpayPaymentUrl(invoiceId, req.user, {
+            ipAddr,
+            ipAddress: req.ip
+        });
+        return res.status(data.reused ? 200 : 201).json({
+            success: true,
+            message: data.reused
+                ? 'Đang có giao dịch VNPAY-QR chờ thanh toán, mở lại liên kết cũ'
+                : 'Đã tạo liên kết thanh toán VNPAY-QR',
+            data
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Kiểm tra trạng thái giao dịch VNPAY-QR của hóa đơn (GET /api/invoices/:id/vnpay/status)
+ */
+export const getVnpayStatus = async (req, res, next) => {
+    try {
+        const invoiceId = parsePositiveIntId(req.params.id);
+        if (!invoiceId) {
+            return res.status(400).json({ success: false, message: 'Mã hóa đơn không hợp lệ' });
+        }
+        const txnRef = typeof req.query.txnRef === 'string' && req.query.txnRef.trim() ? req.query.txnRef.trim() : null;
+        const data = await billingServices.getVnpayStatusForInvoice(invoiceId, txnRef);
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Lấy thông tin + link ảnh VietQR cho hóa đơn (GET /api/invoices/:id/vietqr)
+ */
+export const getVietQr = async (req, res, next) => {
+    try {
+        const invoiceId = parsePositiveIntId(req.params.id);
+        if (!invoiceId) {
+            return res.status(400).json({ success: false, message: 'Mã hóa đơn không hợp lệ' });
+        }
+        const data = await billingServices.getVietQrForInvoice(invoiceId, req.query.amount);
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * IPN callback từ VNPay (GET /api/payments/vnpay/ipn)
+ */
+export const vnpayIpn = async (req, res) => {
+    const result = await billingServices.handleVnpayIpn(req.query);
+    return res.status(200).json(result);
+};
+
+/**
+ * Return URL từ VNPay (GET /api/payments/vnpay/return) - chỉ hiển thị, không ghi tiền
+ */
+export const vnpayReturn = async (req, res) => {
+    const info = await billingServices.handleVnpayReturn(req.query);
+    const qs = new URLSearchParams({
+        vnpay_return: '1',
+        validSig: info.validSig ? '1' : '0',
+        txnRef: info.txnRef || '',
+        rspCode: info.responseCode || ''
+    }).toString();
+    return res.redirect(`/pages/reception/invoices.html?${qs}`);
 };

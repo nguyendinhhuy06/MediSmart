@@ -731,8 +731,9 @@ function drawSlots(slotsArea) {
         return;
     }
 
-    const morning = state.slots.filter(s => s.period === 'morning');
-    const afternoon = state.slots.filter(s => s.period === 'afternoon');
+    const getSlotHour = (slot) => Number.parseInt(String(slot?.time || '').split(':')[0], 10);
+    const morning = state.slots.filter((s) => s.period === 'morning' || (!s.period && getSlotHour(s) < 12));
+    const afternoon = state.slots.filter((s) => s.period === 'afternoon' || (!s.period && !(getSlotHour(s) < 12)));
 
     const renderGroup = (title, icon, list) => `
         <div class="booking-slots-section">
@@ -746,7 +747,7 @@ function drawSlots(slotsArea) {
                     const isSelected = !isBooked && state.selectedTime === slot.time;
                     let subLabel = '';
                     if (isBooked) {
-                        subLabel = 'Đã đầy';
+                        subLabel = slot.reason === 'past' ? 'Đã qua' : 'Đã đầy';
                     } else if (isSelected) {
                         subLabel = '✓ Đang chọn';
                     } else if (Number(slot.maxPerSlot) > 1 && (slot.remainingCount === 1 || slot.remainingCount === 2)) {

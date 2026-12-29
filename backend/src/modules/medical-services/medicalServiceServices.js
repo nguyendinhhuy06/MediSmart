@@ -16,6 +16,9 @@ const formatService = (row) => ({
     name: row.name,
     category: row.category,
     price: Number(row.price),
+    bhytCovered: Boolean(row.bhyt_covered),
+    bhytPrice: row.bhyt_price !== null && row.bhyt_price !== undefined ? Number(row.bhyt_price) : null,
+    bhytPayRate: row.bhyt_pay_rate !== null && row.bhyt_pay_rate !== undefined ? Number(row.bhyt_pay_rate) : 100,
     isActive: Boolean(row.is_active)
 });
 
@@ -62,6 +65,21 @@ export const createService = async (data, { adminUserId, ip }) => {
     const name = data.name.trim();
     const category = data.category || 'consultation';
     const price = Math.round(Number(data.price) * 100) / 100;
+    const bhytCovered = data.bhytCovered === true;
+    const bhytPrice =
+        data.bhytPrice !== undefined && data.bhytPrice !== null && data.bhytPrice !== ''
+            ? Math.round(Number(data.bhytPrice) * 100) / 100
+            : null;
+    const bhytPayRate =
+        data.bhytPayRate !== undefined && data.bhytPayRate !== null && data.bhytPayRate !== ''
+            ? Math.round(Number(data.bhytPayRate) * 100) / 100
+            : 100;
+    if (bhytCovered && bhytPrice === null) {
+        throw createHttpError('Dịch vụ áp dụng BHYT bắt buộc phải có đơn giá BHYT (bhytPrice)', 400);
+    }
+    if (bhytPrice !== null && bhytPrice > price) {
+        throw createHttpError('Đơn giá BHYT không được vượt quá giá bán của dịch vụ', 400);
+    }
     const isActive = data.isActive !== undefined ? data.isActive : true;
 
     let serviceId;
@@ -72,6 +90,9 @@ export const createService = async (data, { adminUserId, ip }) => {
                 name,
                 category,
                 price,
+                bhytCovered,
+                bhytPrice,
+                bhytPayRate,
                 isActive
             });
 
@@ -88,7 +109,7 @@ export const createService = async (data, { adminUserId, ip }) => {
                 action: 'create_service',
                 entityType: 'service',
                 entityId: createdId,
-                detail: { code, name, category, price, isActive },
+                detail: { code, name, category, price, bhytCovered, bhytPrice, bhytPayRate, isActive },
                 ipAddress: ip
             });
 
@@ -132,6 +153,25 @@ export const updateService = async (serviceId, data, { adminUserId, ip }) => {
                     priceChanged = true;
                 }
             }
+
+            const nextBhytCovered = data.bhytCovered !== undefined ? data.bhytCovered : Boolean(existing.bhyt_covered);
+            const nextBhytPrice = data.bhytPrice !== undefined
+                ? (data.bhytPrice === null || data.bhytPrice === '' ? null : Math.round(Number(data.bhytPrice) * 100) / 100)
+                : (existing.bhyt_price !== null ? Number(existing.bhyt_price) : null);
+            const nextBhytPayRate = data.bhytPayRate !== undefined && data.bhytPayRate !== null && data.bhytPayRate !== ''
+                ? Math.round(Number(data.bhytPayRate) * 100) / 100
+                : Number(existing.bhyt_pay_rate || 100);
+
+            if (nextBhytCovered && nextBhytPrice === null) {
+                throw createHttpError('Dịch vụ áp dụng BHYT bắt buộc phải có đơn giá BHYT (bhytPrice)', 400);
+            }
+            if (nextBhytPrice !== null && nextBhytPrice > nextPrice) {
+                throw createHttpError('Đơn giá BHYT không được vượt quá giá bán của dịch vụ', 400);
+            }
+
+            if (data.bhytCovered !== undefined) updates.bhytCovered = nextBhytCovered;
+            if (data.bhytPrice !== undefined) updates.bhytPrice = nextBhytPrice;
+            if (data.bhytPayRate !== undefined) updates.bhytPayRate = nextBhytPayRate;
 
             await serviceModel.updateById(connection, serviceId, updates);
 

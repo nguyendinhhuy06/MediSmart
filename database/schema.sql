@@ -122,6 +122,32 @@ CREATE TABLE patient_conditions (
   INDEX idx_cond_patient (patient_id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE patient_insurance_cards (
+  id                     BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  patient_id             BIGINT UNSIGNED NOT NULL,
+  card_number            VARCHAR(20) NOT NULL,
+  benefit_code           TINYINT UNSIGNED NOT NULL,          -- ký hiệu mức hưởng 1..5
+  valid_from             DATE NOT NULL,
+  valid_to               DATE NOT NULL,
+  initial_facility_code  VARCHAR(20) NULL,
+  initial_facility_name  VARCHAR(200) NOT NULL,
+  verification_status    ENUM('pending','verified','rejected') NOT NULL DEFAULT 'pending',
+  verified_by            BIGINT UNSIGNED NULL,
+  verified_at            DATETIME NULL,
+  verification_note      VARCHAR(255) NULL,
+  created_by             BIGINT UNSIGNED NULL,
+  created_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at             DATETIME NULL,
+  CONSTRAINT fk_ins_card_patient  FOREIGN KEY (patient_id)  REFERENCES patients(id),
+  CONSTRAINT fk_ins_card_verifier FOREIGN KEY (verified_by) REFERENCES users(id),
+  CONSTRAINT fk_ins_card_creator  FOREIGN KEY (created_by)  REFERENCES users(id),
+  CONSTRAINT chk_ins_card_benefit CHECK (benefit_code BETWEEN 1 AND 5),
+  CONSTRAINT chk_ins_card_dates   CHECK (valid_to >= valid_from),
+  INDEX idx_ins_card_patient (patient_id, verification_status, valid_to),
+  INDEX idx_ins_card_number  (card_number)
+) ENGINE=InnoDB;
+
 -- [S] Một tài khoản đặt lịch cho người thân (cần quan hệ ủy quyền rõ ràng)
 CREATE TABLE patient_relations (
   id            BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
@@ -382,9 +408,14 @@ CREATE TABLE services (
   name        VARCHAR(160) NOT NULL,
   category    ENUM('consultation','lab','procedure','other') NOT NULL DEFAULT 'consultation',
   price       DECIMAL(12,2) NOT NULL DEFAULT 0,
+  bhyt_covered  TINYINT(1)    NOT NULL DEFAULT 0,
+  bhyt_price    DECIMAL(12,2) NULL,
+  bhyt_pay_rate DECIMAL(5,2)  NOT NULL DEFAULT 100.00,
   is_active   TINYINT(1) NOT NULL DEFAULT 1,
   deleted_at  DATETIME NULL,
-  CONSTRAINT chk_service_price CHECK (price >= 0)
+  CONSTRAINT chk_service_price CHECK (price >= 0),
+  CONSTRAINT chk_service_bhyt_price CHECK (bhyt_price IS NULL OR (bhyt_price >= 0 AND bhyt_price <= price)),
+  CONSTRAINT chk_service_bhyt_rate  CHECK (bhyt_pay_rate > 0 AND bhyt_pay_rate <= 100)
 ) ENGINE=InnoDB;
 
 CREATE TABLE suppliers (
@@ -402,11 +433,16 @@ CREATE TABLE medicines (
   strength          VARCHAR(60)  NULL,            -- hàm lượng, ví dụ 500mg
   dosage_form       VARCHAR(60)  NULL,            -- viên, chai, ống...
   sale_price        DECIMAL(12,2) NOT NULL DEFAULT 0,   -- giá bán trên MỘT ĐƠN VỊ CƠ SỞ (xem medicine_units)
+  bhyt_covered      TINYINT(1)    NOT NULL DEFAULT 0,
+  bhyt_price        DECIMAL(12,2) NULL,
+  bhyt_pay_rate     DECIMAL(5,2)  NOT NULL DEFAULT 100.00,
   min_stock         INT UNSIGNED NOT NULL DEFAULT 0,    -- [S] ngưỡng cảnh báo tồn thấp
   requires_prescription TINYINT(1) NOT NULL DEFAULT 1,
   is_active         TINYINT(1) NOT NULL DEFAULT 1,
   deleted_at        DATETIME NULL,
   CONSTRAINT chk_med_price CHECK (sale_price >= 0),
+  CONSTRAINT chk_med_bhyt_price CHECK (bhyt_price IS NULL OR (bhyt_price >= 0 AND bhyt_price <= sale_price)),
+  CONSTRAINT chk_med_bhyt_rate  CHECK (bhyt_pay_rate > 0 AND bhyt_pay_rate <= 100),
   INDEX idx_med_name (name)
 ) ENGINE=InnoDB;
 
@@ -587,6 +623,18 @@ CREATE TABLE invoices (
   subtotal      DECIMAL(12,2) NOT NULL DEFAULT 0, -- Backend tính, không nhận từ trình duyệt
   discount      DECIMAL(12,2) NOT NULL DEFAULT 0, -- [S]
   total         DECIMAL(12,2) NOT NULL DEFAULT 0,
+  bhyt_applied              TINYINT(1)       NOT NULL DEFAULT 0,
+  insurance_card_id         BIGINT UNSIGNED  NULL,
+  bhyt_card_number          VARCHAR(20)      NULL,
+  bhyt_benefit_code         TINYINT UNSIGNED NULL,
+  bhyt_benefit_rate         DECIMAL(5,2)     NOT NULL DEFAULT 0.00,
+  bhyt_rule_applied         VARCHAR(40)      NULL,
+  bhyt_five_year_exempt     TINYINT(1)       NOT NULL DEFAULT 0,
+  bhyt_base_salary_snapshot DECIMAL(12,2)    NULL,
+  bhyt_eligible_amount      DECIMAL(12,2)    NOT NULL DEFAULT 0.00,
+  bhyt_covered_amount       DECIMAL(12,2)    NOT NULL DEFAULT 0.00,
+  patient_payable           DECIMAL(12,2)    NOT NULL DEFAULT 0.00,
+  bhyt_claim_status         ENUM('none','pending','settled') NOT NULL DEFAULT 'none',
   status        ENUM('unpaid','partial','paid','cancelled','refunded') NOT NULL DEFAULT 'unpaid',
   created_by    BIGINT UNSIGNED NOT NULL,
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -594,9 +642,12 @@ CREATE TABLE invoices (
   CONSTRAINT fk_inv_patient FOREIGN KEY (patient_id) REFERENCES patients(id),
   CONSTRAINT fk_inv_record  FOREIGN KEY (record_id)  REFERENCES medical_records(id),
   CONSTRAINT fk_inv_creator FOREIGN KEY (created_by) REFERENCES users(id),
+  CONSTRAINT fk_inv_insurance_card FOREIGN KEY (insurance_card_id) REFERENCES patient_insurance_cards(id),
   CONSTRAINT chk_inv_amounts CHECK (subtotal >= 0 AND discount >= 0 AND total >= 0),
+  CONSTRAINT chk_inv_bhyt_amounts CHECK (bhyt_eligible_amount >= 0 AND bhyt_covered_amount >= 0 AND patient_payable >= 0),
   INDEX idx_inv_patient (patient_id, created_at),
-  INDEX idx_inv_status (status, created_at)
+  INDEX idx_inv_status (status, created_at),
+  INDEX idx_inv_bhyt_claim (bhyt_claim_status, created_at)
 ) ENGINE=InnoDB;
 
 -- Mỗi dòng trỏ tới đúng MỘT trong hai bảng bằng khóa ngoại thật (không dùng tham chiếu đa hình).
@@ -610,6 +661,12 @@ CREATE TABLE invoice_items (
   quantity    INT UNSIGNED NOT NULL DEFAULT 1,    -- thuốc: theo đơn vị cơ sở
   unit_price  DECIMAL(12,2) NOT NULL,             -- giá chụp, đổi giá sau không ảnh hưởng hóa đơn cũ
   line_total  DECIMAL(12,2) NOT NULL,
+  bhyt_covered        TINYINT(1)    NOT NULL DEFAULT 0,
+  bhyt_unit_price     DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  bhyt_pay_rate       DECIMAL(5,2)  NOT NULL DEFAULT 0.00,
+  bhyt_eligible_total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  bhyt_covered_total  DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  patient_line_total  DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   CONSTRAINT fk_invitem_inv      FOREIGN KEY (invoice_id)  REFERENCES invoices(id),
   CONSTRAINT fk_invitem_service  FOREIGN KEY (service_id)  REFERENCES services(id),
   CONSTRAINT fk_invitem_medicine FOREIGN KEY (medicine_id) REFERENCES medicines(id),
@@ -819,14 +876,17 @@ INSERT INTO roles (code, name, description) VALUES
   ('patient',      'Bệnh nhân',         'Đặt lịch, xem thông tin của mình');
 
 INSERT INTO clinic_settings (setting_key, setting_value, description) VALUES
-  ('clinic_name',          'Phòng khám MediSmart',  'Tên hiển thị'),
-  ('clinic_phone',         '0000000000',            'Số điện thoại phòng khám (cần xác minh trước khi triển khai)'),
-  ('clinic_address',       '',                      'Địa chỉ phòng khám'),
+  ('clinic_name',          'Phòng khám Đa khoa MediSmart',  'Tên hiển thị'),
+  ('clinic_phone',         '1900 1234',                     'Số điện thoại / Hotline phòng khám'),
+  ('clinic_address',       '196 đường Tân Triều, phường Thanh Liệt, Thành phố Hà Nội', 'Địa chỉ phòng khám'),
   ('sos_duty_hours',       '07:00-21:00',           'Giờ có người trực SOS'),
   ('sos_response_minutes', '5',                     'Quá số phút này mà chưa ai nhận thì cảnh báo'),
   ('cancel_before_hours',  '2',                     'Cho phép hủy/đổi lịch trước giờ hẹn tối thiểu'),
   ('default_slot_minutes', '20',                    'Thời lượng mặc định mỗi lượt khám'),
-  ('working_weekdays',     '1,2,3,4,5,6',           'Các thứ làm việc mặc định của phòng khám (1=Thứ 2 ... 7=Chủ nhật)');
+  ('working_weekdays',     '1,2,3,4,5,6',           'Các thứ làm việc mặc định của phòng khám (1=Thứ 2 ... 7=Chủ nhật)'),
+  ('bhyt_enabled',                    '0',          'Bật/tắt hợp đồng khám chữa bệnh BHYT (1=bật, 0=tắt)'),
+  ('bhyt_base_salary',                '2530000',    'Mức lương cơ sở áp dụng tính ngưỡng 15% BHYT (VNĐ)'),
+  ('bhyt_base_salary_effective_from', '2026-07-01', 'Ngày hiệu lực của mức lương cơ sở BHYT (YYYY-MM-DD)');
 CREATE TABLE password_reset_tokens (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,

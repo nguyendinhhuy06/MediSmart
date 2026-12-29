@@ -1,0 +1,35 @@
+@startuml fig3_1_act_booking_queue
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam wrapWidth 180
+skinparam shadowing false
+skinparam padding 4
+
+|Bệnh nhân|
+start
+:Chọn khoa, BS, ngày;
+|Backend|
+:Check lịch & slot trống;
+if (Còn slot?) then (Không)
+  |Bệnh nhân|
+  :Đăng ký danh sách chờ;
+  stop
+else (Có)
+  |Backend|
+  :Lưu appointments (pending);
+endif
+|Lễ tân|
+:Xác nhận lịch (confirmed);
+if (Khách đến?) then (Vắng/Hủy)
+  :Đánh dấu no_show / cancelled;
+  stop
+else (Có)
+  :Check-in tại quầy;
+endif
+|Backend|
+:Cấp số (waiting) & đồng bộ TV;
+|Lễ tân|
+:Gọi số (called) -> Vào khám;
+stop
+@enduml

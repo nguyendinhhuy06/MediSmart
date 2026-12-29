@@ -1,0 +1,41 @@
+@startuml fig5_5_class_clinical
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+left to right direction
+
+class appointmentController {
+  +getAvailableSlots()
+  +createAppointment()
+  +rescheduleAppointment()
+  +cancelAppointment()
+}
+class appointmentServices {
+  +getAvailableSlots()
+  +createAppointment()
+  +checkInAppointment()
+  +updateQueueTicketStatus()
+}
+class appointmentModel {
+  +lockDoctorForBooking()
+  +hasPatientTimeOverlap()
+  +isWithinDoctorSchedule()
+  +hasDoctorTimeOverlap()
+}
+class medicalRecordServices {
+  +createMedicalRecord()
+  +confirmMedicalRecord()
+}
+class patientModel {
+  +findById()
+  +findByPhoneAndFullName()
+  +create()
+}
+
+appointmentController --> appointmentServices
+appointmentServices --> appointmentModel
+appointmentServices --> patientModel
+medicalRecordServices --> patientModel
+@enduml

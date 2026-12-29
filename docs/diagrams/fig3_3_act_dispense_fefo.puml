@@ -1,0 +1,31 @@
+@startuml fig3_3_act_dispense_fefo
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam padding 5
+
+|Dược sĩ|
+start
+if (Nghiệp vụ?) then (Nhập / Hủy lô)
+  :Chọn nhập lô mới\nhoặc lô hết hạn;
+  |Hệ thống & MySQL|
+  if (Xuất hủy?) then (Có)
+    :Check HSD < hôm nay,\ntồn > 0, có lý do;
+    :Ghi 'dispose';
+  else (Nhập)
+    :Tạo lô & ghi 'import'\n-> Trigger cộng tồn;
+  endif
+else (Cấp phát FEFO)
+  :Chọn đơn đã phát hành;
+  |Hệ thống & MySQL|
+  :Check chưa lập HĐ;
+  :Khóa lô HSD sớm nhất;
+  if (Đủ tồn?) then (Có)
+    :Lưu phiếu & ghi 'dispense'\n-> Trigger trừ tồn;
+  else (Thiếu)
+    :Báo 409 / cấp 1 phần;
+  endif
+endif
+stop
+@enduml

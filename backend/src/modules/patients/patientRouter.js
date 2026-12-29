@@ -30,7 +30,12 @@ import {
     listPatientConditionsForStaff,
     createPatientConditionForStaff,
     deletePatientConditionForStaff,
-    provisionPatientAccountForStaff
+    provisionPatientAccountForStaff,
+    listMyInsuranceCards,
+    createMyInsuranceCard,
+    listPatientInsuranceCardsForStaff,
+    createPatientInsuranceCardForStaff,
+    verifyPatientInsuranceCard
 } from './patientController.js';
 
 const router = express.Router();
@@ -54,6 +59,9 @@ router.delete('/me/conditions/:id', ...patientOnly, deleteMyCondition);
 router.get('/me/relations', ...patientOnly, getMyRelations);
 router.post('/me/relations', ...patientOnly, createMyRelation);
 router.delete('/me/relations/:id', ...patientOnly, deleteMyRelation);
+
+router.get('/me/insurance-cards', ...patientOnly, listMyInsuranceCards);
+router.post('/me/insurance-cards', ...patientOnly, createMyInsuranceCard);
 
 router.get('/me/appointments', ...patientOnly, getMyAppointments);
 router.post('/me/appointments', ...patientOnly, createMyAppointment);
@@ -86,5 +94,9 @@ router.delete('/:id/allergies/:allergyId', ...clinicalAndDeskRoles, deletePatien
 router.get('/:id/conditions', ...clinicalAndDeskRoles, listPatientConditionsForStaff);
 router.post('/:id/conditions', ...clinicalAndDeskRoles, createPatientConditionForStaff);
 router.delete('/:id/conditions/:conditionId', ...clinicalAndDeskRoles, deletePatientConditionForStaff);
+
+router.get('/:id/insurance-cards', ...clinicalAndDeskRoles, listPatientInsuranceCardsForStaff);
+router.post('/:id/insurance-cards', ...deskAndAdminRoles, createPatientInsuranceCardForStaff);
+router.patch('/:id/insurance-cards/:cardId/verify', ...deskAndAdminRoles, verifyPatientInsuranceCard);
 
 export default router;

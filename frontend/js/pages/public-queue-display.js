@@ -3,8 +3,7 @@
  * Màn hình gọi số công khai (KHÔNG cần đăng nhập, KHÔNG sidebar):
  * - Chỉ hiển thị số đang gọi, các số kế tiếp, tên bác sĩ/phòng, tên viết tắt
  * - Polling 6s, tự dừng khi tab ẩn, hiển thị "Cập nhật lúc hh:mm:ss" (Asia/Ho_Chi_Minh)
- * - Tự khôi phục khi mất mạng ("Đang kết nối lại")
- * - Công tắc âm thanh gọi số (mặc định tắt để tuân thủ autoplay)
+ * - Đọc số bằng tiếng Việt (Web Speech API vi-VN, ưu tiên giọng "Natural", đọc nối tiếp theo hàng đợi)
  */
 
 import { api } from '../api.js';
@@ -12,8 +11,19 @@ import { escapeHtml } from '../utils/helpers.js';
 
 const POLL_MS = 6000;
 let pollTimer = null;
-let lastCalledSignature = '';
 let sharedAudioCtx = null;
+
+// Trạng thái theo dõi gọi số:
+// hasLoadedInitialDisplay = true sau lần tải đầu tiên (kể cả khi hàng chờ ban đầu trống)
+let hasLoadedInitialDisplay = false;
+const knownCalledByRoom = new Map();
+
+// Hàng đợi phát giọng nói để nhiều phòng gọi cùng lúc đọc lần lượt, không đè nhau
+const speechQueue = [];
+let isSpeaking = false;
+let speechWatchdogTimer = null;
+let cachedViVoice = null;
+let voicesEvaluated = false;
 
 function ensureAudioUnlocked() {
     try {
@@ -69,37 +79,115 @@ function playGentleChime() {
     } catch (e) {}
 }
 
-let cachedViFemaleVoice = null;
+function showVoiceNotice(message) {
+    const el = document.getElementById('pubQueueVoiceNotice');
+    if (!el) return;
+    if (!message) {
+        el.style.display = 'none';
+        el.textContent = '';
+        return;
+    }
+    el.textContent = message;
+    el.style.display = 'block';
+}
 
-function pickVietnameseFemaleVoice() {
+function isSoundEnabled() {
+    return Boolean(document.getElementById('pubQueueSoundToggle')?.checked);
+}
+
+/**
+ * Chọn giọng tiếng Việt (vi-VN), ưu tiên giọng có tên chứa "Natural"
+ */
+function pickVietnameseVoice() {
     try {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+            cachedViVoice = null;
+            voicesEvaluated = true;
+            if (isSoundEnabled()) {
+                showVoiceNotice('Trình duyệt hiện tại không hỗ trợ Web Speech API (đọc giọng nói).');
+            }
+            return null;
+        }
+
         const voices = window.speechSynthesis.getVoices() || [];
-        if (!voices.length) return null;
+        if (!voices.length) {
+            return null;
+        }
 
-        const viVoices = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('vi'));
-        if (!viVoices.length) return null;
+        voicesEvaluated = true;
+        const viVoices = voices.filter((v) =>
+            String(v.lang || '').toLowerCase().replace('_', '-').startsWith('vi')
+        );
 
-        const femaleKeywords = ['hoaimy', 'hoài my', 'linh', 'chi', 'mai', 'lan', 'nga', 'huong', 'hương', 'female', 'woman', 'nu', 'nữ', 'google tiếng việt'];
-        const preferred = viVoices.find((v) => {
-            const name = String(v.name || '').toLowerCase();
-            return femaleKeywords.some((kw) => name.includes(kw));
-        });
-        cachedViFemaleVoice = preferred || viVoices[0];
-        return cachedViFemaleVoice;
+        if (!viVoices.length) {
+            cachedViVoice = null;
+            if (isSoundEnabled()) {
+                showVoiceNotice('Thiết bị/trình duyệt chưa cài đặt giọng đọc tiếng Việt (vi-VN). Vui lòng bật gói giọng tiếng Việt hoặc dùng Edge/Chrome có giọng Natural.');
+            }
+            return null;
+        }
+
+        const naturalVoice = viVoices.find((v) =>
+            String(v.name || '').toLowerCase().includes('natural')
+        );
+        cachedViVoice = naturalVoice || viVoices[0];
+        showVoiceNotice('');
+        return cachedViVoice;
     } catch (e) {
         return null;
     }
 }
 
-function speakCallAnnouncement(ticketCode, room) {
+function clearSpeechWatchdog() {
+    if (speechWatchdogTimer) {
+        clearTimeout(speechWatchdogTimer);
+        speechWatchdogTimer = null;
+    }
+}
+
+function stopAllSpeech() {
+    speechQueue.length = 0;
+    isSpeaking = false;
+    clearSpeechWatchdog();
     try {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-        const codeSpoken = String(ticketCode || '').split('').join(' ');
-        const text = `Xin mời số ${codeSpoken} vào ${room || 'phòng khám'}`;
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        const voice = cachedViFemaleVoice || pickVietnameseFemaleVoice();
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+    } catch (e) {}
+}
+
+function processSpeechQueue() {
+    if (!isSoundEnabled()) {
+        stopAllSpeech();
+        return;
+    }
+    if (isSpeaking || speechQueue.length === 0) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
+    const voice = cachedViVoice || pickVietnameseVoice();
+    if (voicesEvaluated && !voice) {
+        showVoiceNotice('Thiết bị/trình duyệt chưa cài đặt giọng đọc tiếng Việt (vi-VN). Không thể phát thông báo giọng nói.');
+    }
+
+    const nextItem = speechQueue.shift();
+    if (!nextItem) return;
+
+    isSpeaking = true;
+
+    const finishCurrent = () => {
+        clearSpeechWatchdog();
+        isSpeaking = false;
+        if (isSoundEnabled() && speechQueue.length > 0) {
+            setTimeout(processSpeechQueue, 180);
+        }
+    };
+
+    try {
+        if (nextItem.withChime) {
+            playGentleChime();
+        }
+
+        const utter = new SpeechSynthesisUtterance(nextItem.text);
         if (voice) {
             utter.voice = voice;
             utter.lang = voice.lang || 'vi-VN';
@@ -107,40 +195,66 @@ function speakCallAnnouncement(ticketCode, room) {
             utter.lang = 'vi-VN';
         }
         utter.rate = 0.95;
-        utter.pitch = 1.08;
+        utter.pitch = 1.0;
+
+        utter.onend = finishCurrent;
+        utter.onerror = finishCurrent;
+
+        // Phòng trường hợp một số trình duyệt không bắn sự kiện onend
+        speechWatchdogTimer = setTimeout(finishCurrent, 12000);
         window.speechSynthesis.speak(utter);
-    } catch (e) {}
+    } catch (e) {
+        finishCurrent();
+    }
+}
+
+function enqueueSpeech(text, { withChime = true } = {}) {
+    if (!isSoundEnabled() || !text) return;
+    speechQueue.push({ text, withChime });
+    processSpeechQueue();
+}
+
+function buildCallAnnouncementText(current, room) {
+    const rawNum = current?.ticketNumber ?? current?.ticketCode ?? '';
+    const cleanNum = String(rawNum).replace(/^#/, '').trim();
+    const roomName = String(room || 'phòng khám').trim();
+    return `Xin mời bệnh nhân số ${cleanNum}, vào ${roomName}`;
 }
 
 function renderBoards(boards = []) {
     const container = document.getElementById('pubQueueBoards');
     if (!container) return;
 
-    const prevMap = new Map(
-        lastCalledSignature
-            ? lastCalledSignature.split('|').map((entry) => {
-                const [did, tc, ca] = entry.split(':');
-                return [did, `${tc}:${ca}`];
-            })
-            : []
-    );
+    const newlyCalledList = [];
 
-    const sig = boards.map((b) => `${b.doctorId}:${b.current?.ticketCode || ''}:${b.current?.calledAt || ''}`).join('|');
-    const soundOn = Boolean(document.getElementById('pubQueueSoundToggle')?.checked);
-    if (lastCalledSignature && sig !== lastCalledSignature && soundOn) {
-        const newlyCalled = boards.find((b) => {
-            if (!b.current?.ticketCode) return false;
-            const prev = prevMap.get(String(b.doctorId)) || ':';
-            return prev !== `${b.current.ticketCode}:${b.current.calledAt || ''}`;
-        });
-        playGentleChime();
-        if (newlyCalled?.current) {
-            setTimeout(() => {
-                speakCallAnnouncement(newlyCalled.current.ticketCode, newlyCalled.room);
-            }, 380);
+    for (const b of boards) {
+        const roomKey = String(b.doctorId);
+        const curSig = b.current?.ticketCode
+            ? `${b.current.ticketCode}:${b.current.calledAt || ''}`
+            : '';
+
+        if (!hasLoadedInitialDisplay) {
+            if (curSig) knownCalledByRoom.set(roomKey, curSig);
+        } else {
+            const prevSig = knownCalledByRoom.get(roomKey) || '';
+            if (curSig && curSig !== prevSig) {
+                newlyCalledList.push({
+                    text: buildCallAnnouncementText(b.current, b.room)
+                });
+            }
+            if (curSig) {
+                knownCalledByRoom.set(roomKey, curSig);
+            } else {
+                knownCalledByRoom.delete(roomKey);
+            }
         }
     }
-    lastCalledSignature = sig;
+
+    hasLoadedInitialDisplay = true;
+
+    if (isSoundEnabled() && newlyCalledList.length > 0) {
+        newlyCalledList.forEach((item) => enqueueSpeech(item.text, { withChime: true }));
+    }
 
     container.innerHTML = boards.map((b) => `
         <section class="pub-room-card" aria-label="${escapeHtml(b.room)} - ${escapeHtml(b.doctorName)}">
@@ -194,6 +308,7 @@ function buildBoardsFromDisplayItems(items = []) {
         if (item.status === 'called' || item.status === 'in_progress') {
             if (!board.current || item.status === 'called') {
                 board.current = {
+                    ticketNumber: item.ticketNumber,
                     ticketCode: item.ticketCode || `#${item.ticketNumber}`,
                     patientInitials: item.displayPatientName || 'Bệnh nhân',
                     calledAt: item.calledAt || ''
@@ -220,6 +335,8 @@ async function fetchDisplay() {
             ? buildBoardsFromDisplayItems(res.data)
             : (res?.data?.boards || []);
         if (boards.length === 0) {
+            hasLoadedInitialDisplay = true;
+            knownCalledByRoom.clear();
             const container = document.getElementById('pubQueueBoards');
             if (container) {
                 container.innerHTML = `<div class="pub-room-card" style="grid-column: 1 / -1; text-align: center; padding: 40px;"><strong>Hiện chưa có bệnh nhân nào trong hàng chờ hôm nay.</strong></div>`;
@@ -250,15 +367,25 @@ function stopPolling() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        pickVietnameseFemaleVoice();
-        window.speechSynthesis.addEventListener?.('voiceschanged', pickVietnameseFemaleVoice);
+    const soundToggle = document.getElementById('pubQueueSoundToggle');
+    if (soundToggle) {
+        // Sau khi tải lại trang, ô "Âm thanh gọi số" luôn mặc định bỏ tick
+        soundToggle.checked = false;
     }
 
-    document.getElementById('pubQueueSoundToggle')?.addEventListener('change', (e) => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        pickVietnameseVoice();
+        window.speechSynthesis.addEventListener?.('voiceschanged', pickVietnameseVoice);
+    }
+
+    soundToggle?.addEventListener('change', (e) => {
         if (e.target.checked) {
             ensureAudioUnlocked();
-            playGentleChime();
+            pickVietnameseVoice();
+            enqueueSpeech('Đã bật âm thanh gọi số', { withChime: true });
+        } else {
+            stopAllSpeech();
+            showVoiceNotice('');
         }
     });
 
@@ -267,12 +394,6 @@ document.addEventListener('DOMContentLoaded', () => {
             document.documentElement.requestFullscreen?.().catch(() => {});
         } else {
             document.exitFullscreen?.().catch(() => {});
-        }
-    });
-
-    window.addEventListener('storage', (e) => {
-        if (e.key === 'medismart_mock_queue' && !document.hidden) {
-            fetchDisplay();
         }
     });
 

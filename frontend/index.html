@@ -330,93 +330,8 @@
                         trị hiệu quả.</p>
                 </div>
 
-                <div class="specialties-grid">
-                    <!-- 1. Tim mạch -->
-                    <div class="specialty-card">
-                        <div class="specialty-icon-box red">
-                            <i data-lucide="heart-pulse"></i>
-                        </div>
-                        <h3>Tim mạch</h3>
-                        <p>Thăm khám, đo điện tâm đồ (ECG), siêu âm tim và theo dõi điều trị các bệnh lý mạch vành, tăng
-                            huyết áp, rối loạn nhịp tim.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Tim mạch">
-                            <span>Đặt lịch chuyên khoa</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </button>
-                    </div>
-
-                    <!-- 2. Nội khoa (Nội tổng quát) -->
-                    <div class="specialty-card">
-                        <div class="specialty-icon-box blue">
-                            <i data-lucide="stethoscope"></i>
-                        </div>
-                        <h3>Nội tổng quát</h3>
-                        <p>Khám sức khỏe tổng quát định kỳ, tầm soát bệnh mạn tính (tiểu đường, gan mật, mỡ máu) và chẩn
-                            đoán điều trị các bệnh nội khoa.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking
-                            data-specialty="Nội tổng quát">
-                            <span>Đặt lịch chuyên khoa</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </button>
-                    </div>
-
-                    <!-- 3. Nhi khoa -->
-                    <div class="specialty-card">
-                        <div class="specialty-icon-box amber">
-                            <i data-lucide="baby"></i>
-                        </div>
-                        <h3>Nhi khoa</h3>
-                        <p>Chăm sóc sức khỏe toàn diện cho trẻ sơ sinh và trẻ nhỏ, điều trị bệnh hô hấp, tiêu hóa, tư
-                            vấn phát triển thể chất và dinh dưỡng.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Nhi khoa">
-                            <span>Đặt lịch chuyên khoa</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </button>
-                    </div>
-
-                    <!-- 4. Da liễu -->
-                    <div class="specialty-card">
-                        <div class="specialty-icon-box purple">
-                            <i data-lucide="sparkles"></i>
-                        </div>
-                        <h3>Da liễu</h3>
-                        <p>Khám và điều trị chuyên sâu các bệnh lý ngoài da, dị ứng, viêm da cơ địa, mụn trứng cá và tư
-                            vấn phục hồi da an toàn y khoa.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking data-specialty="Da liễu">
-                            <span>Đặt lịch chuyên khoa</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </button>
-                    </div>
-
-                    <!-- 5. Tai Mũi Họng -->
-                    <div class="specialty-card">
-                        <div class="specialty-icon-box teal">
-                            <i data-lucide="activity"></i>
-                        </div>
-                        <h3>Tai Mũi Họng</h3>
-                        <p>Nội soi chẩn đoán chính xác các bệnh lý viêm xoang, viêm họng, viêm amidan, viêm tai giữa
-                            bằng thiết bị nội soi độ nét cao.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking
-                            data-specialty="Tai Mũi Họng">
-                            <span>Đặt lịch chuyên khoa</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </button>
-                    </div>
-
-                    <!-- 6. Cơ xương khớp -->
-                    <div class="specialty-card">
-                        <div class="specialty-icon-box indigo">
-                            <i data-lucide="shield-check"></i>
-                        </div>
-                        <h3>Cơ xương khớp</h3>
-                        <p>Chẩn đoán và điều trị đau nhức khớp, thoái hóa cột sống, thoát vị đĩa đệm, loãng xương và
-                            hướng dẫn phục hồi chức năng vận động.</p>
-                        <button type="button" class="specialty-action-btn" data-open-booking
-                            data-specialty="Cơ xương khớp">
-                            <span>Đặt lịch chuyên khoa</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </button>
-                    </div>
+                <div class="specialties-grid" id="homeSpecialtiesGrid">
+                    <div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted);">Đang tải danh sách chuyên khoa...</div>
                 </div>
 
                 <div style="text-align: center; margin-top: 36px;">
@@ -441,77 +356,11 @@
                         viện lớn và luôn lắng nghe người bệnh.</p>
                 </div>
 
-                <div class="doctors-grid">
-                    <!-- Bác sĩ 1 -->
-                    <div class="doctor-card">
-                        <div class="doctor-avatar-circle">
-                            <span>NVM</span>
-                        </div>
-                        <h3>PGS.TS Nguyễn Văn Minh</h3>
-                        <span class="doctor-specialty-tag">Nội tổng quát</span>
-                        <p><i data-lucide="award"></i> 15 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking
-                            data-doctor-id="1" data-specialty-id="1"
-                            data-doctor="PGS.TS Nguyễn Văn Minh" data-specialty="Nội tổng quát">
-                            <span>Đặt lịch khám</span>
-                        </button>
-                    </div>
-
-                    <!-- Bác sĩ 2 -->
-                    <div class="doctor-card">
-                        <div class="doctor-avatar-circle teal">
-                            <span>TTL</span>
-                        </div>
-                        <h3>TS.BS Trần Thị Lan</h3>
-                        <span class="doctor-specialty-tag"
-                            style="background-color: var(--secondary-light); color: var(--secondary-dark);">Tim
-                            mạch</span>
-                        <p><i data-lucide="award"></i> 12 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline"
-                            data-open-booking data-doctor-id="2" data-specialty-id="2"
-                            data-doctor="TS.BS Trần Thị Lan"
-                            data-specialty="Tim mạch">
-                            <span>Đặt lịch khám</span>
-                        </button>
-                    </div>
-
-                    <!-- Bác sĩ 3 -->
-                    <div class="doctor-card">
-                        <div class="doctor-avatar-circle purple">
-                            <span>PĐA</span>
-                        </div>
-                        <h3>BS.CKI Phạm Đức Anh</h3>
-                        <span class="doctor-specialty-tag" style="background-color: #EDE9FE; color: #7C3AED;">Da
-                            liễu</span>
-                        <p><i data-lucide="award"></i> 10 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking
-                            data-doctor-id="3" data-specialty-id="3"
-                            data-doctor="BS.CKI Phạm Đức Anh" data-specialty="Da liễu">
-                            <span>Đặt lịch khám</span>
-                        </button>
-                    </div>
-
-                    <!-- Bác sĩ 4 -->
-                    <div class="doctor-card">
-                        <div class="doctor-avatar-circle rose">
-                            <span>LTH</span>
-                        </div>
-                        <h3>ThS.BS Lê Thị Hương</h3>
-                        <span class="doctor-specialty-tag" style="background-color: #FFE4E6; color: #E11D48;">Nhi
-                            khoa</span>
-                        <p><i data-lucide="award"></i> 8 năm kinh nghiệm</p>
-                        <button type="button" class="btn btn-outline" data-open-booking
-                            data-doctor-id="4" data-specialty-id="5"
-                            data-doctor="ThS.BS Lê Thị Hương" data-specialty="Nhi khoa">
-                            <span>Đặt lịch khám</span>
-                        </button>
-                    </div>
+                <div class="doctors-grid" id="homeDoctorsGrid">
+                    <div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted);">Đang tải danh sách bác sĩ...</div>
                 </div>
 
                 <div class="doctors-footer-action">
-                    <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">
-                        * Thông tin bác sĩ trên website là dữ liệu mẫu minh họa cho hoạt động của phòng khám.
-                    </p>
                     <button type="button" class="btn btn-outline" data-open-booking
                         style="height: 44px; padding: 0 24px; font-weight: 600;">
                         <span>Xem tất cả bác sĩ & Đặt lịch hẹn</span>
@@ -533,90 +382,8 @@
                         trong gia đình.</p>
                 </div>
 
-                <div class="services-grid">
-                    <!-- Dịch vụ 1 -->
-                    <div class="service-item-card">
-                        <div class="service-item-icon">
-                            <i data-lucide="clipboard-check"></i>
-                        </div>
-                        <h3>Khám sức khỏe tổng quát</h3>
-                        <p>Các gói khám sức khỏe tổng quát định kỳ cho cá nhân và gia đình, giúp tầm soát sớm các nguy
-                            cơ tiềm ẩn.</p>
-                        <a href="#" class="service-item-link" data-open-booking>
-                            <span>Tìm hiểu & Đặt hẹn</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dịch vụ 2 -->
-                    <div class="service-item-card">
-                        <div class="service-item-icon">
-                            <i data-lucide="stethoscope"></i>
-                        </div>
-                        <h3>Khám chuyên khoa chuyên sâu</h3>
-                        <p>Thăm khám trực tiếp cùng bác sĩ chuyên môn trong các lĩnh vực Tim mạch, Nội khoa, Nhi khoa,
-                            Da liễu, Tai Mũi Họng.</p>
-                        <a href="#" class="service-item-link" data-open-booking>
-                            <span>Tìm hiểu & Đặt hẹn</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dịch vụ 3 -->
-                    <div class="service-item-card">
-                        <div class="service-item-icon">
-                            <i data-lucide="flask-conical"></i>
-                        </div>
-                        <h3>Xét nghiệm y khoa chuẩn xác</h3>
-                        <p>Thực hiện các xét nghiệm máu, sinh hóa, miễn dịch bằng hệ thống máy tự động, trả kết quả
-                            nhanh chóng và bảo mật.</p>
-                        <a href="#" class="service-item-link" data-open-booking>
-                            <span>Tìm hiểu & Đặt hẹn</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dịch vụ 4 -->
-                    <div class="service-item-card">
-                        <div class="service-item-icon">
-                            <i data-lucide="scan"></i>
-                        </div>
-                        <h3>Chẩn đoán hình ảnh kỹ thuật số</h3>
-                        <p>Siêu âm màu 4D tổng quát và tim mạch, nội soi tai mũi họng độ nét cao hỗ trợ chẩn đoán chính
-                            xác tình trạng bệnh.</p>
-                        <a href="#" class="service-item-link" data-open-booking>
-                            <span>Tìm hiểu & Đặt hẹn</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dịch vụ 5 -->
-                    <div class="service-item-card">
-                        <div class="service-item-icon">
-                            <i data-lucide="heart-handshake"></i>
-                        </div>
-                        <h3>Quản lý bệnh mạn tính gia đình</h3>
-                        <p>Chương trình theo dõi định kỳ cho bệnh nhân huyết áp, tiểu đường, tim mạch với hồ sơ sức khỏe
-                            điện tử đồng bộ.</p>
-                        <a href="#" class="service-item-link" data-open-booking>
-                            <span>Tìm hiểu & Đặt hẹn</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </a>
-                    </div>
-
-                    <!-- Dịch vụ 6 -->
-                    <div class="service-item-card">
-                        <div class="service-item-icon">
-                            <i data-lucide="syringes"></i>
-                        </div>
-                        <h3>Tư vấn dinh dưỡng & Tiêm chủng</h3>
-                        <p>Tư vấn phác đồ dinh dưỡng phục hồi sau ốm, chế độ ăn khoa học và kiểm tra lịch tiêm chủng an
-                            toàn cho trẻ.</p>
-                        <a href="#" class="service-item-link" data-open-booking>
-                            <span>Tìm hiểu & Đặt hẹn</span>
-                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
-                        </a>
-                    </div>
+                <div class="services-grid" id="homeServicesGrid">
+                    <div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted);">Đang tải bảng dịch vụ y tế...</div>
                 </div>
             </div>
         </section>
@@ -941,7 +708,7 @@
                             </div>
                             <div class="contact-text-col">
                                 <h5>Địa chỉ phòng khám</h5>
-                                <p>196 đường Tân Triều, phường Thanh Liệt, Thành Phố Hà Nội</p>
+                                <p data-clinic-address>Đang tải địa chỉ...</p>
                             </div>
                         </div>
 
@@ -951,7 +718,7 @@
                             </div>
                             <div class="contact-text-col">
                                 <h5>Tổng đài tư vấn & Đặt hẹn</h5>
-                                <p><strong>1900 1234</strong> (Cước gọi theo quy định viễn thông)</p>
+                                <p><strong data-clinic-phone>1900 1234</strong> (Cước gọi theo quy định viễn thông)</p>
                             </div>
                         </div>
 
@@ -971,11 +738,11 @@
                             </div>
                             <div class="contact-text-col">
                                 <h5>Thời gian khám bệnh</h5>
-                                <p>Thứ 2 – Thứ 7: 07:00 – 20:00<br>Chủ nhật: 07:30 – 11:30</p>
+                                <p data-public-working-hours>Đang tải giờ làm việc...</p>
                             </div>
                         </div>
 
-                        <a href="https://maps.google.com/?q=123+Nguyen+Hue,+District+1,+Ho+Chi+Minh+City"
+                        <a href="https://maps.google.com/?q=Phong+kham+MediSmart" data-clinic-maps
                             target="_blank" rel="noopener noreferrer" class="btn btn-outline"
                             style="width: 100%; height: 42px; font-weight: 600; text-decoration: none;">
                             <i data-lucide="navigation" style="width: 16px; height: 16px; color: var(--primary);"></i>
@@ -1066,11 +833,11 @@
                     <ul class="footer-contact">
                         <li class="footer-contact-item">
                             <i data-lucide="map-pin"></i>
-                            <span>123 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh</span>
+                            <span data-clinic-address>Đang tải địa chỉ...</span>
                         </li>
                         <li class="footer-contact-item">
                             <i data-lucide="phone"></i>
-                            <span>Hotline: 1900 1234 (7:00 – 20:00)</span>
+                            <span>Hotline: <span data-clinic-phone>1900 1234</span></span>
                         </li>
                         <li class="footer-contact-item">
                             <i data-lucide="mail"></i>
@@ -1078,7 +845,7 @@
                         </li>
                         <li class="footer-contact-item">
                             <i data-lucide="clock"></i>
-                            <span>Thứ 2 – Thứ 7: 07:00 – 20:00<br>Chủ nhật: 07:30 – 11:30</span>
+                            <span data-public-working-hours>Đang tải giờ làm việc...</span>
                         </li>
                     </ul>
                 </div>
@@ -1104,7 +871,7 @@
          ============================================================ -->
     <div class="floating-contact-bar" id="floatingContactBar" role="region" aria-label="Liên hệ nhanh">
         <!-- 1. NÚT ZALO (Xanh dương Zalo) -->
-        <a href="https://zalo.me/0901234567" target="_blank" rel="noopener noreferrer"
+        <a href="https://zalo.me/0388232206" target="_blank" rel="noopener noreferrer"
             class="floating-pill-btn floating-pill-zalo" title="Tư vấn qua Zalo">
             <span class="pill-icon-circle">
                 <i data-lucide="message-circle"></i>

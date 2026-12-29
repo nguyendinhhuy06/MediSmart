@@ -1,0 +1,44 @@
+@startuml fig3_2_act_exam_prescription
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam wrapWidth 180
+skinparam shadowing false
+skinparam padding 4
+
+|Bác sĩ|
+start
+:Chọn BN từ hàng chờ;
+|Backend|
+:Nạp bệnh sử, dị ứng & ghi access_logs;
+|Bác sĩ|
+:Khám, chọn ICD-10, chỉ định CLS;
+if (Hoàn tất?) then (Nháp)
+  |Backend|
+  :Lưu medical_records (draft);
+  stop
+else (Xác nhận)
+  |Backend|
+  :Lưu confirmed & đóng hàng chờ;
+endif
+|Bác sĩ|
+if (Kê đơn?) then (Không)
+  stop
+else (Có)
+  :Chọn thuốc, ĐV, liều;
+endif
+|Backend|
+:Quy đổi ĐV & check dị ứng;
+if (Trùng hoạt chất?) then (Có)
+  |Bác sĩ|
+  if (Ghi đè?) then (Không)
+    :Đổi thuốc khác;
+    stop
+  else (Có)
+    :Nhập lý do ghi đè;
+  endif
+endif
+|Backend|
+:Lưu & phát hành đơn (issued);
+stop
+@enduml

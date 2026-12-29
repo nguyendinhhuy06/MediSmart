@@ -304,6 +304,32 @@ async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
                     <span>Thuốc kê đơn (cần đơn bác sĩ)</span>
                 </label>
 
+                ${(() => {
+                    let isAdminUser = false;
+                    try { isAdminUser = JSON.parse(localStorage.getItem('medismart_user') || '{}')?.role === 'admin'; } catch (e) {}
+                    return `
+                        <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--bg);display:flex;flex-direction:column;gap:8px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                                <strong style="font-size:13px;">Cấu hình BHYT (Chỉ Admin được sửa)</strong>
+                                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:${isAdminUser ? 'pointer' : 'not-allowed'};">
+                                    <input type="checkbox" id="medBhytCoveredInput" ${med?.bhytCovered ? 'checked' : ''} ${isAdminUser ? '' : 'disabled'}>
+                                    <span>Thuộc danh mục BHYT</span>
+                                </label>
+                            </div>
+                            <div class="med-two-col">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="medBhytPriceInput" class="form-label">Giá BHYT / ĐV cơ sở (VND)</label>
+                                    <input type="number" min="0" step="100" id="medBhytPriceInput" class="form-input" value="${escapeHtml(med?.bhytPrice != null ? String(med.bhytPrice) : '')}" placeholder="Không vượt giá bán" ${isAdminUser ? '' : 'disabled'}>
+                                </div>
+                                <div class="form-group" style="margin:0;">
+                                    <label for="medBhytPayRateInput" class="form-label">Tỷ lệ thanh toán (%)</label>
+                                    <input type="number" min="1" max="100" step="1" id="medBhytPayRateInput" class="form-input" value="${escapeHtml(String(med?.bhytPayRate ?? 100))}" ${isAdminUser ? '' : 'disabled'}>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                })()}
+
                 <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                         <strong style="font-size:13px;">Đơn vị quy đổi phụ (tùy chọn)</strong>
@@ -421,6 +447,9 @@ async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
             ingredientId: Number(cb.value)
         }));
 
+        let isAdminUser = false;
+        try { isAdminUser = JSON.parse(localStorage.getItem('medismart_user') || '{}')?.role === 'admin'; } catch (e) {}
+
         const payload = {
             code,
             name,
@@ -433,6 +462,16 @@ async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
             ingredients,
             ...(isEdit && priceChangeReason ? { priceChangeReason } : {})
         };
+
+        if (isAdminUser) {
+            const bhytCovered = Boolean(panel.querySelector('#medBhytCoveredInput')?.checked);
+            const rawBp = panel.querySelector('#medBhytPriceInput')?.value.trim();
+            const bhytPrice = rawBp !== '' && rawBp !== undefined ? Number(rawBp) : null;
+            const bhytPayRate = Number(panel.querySelector('#medBhytPayRateInput')?.value || 100);
+            payload.bhytCovered = bhytCovered;
+            payload.bhytPrice = bhytPrice;
+            payload.bhytPayRate = bhytPayRate;
+        }
 
         if (isEdit) {
             const ok = await confirmDialog({

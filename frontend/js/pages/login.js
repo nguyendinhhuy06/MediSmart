@@ -9,7 +9,6 @@ import {
     changePassword,
     getUser,
     isLoggedIn,
-    isDevEnvironment,
     ROLE_DASHBOARDS
 } from '../auth.js';
 import { Toast } from '../components/toast.js';
@@ -91,31 +90,6 @@ export function initLogin() {
     if (passwordInput) {
         passwordInput.addEventListener('input', () => clearFieldError(passwordInput, passwordError));
     }
-
-    // Chỉ hiển thị hộp tài khoản Demo trên môi trường dev (localhost / 127.0.0.1)
-    const demoBox = document.getElementById('devDemoAccountsBox');
-    if (demoBox) {
-        if (isDevEnvironment()) {
-            demoBox.style.display = '';
-        } else {
-            demoBox.remove();
-        }
-    }
-
-    // Hỗ trợ điền nhanh tài khoản Demo khi người dùng click vào thẻ mẫu
-    document.querySelectorAll('.demo-fill-trigger').forEach(card => {
-        card.addEventListener('click', () => {
-            const acc = card.getAttribute('data-account');
-            const pass = card.getAttribute('data-pass');
-            if (accountInput && acc) accountInput.value = acc;
-            if (passwordInput && pass) passwordInput.value = pass;
-            clearFieldError(accountInput, accountError);
-            clearFieldError(passwordInput, passwordError);
-            if (Toast) {
-                Toast.info(`Đã điền thông tin tài khoản: ${acc}`, 'Thử nghiệm');
-            }
-        });
-    });
 
     // Xử lý Submit Form Đăng nhập
     loginForm.addEventListener('submit', async (e) => {
@@ -244,16 +218,31 @@ function openMustChangePasswordModal(currentTempPassword, onDone) {
                 ${needCurrentInput ? `
                     <div class="form-group">
                         <label class="form-label" for="mcpCurrentPwd">Mật khẩu tạm hiện tại</label>
-                        <input type="password" id="mcpCurrentPwd" class="form-input" required placeholder="Nhập mật khẩu tạm vừa cấp...">
+                        <div class="password-input-wrapper">
+                            <input type="password" id="mcpCurrentPwd" class="form-input" required placeholder="Nhập mật khẩu tạm vừa cấp...">
+                            <button type="button" class="password-toggle-btn mcp-toggle-pwd" data-target="mcpCurrentPwd" aria-label="Hiện hoặc ẩn mật khẩu">
+                                <i data-lucide="eye"></i>
+                            </button>
+                        </div>
                     </div>
                 ` : ''}
                 <div class="form-group">
                     <label class="form-label" for="mcpNewPwd">Mật khẩu mới</label>
-                    <input type="password" id="mcpNewPwd" class="form-input" required minlength="8" placeholder="Nhập mật khẩu mới...">
+                    <div class="password-input-wrapper">
+                        <input type="password" id="mcpNewPwd" class="form-input" required minlength="8" placeholder="Nhập mật khẩu mới...">
+                        <button type="button" class="password-toggle-btn mcp-toggle-pwd" data-target="mcpNewPwd" aria-label="Hiện hoặc ẩn mật khẩu">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="mcpConfirmPwd">Xác nhận mật khẩu mới</label>
-                    <input type="password" id="mcpConfirmPwd" class="form-input" required minlength="8" placeholder="Nhập lại mật khẩu mới...">
+                    <div class="password-input-wrapper">
+                        <input type="password" id="mcpConfirmPwd" class="form-input" required minlength="8" placeholder="Nhập lại mật khẩu mới...">
+                        <button type="button" class="password-toggle-btn mcp-toggle-pwd" data-target="mcpConfirmPwd" aria-label="Hiện hoặc ẩn mật khẩu">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </div>
                 </div>
                 <div id="mcpError" class="form-error" role="alert"></div>
             </div>
@@ -266,6 +255,19 @@ function openMustChangePasswordModal(currentTempPassword, onDone) {
 
     document.body.appendChild(backdrop);
     document.body.appendChild(modal);
+    refreshIcons(modal);
+
+    modal.querySelectorAll('.mcp-toggle-pwd').forEach((toggleBtn) => {
+        toggleBtn.addEventListener('click', () => {
+            const targetId = toggleBtn.getAttribute('data-target');
+            const input = targetId ? modal.querySelector(`#${targetId}`) : null;
+            if (!input) return;
+            const showPwd = input.type === 'password';
+            input.type = showPwd ? 'text' : 'password';
+            toggleBtn.innerHTML = `<i data-lucide="${showPwd ? 'eye-off' : 'eye'}" aria-hidden="true"></i>`;
+            refreshIcons(toggleBtn);
+        });
+    });
 
     modal.querySelector('#mcpLogoutBtn')?.addEventListener('click', () => {
         logout();

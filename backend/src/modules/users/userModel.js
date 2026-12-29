@@ -162,15 +162,20 @@ export const findActiveByEmail = async (executor, email) => {
     return users[0] || null;
 };
 
-export const updatePasswordAndResetLogin = async (executor, userId, passwordHash) => {
+export const updatePasswordAndResetLogin = async (
+    executor,
+    userId,
+    passwordHash,
+    { mustChangePassword = false } = {}
+) => {
     await executor.execute(
         `UPDATE users
          SET password_hash = ?,
-             must_change_password = 0,
+             must_change_password = ?,
              failed_logins = 0,
              locked_until = NULL
          WHERE id = ?`,
-        [passwordHash, userId]
+        [passwordHash, mustChangePassword ? 1 : 0, userId]
     );
 };
 

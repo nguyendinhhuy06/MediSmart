@@ -1,0 +1,70 @@
+@startuml fig5_8_erd_clinical
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+left to right direction
+hide circle
+hide methods
+
+entity "patients" as pat {
+  *id : BIGINT <<PK>>
+  --
+  *patient_code : VARCHAR(20) <<UK>>
+  user_id : BIGINT <<FK>>
+  *full_name : VARCHAR(120)
+  phone : VARCHAR(20)
+}
+entity "doctors" as doc {
+  *id : BIGINT <<PK>>
+  --
+  *user_id : BIGINT <<FK>>
+  *specialty_id : BIGINT <<FK>>
+  default_slot_minutes : INT
+}
+entity "appointments" as appt {
+  *id : BIGINT <<PK>>
+  --
+  *appointment_code : VARCHAR(20) <<UK>>
+  *patient_id : BIGINT <<FK>>
+  *doctor_id : BIGINT <<FK>>
+  *start_time : DATETIME
+  *end_time : DATETIME
+  *status : ENUM
+}
+entity "queue_tickets" as qt {
+  *id : BIGINT <<PK>>
+  --
+  appointment_id : BIGINT <<FK,UK>>
+  *patient_id : BIGINT <<FK>>
+  *doctor_id : BIGINT <<FK>>
+  *ticket_number : SMALLINT
+  *status : ENUM
+}
+entity "medical_records" as mr {
+  *id : BIGINT <<PK>>
+  --
+  appointment_id : BIGINT <<FK,UK>>
+  *patient_id : BIGINT <<FK>>
+  *doctor_id : BIGINT <<FK>>
+  *visit_date : DATETIME
+  *status : ENUM
+}
+entity "prescriptions" as pr {
+  *id : BIGINT <<PK>>
+  --
+  *record_id : BIGINT <<FK,UK>>
+  *patient_id : BIGINT <<FK>>
+  *doctor_id : BIGINT <<FK>>
+  *status : ENUM
+}
+
+pat ||--o{ appt
+doc ||--o{ appt
+appt |o--o| qt
+pat ||--o{ qt
+doc ||--o{ qt
+pat ||--o{ mr
+doc ||--o{ mr
+mr ||--o| pr
+@enduml

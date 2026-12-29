@@ -31,6 +31,9 @@ const formatMedicineSummary = (row) => {
         strength: row.strength,
         dosageForm: row.dosage_form,
         salePrice: Number(row.sale_price),
+        bhytCovered: Boolean(row.bhyt_covered),
+        bhytPrice: row.bhyt_price !== null && row.bhyt_price !== undefined ? Number(row.bhyt_price) : null,
+        bhytPayRate: row.bhyt_pay_rate !== null && row.bhyt_pay_rate !== undefined ? Number(row.bhyt_pay_rate) : 100,
         minStock,
         requiresPrescription: Boolean(row.requires_prescription),
         isActive: Boolean(row.is_active),
@@ -202,6 +205,28 @@ export const createMedicine = async (body, currentUser, ipAddress = null) => {
     const strength = toNullableTrimmed(body.strength);
     const dosageForm = toNullableTrimmed(body.dosageForm);
     const salePrice = Math.round(Number(body.salePrice) * 100) / 100;
+    const hasBhytInput =
+        body.bhytCovered !== undefined ||
+        body.bhytPrice !== undefined ||
+        body.bhytPayRate !== undefined;
+    if (hasBhytInput && currentUser?.role !== 'admin') {
+        throw createHttpError('Chỉ quản trị viên (Admin) được phép cấu hình danh mục giá BHYT cho thuốc', 403);
+    }
+    const bhytCovered = body.bhytCovered === true;
+    const bhytPrice =
+        body.bhytPrice !== undefined && body.bhytPrice !== null && body.bhytPrice !== ''
+            ? Math.round(Number(body.bhytPrice) * 100) / 100
+            : null;
+    const bhytPayRate =
+        body.bhytPayRate !== undefined && body.bhytPayRate !== null && body.bhytPayRate !== ''
+            ? Math.round(Number(body.bhytPayRate) * 100) / 100
+            : 100;
+    if (bhytCovered && bhytPrice === null) {
+        throw createHttpError('Thuốc áp dụng BHYT bắt buộc phải có đơn giá BHYT (bhytPrice)', 400);
+    }
+    if (bhytPrice !== null && bhytPrice > salePrice) {
+        throw createHttpError('Đơn giá BHYT không được vượt quá giá bán của thuốc', 400);
+    }
     const minStock =
         body.minStock !== undefined && body.minStock !== null && body.minStock !== ''
             ? Number(body.minStock)
@@ -222,6 +247,9 @@ export const createMedicine = async (body, currentUser, ipAddress = null) => {
             strength,
             dosageForm,
             salePrice,
+            bhytCovered,
+            bhytPrice,
+            bhytPayRate,
             minStock,
             requiresPrescription,
             isActive
@@ -345,8 +373,55 @@ export const updateMedicine = async (medicineId, body, currentUser, ipAddress = 
             }
         }
 
+        const hasBhytInput =
+            body.bhytCovered !== undefined ||
+            body.bhytPrice !== undefined ||
+            body.bhytPayRate !== undefined;
+        if (hasBhytInput && currentUser?.role !== 'admin') {
+            throw createHttpError('Chỉ quản trị viên (Admin) được phép cấu hình danh mục giá BHYT cho thuốc', 403);
+        }
+
+        const nextBhytCovered =
+            body.bhytCovered !== undefined ? body.bhytCovered : Boolean(existing.bhyt_covered);
+        const nextBhytPrice =
+            body.bhytPrice !== undefined
+                ? (body.bhytPrice === null || body.bhytPrice === ''
+                    ? null
+                    : Math.round(Number(body.bhytPrice) * 100) / 100)
+                : (existing.bhyt_price !== null ? Number(existing.bhyt_price) : null);
+        const nextBhytPayRate =
+            body.bhytPayRate !== undefined && body.bhytPayRate !== null && body.bhytPayRate !== ''
+                ? Math.round(Number(body.bhytPayRate) * 100) / 100
+                : Number(existing.bhyt_pay_rate || 100);
+
+        if (nextBhytCovered && nextBhytPrice === null) {
+            throw createHttpError('Thuốc áp dụng BHYT bắt buộc phải có đơn giá BHYT (bhytPrice)', 400);
+        }
+        if (nextBhytPrice !== null && nextBhytPrice > nextSalePrice) {
+            throw createHttpError('Đơn giá BHYT không được vượt quá giá bán của thuốc', 400);
+        }
+        if (body.bhytCovered !== undefined) updateFields.bhytCovered = nextBhytCovered;
+        if (body.bhytPrice !== undefined) updateFields.bhytPrice = nextBhytPrice;
+        if (body.bhytPayRate !== undefined) updateFields.bhytPayRate = nextBhytPayRate;
+
         if (Object.keys(updateFields).length > 0) {
             await pharmacyModel.updateMedicineById(medicineId, updateFields, connection);
+        }
+
+        if (hasBhytInput) {
+            await auditLogModel.create(connection, {
+                userId: currentUser.id,
+                action: 'medicine_bhyt_update',
+                entityType: 'medicine',
+                entityId: medicineId,
+                detail: {
+                    code: updateFields.code || existing.code,
+                    bhytCovered: nextBhytCovered,
+                    bhytPrice: nextBhytPrice,
+                    bhytPayRate: nextBhytPayRate
+                },
+                ipAddress
+            });
         }
 
         if (priceChanged) {

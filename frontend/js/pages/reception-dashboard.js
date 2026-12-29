@@ -83,7 +83,7 @@ function renderDashboard(data) {
             <div class="admin-datatable" style="padding:var(--space-4);">
                 <div class="text-muted" style="font-size:12px;">Thực thu hôm nay</div>
                 <div style="font-size:var(--font-size-xl);font-weight:700;color:var(--success);">${escapeHtml(formatCurrency(k.todayCollectedAmount || 0))}</div>
-                <div class="text-muted" style="font-size:12px;">TM: ${escapeHtml(formatCurrency(k.todayCollectedByMethod?.cash || 0))} • CK: ${escapeHtml(formatCurrency(k.todayCollectedByMethod?.bank_transfer || 0))}</div>
+                <div class="text-muted" style="font-size:12px;">TM: ${escapeHtml(formatCurrency(k.todayCollectedByMethod?.cash || 0))} • CK: ${escapeHtml(formatCurrency(k.todayCollectedByMethod?.bank_transfer || 0))} • VNPAY: ${escapeHtml(formatCurrency(k.todayCollectedByMethod?.vnpay_qr || 0))}</div>
             </div>
             <div class="admin-datatable" style="padding:var(--space-4);">
                 <div class="text-muted" style="font-size:12px;">Hóa đơn chưa thu đủ</div>

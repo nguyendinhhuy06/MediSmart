@@ -1,0 +1,41 @@
+@startuml fig5_7_class_billing_support
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+class billingController {
+  +createInvoice()
+  +recordPayment()
+  +createInvoiceAdjustment()
+}
+class billingServices {
+  +createInvoice()
+  +allocateBhytCoveredAcrossItems()
+  +recordPayment()
+}
+class billingModel {
+  +findMedicalRecordByIdForUpdate()
+  +findBlockingInvoiceByRecordId()
+}
+class aiController {
+  +sendMessage()
+  +requestReceptionistHandoff()
+  +claimConversationByStaff()
+}
+class aiServices {
+  +requestReceptionistHandoff()
+  +claimConversationByStaff()
+  +sendMessage()
+}
+class sosServices {
+  +createSosRequest()
+  +updateSosRequestStatus()
+}
+
+billingController --> billingServices
+billingServices --> billingModel
+aiController --> aiServices
+aiServices ..> sosServices : cảnh báo SOS 115
+@enduml

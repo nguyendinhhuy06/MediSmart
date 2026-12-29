@@ -1,0 +1,29 @@
+@startuml fig3_10_uc_admin
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+left to right direction
+
+actor "Quản trị viên" as Admin
+
+rectangle "Phân hệ Quản trị hệ thống" {
+  usecase "Dashboard & Cảnh báo" as A1
+  usecase "Tài khoản & Phân quyền" as A2
+  usecase "Chuyên khoa, BS & Lịch" as A3
+  usecase "Dịch vụ & Bảng giá BHYT" as A4
+  usecase "Cấu hình PK & BHYT" as A5
+  usecase "Tri thức Trợ lý AI" as A6
+  usecase "Báo cáo & Chờ BHXH" as A7
+  usecase "Nhật ký (Audit/Access/Login)" as A8
+}
+
+Admin --> A1
+Admin --> A2
+Admin --> A3
+Admin --> A4
+Admin --> A5
+Admin --> A6
+Admin --> A7
+Admin --> A8
+@enduml

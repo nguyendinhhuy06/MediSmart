@@ -40,10 +40,25 @@ export const validateCreateService = (data = {}) => {
         errors.push('Trạng thái isActive phải là kiểu boolean (true/false)');
     }
 
+    if (body.bhytCovered !== undefined && typeof body.bhytCovered !== 'boolean') {
+        errors.push('Trường bhytCovered phải là kiểu boolean (true/false)');
+    }
+    if (body.bhytPrice !== undefined && body.bhytPrice !== null && body.bhytPrice !== '') {
+        if (!isValidNonNegativePrice(body.bhytPrice)) {
+            errors.push('Giá BHYT (bhytPrice) phải là số lớn hơn hoặc bằng 0');
+        }
+    }
+    if (body.bhytPayRate !== undefined && body.bhytPayRate !== null && body.bhytPayRate !== '') {
+        const rate = Number(body.bhytPayRate);
+        if (typeof body.bhytPayRate === 'boolean' || !Number.isFinite(rate) || rate <= 0 || rate > 100) {
+            errors.push('Tỷ lệ thanh toán BHYT (bhytPayRate) phải trong khoảng (0, 100]');
+        }
+    }
+
     return errors;
 };
 
-const ALLOWED_UPDATE_SERVICE_FIELDS = ['code', 'name', 'category', 'price', 'isActive'];
+const ALLOWED_UPDATE_SERVICE_FIELDS = ['code', 'name', 'category', 'price', 'isActive', 'bhytCovered', 'bhytPrice', 'bhytPayRate'];
 
 /**
  * Validate dữ liệu cập nhật dịch vụ (PATCH /api/services/:id)
@@ -82,6 +97,21 @@ export const validateUpdateService = (data = {}) => {
 
     if (body.isActive !== undefined && typeof body.isActive !== 'boolean') {
         errors.push('Trạng thái isActive phải là kiểu boolean (true/false)');
+    }
+
+    if (body.bhytCovered !== undefined && typeof body.bhytCovered !== 'boolean') {
+        errors.push('Trường bhytCovered phải là kiểu boolean (true/false)');
+    }
+    if (body.bhytPrice !== undefined && body.bhytPrice !== null && body.bhytPrice !== '') {
+        if (!isValidNonNegativePrice(body.bhytPrice)) {
+            errors.push('Giá BHYT (bhytPrice) phải là số lớn hơn hoặc bằng 0');
+        }
+    }
+    if (body.bhytPayRate !== undefined && body.bhytPayRate !== null && body.bhytPayRate !== '') {
+        const rate = Number(body.bhytPayRate);
+        if (typeof body.bhytPayRate === 'boolean' || !Number.isFinite(rate) || rate <= 0 || rate > 100) {
+            errors.push('Tỷ lệ thanh toán BHYT (bhytPayRate) phải trong khoảng (0, 100]');
+        }
     }
 
     if (

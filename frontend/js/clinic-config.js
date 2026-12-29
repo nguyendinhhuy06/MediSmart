@@ -13,7 +13,7 @@ export const CLINIC_CONFIG = {
     hotlineDisplay: '1900 1234',
     hotlineTel: '19001234',
     emergencyTel: '115',
-    zaloUrl: 'https://zalo.me/0901234567', // Cấu hình Zalo Official Account / Zalo tư vấn
+    zaloUrl: 'https://zalo.me/0388232206', // Cấu hình Zalo Official Account / Zalo tư vấn
     email: 'contact@medismart.vn',
     address: '123 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
     googleMapsUrl: 'https://maps.google.com/?q=123+Nguyen+Hue,+District+1,+Ho+Chi+Minh+City',

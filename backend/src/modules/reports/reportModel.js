@@ -193,7 +193,7 @@ export const getRevenueReport = async ({ from, to }, executor = pool) => {
     const startDt = `${from} 00:00:00`;
     const endDt = `${to} 23:59:59`;
 
-    const [[byMethod], [collectedByDate], [refundedByDate], [byItemType]] = await Promise.all([
+    const [[byMethod], [collectedByDate], [refundedByDate], [byItemType], [bhytClaimRows]] = await Promise.all([
         executor.execute(
             `SELECT p.method, COALESCE(SUM(p.amount), 0) AS amount, COUNT(*) AS transaction_count
              FROM payments p
@@ -227,17 +227,35 @@ export const getRevenueReport = async ({ from, to }, executor = pool) => {
             [startDt, endDt]
         ),
         executor.execute(
-            `SELECT ii.item_type, COALESCE(SUM(ii.line_total), 0) AS amount
+            `SELECT ii.item_type, COALESCE(SUM(ii.patient_line_total), 0) AS amount
              FROM invoice_items ii
              JOIN invoices inv ON inv.id = ii.invoice_id
              WHERE inv.status IN ('paid', 'partial')
                AND inv.created_at BETWEEN ? AND ?
              GROUP BY ii.item_type`,
             [startDt, endDt]
+        ),
+        executor.execute(
+            `SELECT
+                COALESCE(SUM(bhyt_covered_amount), 0) AS pending_claim_amount,
+                COUNT(*) AS bhyt_invoice_count
+             FROM invoices
+             WHERE bhyt_applied = 1
+               AND bhyt_claim_status = 'pending'
+               AND status <> 'cancelled'
+               AND created_at BETWEEN ? AND ?`,
+            [startDt, endDt]
         )
     ]);
 
-    return { byMethod, collectedByDate, refundedByDate, byItemType };
+    return {
+        byMethod,
+        collectedByDate,
+        refundedByDate,
+        byItemType,
+        bhytPendingClaim: Number(bhytClaimRows[0]?.pending_claim_amount || 0),
+        bhytInvoiceCount: Number(bhytClaimRows[0]?.bhyt_invoice_count || 0)
+    };
 };
 
 /**
@@ -325,7 +343,7 @@ export const getReceptionistDashboardSummary = async (todayStr, executor = pool)
         executor.execute(
             `SELECT
                 COUNT(*) AS unpaid_count,
-                COALESCE(SUM(GREATEST(i.total - COALESCE(p.paid, 0), 0)), 0) AS unpaid_remaining
+                COALESCE(SUM(GREATEST(i.patient_payable - COALESCE(p.paid, 0), 0)), 0) AS unpaid_remaining
              FROM invoices i
              LEFT JOIN (
                  SELECT invoice_id, SUM(amount) AS paid

@@ -348,9 +348,14 @@ async function openPatientDetailDrawer(patientId) {
 
     const renderDetailContent = async () => {
         let patient;
+        let insuranceCards = [];
         try {
-            const res = await api.get(`/patients/${patientId}`);
+            const [res, cardsRes] = await Promise.all([
+                api.get(`/patients/${patientId}`),
+                api.get(`/patients/${patientId}/insurance-cards`).catch(() => ({ data: [] }))
+            ]);
             patient = res?.data;
+            insuranceCards = Array.isArray(cardsRes?.data) ? cardsRes.data : [];
         } catch (err) {
             drawer.querySelector('.admin-drawer-body').innerHTML =
                 `<div class="form-error" role="alert">${escapeHtml(err?.message || 'Không thể tải chi tiết bệnh nhân.')}</div>`;
@@ -470,6 +475,71 @@ async function openPatientDetailDrawer(patientId) {
                         </div>
                     </form>
                 </div>
+
+                <!-- Quản lý Thẻ BHYT -->
+                <div style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3);">
+                    <h3 style="font-size: var(--font-size-base); font-weight: 600; margin: 0 0 var(--space-2);">
+                        Thẻ BHYT (${insuranceCards.length})
+                    </h3>
+                    ${insuranceCards.length === 0
+                        ? `<p style="font-size: 13px; color: var(--text-secondary); margin: 0 0 var(--space-3);">Chưa có thẻ BHYT nào.</p>`
+                        : `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:var(--space-3);">
+                            ${insuranceCards.map((c) => {
+                                const stMap = {
+                                    verified: { label: 'Đã xác nhận', cls: 'badge-success' },
+                                    pending: { label: 'Chờ xác minh', cls: 'badge-warning' },
+                                    rejected: { label: 'Từ chối', cls: 'badge-danger' }
+                                };
+                                const st = stMap[c.verificationStatus] || stMap.pending;
+                                return `
+                                    <div style="border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                                        <div>
+                                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                                <strong>${escapeHtml(c.cardNumber)}</strong>
+                                                <span class="badge badge-info">Mức ${escapeHtml(String(c.benefitCode))}</span>
+                                                <span class="badge ${st.cls}">${escapeHtml(st.label)}</span>
+                                            </div>
+                                            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+                                                ${escapeHtml(formatDate(c.validFrom))} → ${escapeHtml(formatDate(c.validTo))} • ${escapeHtml(c.initialFacilityName || '—')}
+                                            </div>
+                                            ${c.verifiedByName ? `<div style="font-size:11px;color:var(--text-muted);">Xác nhận bởi: ${escapeHtml(c.verifiedByName)}</div>` : ''}
+                                        </div>
+                                        ${c.verificationStatus === 'pending' ? `
+                                            <div style="display:flex;gap:4px;">
+                                                <button type="button" class="btn btn-primary btn-sm" data-verify-card="${c.id}" data-verify-status="verified">Xác nhận</button>
+                                                <button type="button" class="btn btn-outline btn-sm" data-verify-card="${c.id}" data-verify-status="rejected" style="color:var(--danger);">Từ chối</button>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>`
+                    }
+                    <form id="patAddBhytCardForm" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+                        <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;">
+                            <input type="text" id="patBhytCardNoInput" class="form-input" placeholder="Mã thẻ 15 ký tự hoặc 10 số..." maxlength="20" required>
+                            <select id="patBhytBenefitSelect" class="form-select">
+                                <option value="1">Mức 1 (100%)</option>
+                                <option value="2">Mức 2 (100%)</option>
+                                <option value="3">Mức 3 (95%)</option>
+                                <option value="4" selected>Mức 4 (80%)</option>
+                                <option value="5">Mức 5 (100%)</option>
+                            </select>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                            <input type="date" id="patBhytFromInput" class="form-input" title="Từ ngày" required>
+                            <input type="date" id="patBhytToInput" class="form-input" title="Đến ngày" required>
+                        </div>
+                        <input type="text" id="patBhytFacilityInput" class="form-input" placeholder="Nơi đăng ký KCB ban đầu..." maxlength="200" required>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+                                <input type="checkbox" id="patBhytVerifyNowChk" checked>
+                                <span>Xác nhận ngay sau khi đối chiếu</span>
+                            </label>
+                            <button type="submit" class="btn btn-primary btn-sm" id="patAddBhytCardBtn">+ Thêm thẻ BHYT</button>
+                        </div>
+                    </form>
+                </div>
             </div>
             <div class="admin-drawer-footer" style="display:flex;justify-content:space-between;gap:8px;">
                 <button type="button" class="btn btn-secondary" id="patDetailEditBtn">Sửa hồ sơ</button>
@@ -565,6 +635,51 @@ async function openPatientDetailDrawer(patientId) {
                     await renderDetailContent();
                 } catch (err) {
                     Toast.error(err?.message || 'Không thể xóa bệnh nền.');
+                }
+            });
+        });
+
+        drawer.querySelector('#patAddBhytCardForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = drawer.querySelector('#patAddBhytCardBtn');
+            const payload = {
+                cardNumber: drawer.querySelector('#patBhytCardNoInput')?.value.trim() || '',
+                benefitCode: Number(drawer.querySelector('#patBhytBenefitSelect')?.value || 4),
+                validFrom: drawer.querySelector('#patBhytFromInput')?.value || '',
+                validTo: drawer.querySelector('#patBhytToInput')?.value || '',
+                initialFacilityName: drawer.querySelector('#patBhytFacilityInput')?.value.trim() || '',
+                verifyNow: Boolean(drawer.querySelector('#patBhytVerifyNowChk')?.checked)
+            };
+            if (btn) btn.disabled = true;
+            try {
+                await api.post(`/patients/${patientId}/insurance-cards`, payload);
+                Toast.success('Đã thêm thẻ BHYT cho bệnh nhân.');
+                await renderDetailContent();
+            } catch (err) {
+                Toast.error(err?.message || 'Không thể thêm thẻ BHYT.');
+                if (btn) btn.disabled = false;
+            }
+        });
+
+        drawer.querySelectorAll('[data-verify-card]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const cardId = btn.dataset.verifyCard;
+                const status = btn.dataset.verifyStatus;
+                let note = null;
+                if (status === 'rejected') {
+                    note = window.prompt('Nhập lý do từ chối thẻ BHYT (tùy chọn):') || null;
+                }
+                btn.disabled = true;
+                try {
+                    const res = await api.patch(`/patients/${patientId}/insurance-cards/${cardId}/verify`, {
+                        status,
+                        ...(note ? { note } : {})
+                    });
+                    Toast.success(res.message || 'Đã cập nhật trạng thái thẻ BHYT.');
+                    await renderDetailContent();
+                } catch (err) {
+                    Toast.error(err?.message || 'Không thể xác minh thẻ BHYT.');
+                    btn.disabled = false;
                 }
             });
         });
@@ -876,9 +991,9 @@ function openProvisionAccountModal(patient, onSuccess) {
 
         const payload = { mode, identityVerified };
         if (mode === 'create') {
-            payload.username = modal.querySelector('#patProvUsername')?.value.trim() || undefined;
-            payload.phone = modal.querySelector('#patProvPhone')?.value.trim() || undefined;
-            payload.email = modal.querySelector('#patProvEmail')?.value.trim() || undefined;
+            payload.username = modal.querySelector('#patProvUsername')?.value.trim() || null;
+            payload.phone = modal.querySelector('#patProvPhone')?.value.trim() || null;
+            payload.email = modal.querySelector('#patProvEmail')?.value.trim() || null;
         } else if (mode === 'link_existing') {
             payload.existingAccount = modal.querySelector('#patProvExistingAccount')?.value.trim() || '';
             if (!payload.existingAccount) {
