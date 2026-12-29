@@ -1,7 +1,9 @@
 
 # Dependencies
 node_modules/
-
+# AI Agent local configuration
+.agent/
+.agents/
 # Environment variables
 .env
 .env.*
