@@ -10,9 +10,11 @@ import {
 
 /**
  * Lấy danh sách hóa đơn theo vai trò và bộ lọc (GET /api/invoices)
+ * Bệnh nhân chỉ xem được hóa đơn của mình và người thân; nhân viên xem theo bộ lọc.
  */
 export const listInvoices = async (req, res, next) => {
     try {
+        // Kiểm tra và chuẩn hóa các tham số lọc từ query string
         const parsed = validateListInvoicesQuery(req.query);
         if (parsed.error) {
             return res.status(400).json({ success: false, message: parsed.error });
@@ -200,6 +202,7 @@ export const listInvoiceAdjustments = async (req, res, next) => {
 
 /**
  * Tạo hoặc mở lại link thanh toán VNPAY-QR (POST /api/invoices/:id/vnpay/create-url)
+ * Trích xuất IP thực của client để gửi sang cổng VNPay theo yêu cầu chữ ký.
  */
 export const createVnpayUrl = async (req, res, next) => {
     try {
@@ -207,11 +210,13 @@ export const createVnpayUrl = async (req, res, next) => {
         if (!invoiceId) {
             return res.status(400).json({ success: false, message: 'Mã hóa đơn không hợp lệ' });
         }
+        // Lấy IPv4 của client (ưu tiên X-Forwarded-For nếu chạy qua proxy/tunnel)
         const ipAddr = extractClientIp(req);
         const data = await billingServices.createVnpayPaymentUrl(invoiceId, req.user, {
             ipAddr,
             ipAddress: req.ip
         });
+        // Trả mã 200 nếu tái sử dụng link cũ còn hạn, 201 nếu tạo giao dịch mới
         return res.status(data.reused ? 200 : 201).json({
             success: true,
             message: data.reused
@@ -266,10 +271,12 @@ export const vnpayIpn = async (req, res) => {
 };
 
 /**
- * Return URL từ VNPay (GET /api/payments/vnpay/return) - chỉ hiển thị, không ghi tiền
+ * Return URL từ VNPay (GET /api/payments/vnpay/return) - chỉ hiển thị, không ghi tiền.
+ * Tiền thanh toán chỉ được ghi nhận qua IPN server-to-server để chống giả mạo.
  */
 export const vnpayReturn = async (req, res) => {
     const info = await billingServices.handleVnpayReturn(req.query);
+    // Đóng gói kết quả kiểm tra chữ ký và mã phản hồi về trang hóa đơn lễ tân
     const qs = new URLSearchParams({
         vnpay_return: '1',
         validSig: info.validSig ? '1' : '0',

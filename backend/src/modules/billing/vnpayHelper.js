@@ -19,6 +19,7 @@ export const formatVnPayDateTime = (date = new Date()) => {
     for (const p of parts) {
         map[p.type] = p.value;
     }
+    // Chuẩn hóa giờ '24' thành '00' trên một số engine Intl khi nửa đêm
     const hour = map.hour === '24' ? '00' : map.hour;
     return `${map.year}${map.month}${map.day}${hour}${map.minute}${map.second}`;
 };
@@ -37,6 +38,7 @@ export const extractClientIp = (req) => {
     if (ip.startsWith('::ffff:')) {
         ip = ip.slice(7);
     }
+    // Chuyển IPv6 loopback về 127.0.0.1 vì VNPay chỉ chấp nhận IPv4 ngắn gọn
     if (ip === '::1' || !ip) {
         return '127.0.0.1';
     }
@@ -52,6 +54,7 @@ const vnpayEncode = (val) => encodeURIComponent(String(val)).replace(/%20/g, '+'
  * Sắp xếp tham số theo alphabet và tạo chuỗi ký chuẩn VNPay 2.1.0
  */
 export const buildSortedSignData = (params = {}) => {
+    // Loại bỏ chữ ký và các tham số rỗng rồi sắp xếp key tăng dần theo thứ tự từ điển
     const sortedKeys = Object.keys(params)
         .filter((k) => {
             if (k === 'vnp_SecureHash' || k === 'vnp_SecureHashType') return false;
@@ -101,6 +104,7 @@ export const buildVnpayPaymentUrl = ({
         vnp_TxnRef: txnRef,
         vnp_OrderInfo: orderInfo,
         vnp_OrderType: orderType,
+        // VNPay quy định đơn vị tiền tệ nhân 100 (VND không có phần thập phân)
         vnp_Amount: Math.round(Number(amountVnd) * 100),
         vnp_ReturnUrl: returnUrl,
         vnp_IpAddr: ipAddr || '127.0.0.1',
@@ -129,6 +133,7 @@ export const verifyVnpaySignature = (rawQuery = {}, hashSecret) => {
     if (receivedHash.length !== expectedHash.length) return false;
 
     try {
+        // So sánh theo thời gian hằng (constant-time) để phòng chống timing attack
         return crypto.timingSafeEqual(
             Buffer.from(receivedHash, 'utf-8'),
             Buffer.from(expectedHash, 'utf-8')

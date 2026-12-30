@@ -3,6 +3,7 @@
  * Định nghĩa các hằng số, bảng phân quyền và cấu hình hệ thống
  */
 
+/** Bản đồ mã vai trò hệ thống sang tên hiển thị tiếng Việt. */
 export const ROLES = {
     admin:        'Quản trị viên',
     doctor:       'Bác sĩ',
@@ -12,7 +13,9 @@ export const ROLES = {
 };
 
 /**
- * Chuẩn hóa vai trò cũ (cashier -> receptionist) để giữ tương thích dữ liệu cũ
+ * Chuẩn hóa vai trò cũ (`cashier` -> `receptionist`) để giữ tương thích dữ liệu cũ.
+ * @param {string|null|undefined} role - Mã vai trò cần chuẩn hóa.
+ * @returns {string|null} Mã vai trò chữ thường đã chuẩn hóa hoặc `null`.
  */
 export function normalizeRole(role) {
     if (!role) return null;
@@ -20,6 +23,7 @@ export function normalizeRole(role) {
     return r === 'cashier' ? 'receptionist' : r;
 }
 
+/** Cấu hình nhãn và màu sắc badge cho các trạng thái lịch hẹn khám. */
 export const APPOINTMENT_STATUSES = {
     pending:       { label: 'Chờ xác nhận',  color: 'warning',   badgeClass: 'badge-warning' },
     confirmed:     { label: 'Đã xác nhận',   color: 'primary',   badgeClass: 'badge-primary' },
@@ -33,17 +37,22 @@ export const APPOINTMENT_STATUSES = {
     no_show:       { label: 'Vắng mặt',      color: 'secondary', badgeClass: 'badge-secondary' }
 };
 
+/** Danh sách lựa chọn giới tính chuẩn hóa trên biểu mẫu. */
 export const GENDER_OPTIONS = ['Nam', 'Nữ', 'Khác'];
 
+/** Danh sách nhóm máu ABO/Rh phục vụ hồ sơ bệnh nhân. */
 export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
+/** Các phương thức thanh toán hóa đơn được phòng khám hỗ trợ. */
 export const PAYMENT_METHODS = ['Tiền mặt', 'Chuyển khoản', 'Thẻ tín dụng', 'Ví điện tử'];
 
+/** Danh mục nhóm thuốc dùng trong bộ lọc và phân loại kho dược. */
 export const MEDICINE_CATEGORIES = [
     'Giảm đau', 'Kháng sinh', 'Tiêu hóa', 'Tim mạch',
     'Hô hấp', 'Da liễu', 'Vitamin', 'Khác'
 ];
 
+/** Cấu hình nhãn và màu sắc badge cho các trạng thái hàng chờ khám. */
 export const QUEUE_STATUSES = {
     waiting:     { label: 'Đang chờ',   color: 'warning',   badgeClass: 'badge-warning' },
     called:      { label: 'Đang gọi',   color: 'primary',   badgeClass: 'badge-primary' },
@@ -55,6 +64,7 @@ export const QUEUE_STATUSES = {
     cancelled:   { label: 'Đã hủy',     color: 'danger',    badgeClass: 'badge-danger' }
 };
 
+/** Cấu hình nhãn và màu sắc badge cho quy trình xử lý yêu cầu khẩn cấp SOS. */
 export const SOS_STATUSES = {
     new:         { label: 'Mới tiếp nhận',       color: 'danger',    badgeClass: 'badge-danger' },
     contacting:  { label: 'Đang liên hệ',        color: 'warning',   badgeClass: 'badge-warning' },
@@ -65,6 +75,7 @@ export const SOS_STATUSES = {
     unreachable: { label: 'Không liên lạc được', color: 'secondary', badgeClass: 'badge-secondary' }
 };
 
+/** Cấu hình nhãn và màu sắc badge cho trạng thái thanh toán hóa đơn. */
 export const INVOICE_STATUSES = {
     unpaid:         { label: 'Chưa thanh toán',     color: 'danger',    badgeClass: 'badge-danger' },
     pending:        { label: 'Chờ thanh toán',      color: 'warning',   badgeClass: 'badge-warning' },
@@ -319,6 +330,7 @@ export const SIDEBAR_MENU_CONFIG = [
     }
 ];
 
+/** Tập hợp toàn bộ hằng số và hàm chuẩn hóa dùng chung để export. */
 export const Constants = {
     ROLES,
     normalizeRole,

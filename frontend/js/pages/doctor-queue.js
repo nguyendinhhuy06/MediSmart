@@ -19,6 +19,9 @@ let pollTimer = null;
 let currentFilter = 'all';
 let latestTickets = [];
 
+/**
+ * Lấy giờ phút giây hiện tại HH:mm:ss theo múi giờ Việt Nam
+ */
 function getVnHms() {
     const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Ho_Chi_Minh',
@@ -32,6 +35,9 @@ function getVnHms() {
     return `${map.hour}:${map.minute}:${map.second}`;
 }
 
+/**
+ * Định dạng mốc thời gian ISO sang HH:mm giờ Việt Nam
+ */
 function formatVnHm(isoStr) {
     if (!isoStr) return '—';
     try {
@@ -46,6 +52,9 @@ function formatVnHm(isoStr) {
     }
 }
 
+/**
+ * Hiển thị khung xương tải dữ liệu (skeleton) trong lúc chờ API hàng chờ bác sĩ
+ */
 function renderSkeletonState() {
     const listEl = document.getElementById('docQueueList');
     if (!listEl) return;
@@ -54,6 +63,9 @@ function renderSkeletonState() {
     `).join('');
 }
 
+/**
+ * Render các chip lọc trạng thái hàng chờ kèm số lượng lượt khám tương ứng
+ */
 function renderFilterTabs(tickets) {
     const filterEl = document.getElementById('docQueueFilters');
     if (!filterEl) return;
@@ -87,6 +99,9 @@ function renderFilterTabs(tickets) {
     `).join('');
 }
 
+/**
+ * Render danh sách thẻ bệnh nhân trong hàng chờ của bác sĩ với banner dị ứng và nút thao tác
+ */
 function renderTicketsList() {
     const listEl = document.getElementById('docQueueList');
     if (!listEl) return;
@@ -169,6 +184,9 @@ function renderTicketsList() {
     }).join('');
 }
 
+/**
+ * Gọi API GET /api/doctor/queue để tải và cập nhật hàng chờ khám hôm nay của bác sĩ
+ */
 async function loadDoctorQueue(showLoader = false) {
     const listEl = document.getElementById('docQueueList');
     const summaryEl = document.getElementById('docQueueSummary');
@@ -224,6 +242,9 @@ async function loadDoctorQueue(showLoader = false) {
     }
 }
 
+/**
+ * Chuyển trạng thái vé sang in_progress và điều hướng bác sĩ vào màn hình khám bệnh
+ */
 async function handleCallAndStart(ticketId, apptId) {
     try {
         await api.patch(`/queues/${ticketId}/status`, { status: 'in_progress' });
@@ -241,6 +262,9 @@ async function handleCallAndStart(ticketId, apptId) {
     }
 }
 
+/**
+ * Bắt đầu khám cho bệnh nhân đã được gọi loa (called -> in_progress) và mở màn hình khám
+ */
 async function handleStartOnly(ticketId, apptId) {
     try {
         await api.patch(`/queues/${ticketId}/status`, { status: 'in_progress' });
@@ -258,6 +282,9 @@ async function handleStartOnly(ticketId, apptId) {
     }
 }
 
+/**
+ * Gọi API cập nhật trạng thái vé sang called để phát thông báo gọi loa mời bệnh nhân
+ */
 async function handleCallOnly(ticketId) {
     try {
         await api.patch(`/queues/${ticketId}/status`, { status: 'called' });
@@ -268,6 +295,9 @@ async function handleCallOnly(ticketId) {
     }
 }
 
+/**
+ * Xác nhận và cập nhật trạng thái lượt khám sang hoàn thành (done)
+ */
 async function handleMarkDone(ticketId, ticketCode) {
     const ok = await confirmDialog({
         title: 'Đánh dấu hoàn thành lượt khám',
@@ -285,6 +315,9 @@ async function handleMarkDone(ticketId, ticketCode) {
     }
 }
 
+/**
+ * Yêu cầu nhập lý do và chuyển trạng thái lượt khám sang bỏ lượt (skipped)
+ */
 async function handleSkip(ticketId) {
     const reason = await promptReason({
         title: 'Bỏ lượt bệnh nhân',
@@ -302,6 +335,9 @@ async function handleSkip(ticketId) {
     }
 }
 
+/**
+ * Bắt đầu vòng lặp polling 7 giây tự động đồng bộ hàng chờ bác sĩ khi tab đang hiển thị
+ */
 function startPolling() {
     if (pollTimer) clearInterval(pollTimer);
     if (document.hidden) return;

@@ -53,6 +53,9 @@ const state = {
     savingNotif: false
 };
 
+/**
+ * Khởi tạo trang Hồ sơ cá nhân bệnh nhân, thiết lập cảnh báo rời trang khi có thay đổi chưa lưu và tải dữ liệu.
+ */
 export async function initProfilePage() {
     const allowed = await initPatientShell({ activePage: 'profile' });
     if (!allowed) return;
@@ -67,6 +70,7 @@ export async function initProfilePage() {
     await loadProfileData();
 }
 
+/** Tải đồng thời thông tin cá nhân, người thân, thẻ BHYT và cấu hình phòng khám từ API. */
 async function loadProfileData() {
     const root = document.getElementById('profilePageRoot');
     if (root) renderSkeleton(root, 3);
@@ -98,6 +102,7 @@ async function loadProfileData() {
     }
 }
 
+/** Tải lại thông tin hồ sơ cá nhân từ GET /api/patients/me. */
 async function reloadMeProfile() {
     const res = await api.get('/patients/me');
     if (res?.success && res.data) {
@@ -105,6 +110,7 @@ async function reloadMeProfile() {
     }
 }
 
+/** Tải lại danh sách hồ sơ người thân từ GET /api/patients/me/relations. */
 async function reloadRelations() {
     const res = await api.get('/patients/me/relations');
     if (res?.success && Array.isArray(res.data)) {
@@ -112,6 +118,7 @@ async function reloadRelations() {
     }
 }
 
+/** Render toàn bộ cấu trúc Tab (Desktop) và Accordion (Mobile) cho 5 mục hồ sơ cá nhân. */
 function renderProfilePage() {
     const root = document.getElementById('profilePageRoot');
     if (!root || !state.profile) return;
@@ -165,6 +172,10 @@ function renderProfilePage() {
     refreshIcons(root);
 }
 
+/**
+ * Gắn sự kiện chuyển đổi giữa các Tab trên desktop và Accordion trên mobile.
+ * @param {HTMLElement} root - Phần tử gốc chứa các tab và section hồ sơ.
+ */
 function bindTabAndAccordionEvents(root) {
     const switchSection = (secId) => {
         state.activeSection = secId;
@@ -203,6 +214,7 @@ function bindTabAndAccordionEvents(root) {
 /* ============================================================
    1. THÔNG TIN CÁ NHÂN
    ============================================================ */
+/** Render mục Thông tin cá nhân (định danh chỉ đọc + form chỉnh sửa SĐT, email, địa chỉ, liên hệ khẩn cấp). */
 function renderPersonalSection() {
     const body = document.getElementById('profileSectionBody_personal');
     if (!body) return;
@@ -308,6 +320,7 @@ function renderPersonalSection() {
 
     refreshIcons(body);
 
+    // Nút bật chế độ chỉnh sửa và hủy chỉnh sửa thông tin cá nhân
     document.getElementById('btnStartEditPersonal')?.addEventListener('click', () => {
         state.isEditingPersonal = true;
         state.isDirtyPersonal = false;
@@ -338,6 +351,7 @@ function renderPersonalSection() {
             });
         });
 
+        // Xác thực dữ liệu và gửi PATCH /api/patients/me cập nhật thông tin liên hệ
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (state.savingPersonal) return;
@@ -415,6 +429,7 @@ function renderPersonalSection() {
 /* ============================================================
    2. SỨC KHỎE CƠ BẢN (DỊ ỨNG & BỆNH NỀN)
    ============================================================ */
+/** Render mục Sức khỏe cơ bản gồm danh sách/biểu mẫu thêm xóa dị ứng và bệnh nền. */
 function renderHealthSection() {
     const body = document.getElementById('profileSectionBody_health');
     if (!body) return;
@@ -698,6 +713,7 @@ function renderHealthSection() {
 /* ============================================================
    3. BẢO MẬT (ĐỔI MẬT KHẨU + ĐĂNG XUẤT + LỊCH SỬ ĐĂNG NHẬP [S])
    ============================================================ */
+/** Render mục Bảo mật: biểu mẫu đổi mật khẩu (kèm thanh đánh giá độ mạnh) và nút đăng xuất. */
 function renderSecuritySection() {
     const body = document.getElementById('profileSectionBody_security');
     if (!body) return;
@@ -800,6 +816,7 @@ function renderSecuritySection() {
         confirmPassword: document.getElementById('err_confirmPassword')
     };
 
+    // Đánh giá độ mạnh mật khẩu theo 4 tiêu chí và cập nhật thanh hiển thị
     const updateStrength = (pwd) => {
         const bars = [1, 2, 3, 4].map(n => document.getElementById(`pwdBar${n}`));
         const txt = document.getElementById('pwdStrengthText');
@@ -842,6 +859,7 @@ function renderSecuritySection() {
         if (errMap.confirmPassword) errMap.confirmPassword.textContent = '';
     });
 
+    // Gửi yêu cầu đổi mật khẩu qua API auth.changePassword
     document.getElementById('changePasswordForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (state.savingPassword) return;
@@ -906,6 +924,7 @@ function renderSecuritySection() {
         }
     });
 
+    // Xác nhận và thực hiện đăng xuất
     document.getElementById('btnProfileLogout')?.addEventListener('click', async () => {
         const ok = await confirmDialog({
             title: 'Đăng xuất tài khoản',
@@ -923,6 +942,7 @@ function renderSecuritySection() {
 /* ============================================================
    4. THÔNG BÁO
    ============================================================ */
+/** Render mục Cài đặt thông báo trong website (lưu tùy chọn vào localStorage). */
 function renderNotificationSection() {
     const body = document.getElementById('profileSectionBody_notifications');
     if (!body) return;
@@ -966,6 +986,7 @@ function renderNotificationSection() {
 /* ============================================================
    5. QUYỀN RIÊNG TƯ & HỒ SƠ NGƯỜI THÂN [S]
    ============================================================ */
+/** Render mục Quyền riêng tư, quản lý hồ sơ người thân và khai báo thẻ BHYT. */
 function renderPrivacySection() {
     const body = document.getElementById('profileSectionBody_privacy');
     if (!body) return;
@@ -1135,6 +1156,7 @@ function renderPrivacySection() {
 
     refreshIcons(body);
 
+    // Xử lý submit form thêm hồ sơ người thân qua POST /api/patients/me/relations
     document.getElementById('addRelationForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (state.savingRelation) return;
@@ -1164,6 +1186,7 @@ function renderPrivacySection() {
         }
     });
 
+    // Gỡ liên kết hồ sơ người thân qua DELETE /api/patients/me/relations/:id
     body.querySelectorAll('[data-delete-relation]').forEach((btn) => {
         btn.addEventListener('click', async () => {
             const relId = Number(btn.dataset.deleteRelation);
@@ -1187,6 +1210,7 @@ function renderPrivacySection() {
     });
 }
 
+// Tự động khởi chạy trang Hồ sơ cá nhân khi DOM sẵn sàng
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', initProfilePage);
 }

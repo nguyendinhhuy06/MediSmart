@@ -68,6 +68,9 @@ export async function initPatientShell({ activePage = '' } = {}) {
     return true;
 }
 
+/**
+ * Cập nhật tên và ảnh đại diện (hoặc chữ viết tắt) của bệnh nhân lên thanh Header dùng chung
+ */
 export function renderPatientHeaderUser() {
     const user = getUserDisplay();
 
@@ -84,6 +87,9 @@ export function renderPatientHeaderUser() {
     });
 }
 
+/**
+ * Đánh dấu mục điều hướng đang kích hoạt trên cả Sidebar Desktop và thanh Bottom Nav Mobile
+ */
 function markActiveNavigation(activePage) {
     if (!activePage) return;
 
@@ -108,6 +114,9 @@ function markActiveNavigation(activePage) {
     });
 }
 
+/**
+ * Chèn nút "Gửi yêu cầu SOS" vào thanh SOS cố định nếu trang chưa có sẵn
+ */
 function ensurePortalSosFormButton() {
     const actions = document.querySelector('.portal-sos-bar__actions');
     if (!actions || document.getElementById('portalSosFormBtn')) return;
@@ -120,6 +129,9 @@ function ensurePortalSosFormButton() {
     actions.appendChild(btn);
 }
 
+/**
+ * Chèn nút mở nhanh Trợ lý AI trên Header đối với giao diện mobile
+ */
 function ensureMobileAiHeaderButton() {
     if (document.getElementById('btnQuickAi') || document.getElementById('mobileAiHeaderBtn')) return;
     const headerRight = document.querySelector('.patient-header__right');
@@ -138,6 +150,9 @@ function ensureMobileAiHeaderButton() {
     headerRight.insertBefore(btn, headerRight.firstChild);
 }
 
+/**
+ * Tạo nút chuông thông báo và dropdown danh sách thông báo trên Header nếu chưa tồn tại
+ */
 function ensureNotificationBell() {
     const headerRight = document.querySelector('.patient-header__right');
     if (!headerRight || document.getElementById('patientNotifBtn')) return;
@@ -163,6 +178,9 @@ function ensureNotificationBell() {
     refreshIcons(notifWrapper);
 }
 
+/**
+ * Gọi API GET /api/notifications để cập nhật số lượng thông báo chưa đọc và danh sách thông báo
+ */
 export async function refreshPortalNotifications() {
     const listContainer = document.getElementById('patientNotificationItems');
     const badgeEl = document.getElementById('patientNotifBadge') || document.querySelector('.header-notification .badge-count');
@@ -239,6 +257,9 @@ export async function refreshPortalNotifications() {
     }
 }
 
+/**
+ * Gắn sự kiện mở dropdown thông báo/tài khoản, đánh dấu đã đọc, đăng xuất và mở Trợ lý AI
+ */
 function bindCommonEvents() {
     const notifBtn = document.getElementById('patientNotifBtn');
     const notifMenu = document.getElementById('patientNotifMenu');
@@ -308,6 +329,9 @@ function bindCommonEvents() {
     }
 }
 
+/**
+ * Kiểm tra thời điểm hiện tại (theo giờ Việt Nam) có nằm trong khung giờ trực SOS của phòng khám hay không
+ */
 export function isWithinSosHours(settings = {}, now = new Date()) {
     const parseMin = (hhmm) => {
         const [h, m] = String(hhmm || '').split(':').map(Number);
@@ -375,6 +399,9 @@ export function isWithinSosHours(settings = {}, now = new Date()) {
     return curMin >= startMin || curMin < endMin;
 }
 
+/**
+ * Tải cấu hình phòng khám (hotline, giờ trực SOS, thông tin footer) từ GET /api/clinic-settings
+ */
 async function loadClinicSettings() {
     try {
         const res = await api.get('/clinic-settings');

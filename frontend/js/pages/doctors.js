@@ -38,6 +38,9 @@ const state = {
     table: null
 };
 
+/**
+ * Lấy 2 chữ cái viết tắt tên bác sĩ (bỏ qua học hàm/học vị) để hiển thị avatar
+ */
 function getDoctorInitials(name = '') {
     const cleaned = String(name)
         .replace(/^(PGS\.TS|TS\.BS|ThS\.BS|BS\.CKII|BS\.CKI|BS\.)\s*/i, '')
@@ -49,6 +52,9 @@ function getDoctorInitials(name = '') {
     return (cleaned.slice(0, 2) || 'BS').toUpperCase();
 }
 
+/**
+ * Lấy ngày hiện tại YYYY-MM-DD theo múi giờ Việt Nam
+ */
 function getTodayIso() {
     return new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Ho_Chi_Minh',
@@ -58,6 +64,9 @@ function getTodayIso() {
     }).format(new Date());
 }
 
+/**
+ * Chuẩn hóa bản ghi bác sĩ từ Backend thành cấu trúc hiển thị cho bảng DataTable
+ */
 function mapDoctorRow(d) {
     return {
         ...d,
@@ -69,6 +78,9 @@ function mapDoctorRow(d) {
     };
 }
 
+/**
+ * Khởi tạo trang Quản lý Bác sĩ & Lịch làm việc: kiểm tra quyền admin, dựng bảng và tải dữ liệu
+ */
 export async function initDoctorsPage() {
     if (!(await initAdminShell({ activePage: 'doctors' }))) return;
 
@@ -181,6 +193,9 @@ export async function initDoctorsPage() {
     await loadDoctors();
 }
 
+/**
+ * Tải danh sách chuyên khoa và danh sách tài khoản bác sĩ làm dữ liệu tham chiếu cho bộ lọc & form
+ */
 async function loadInitialRefs() {
     try {
         const [specRes, usersRes] = await Promise.all([
@@ -195,6 +210,9 @@ async function loadInitialRefs() {
     }
 }
 
+/**
+ * Gọi API GET /api/doctors?includeInactive=1 để nạp toàn bộ danh sách bác sĩ vào bảng
+ */
 async function loadDoctors() {
     state.table?.setLoading(true);
     try {
@@ -210,6 +228,9 @@ async function loadDoctors() {
     }
 }
 
+/**
+ * Mở FormDrawer thêm mới hồ sơ bác sĩ hoặc cập nhật thông tin bác sĩ hiện có
+ */
 function openDoctorFormDrawer(doc) {
     const isEdit = Boolean(doc);
     const specOptions = state.specialties.map(s => ({ value: String(s.id), label: s.name }));
@@ -345,6 +366,9 @@ function openDoctorFormDrawer(doc) {
     });
 }
 
+/**
+ * Kiểm tra các lịch hẹn bị ảnh hưởng khi bác sĩ ngừng hoạt động và mở modal thông báo nếu có
+ */
 async function checkAndShowAffectedModal(doctorId, reason) {
     try {
         const res = await api.get(`/doctors/${doctorId}/affected-appointments`);
@@ -356,6 +380,9 @@ async function checkAndShowAffectedModal(doctorId, reason) {
     } catch (e) {}
 }
 
+/**
+ * Chuyển danh sách ca làm việc theo thứ từ Backend thành bản đồ cờ sáng/chiều cho 7 ngày trong tuần
+ */
 function buildWeekdayFlagsFromSchedules(schedules = []) {
     const map = {};
     WEEKDAYS.forEach(wd => {
@@ -372,6 +399,9 @@ function buildWeekdayFlagsFromSchedules(schedules = []) {
     return map;
 }
 
+/**
+ * Mở modal chi tiết bác sĩ gồm tab Thông tin chung và tab Lịch làm việc, xem trước slot, ngày nghỉ phép
+ */
 async function openDoctorDetailModal(doc, initialTab = 'schedule', preloadedAffected = null, defaultReason = '') {
     document.getElementById('doctorDetailModalBackdrop')?.remove();
     document.getElementById('doctorDetailModal')?.remove();

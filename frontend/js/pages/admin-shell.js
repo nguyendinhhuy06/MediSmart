@@ -13,8 +13,12 @@ import { bindHeaderUserDropdown } from '../components/header.js';
 import { confirmDialog } from '../components/modal.js';
 import { escapeHtml } from '../utils/helpers.js';
 
+// Cờ đánh dấu tránh khởi tạo lặp lại shell Admin khi gọi nhiều lần
 let adminShellInitialized = false;
 
+/**
+ * Hiển thị tên, vai trò và ảnh đại diện (hoặc chữ cái viết tắt) của quản trị viên lên Header
+ */
 export function renderAdminHeaderUser() {
     const user = getUserDisplay();
     document.querySelectorAll('.user-name-display').forEach((el) => {
@@ -33,6 +37,9 @@ export function renderAdminHeaderUser() {
     });
 }
 
+/**
+ * Đánh dấu mục menu đang hoạt động trên thanh điều hướng Sidebar dựa vào mã trang
+ */
 function markActiveAdminNav(activePage) {
     if (!activePage) return;
     document.querySelectorAll('#sidebarNav .nav-item[data-page]').forEach((link) => {
@@ -46,6 +53,12 @@ function markActiveAdminNav(activePage) {
     });
 }
 
+/**
+ * Khởi tạo khung giao diện dùng chung cho toàn bộ trang thuộc khu vực Admin
+ * @param {Object} options
+ * @param {string} [options.activePage=''] - Mã trang hiện tại để highlight trên sidebar
+ * @returns {Promise<boolean>} true nếu hợp lệ quyền admin, false nếu bị chặn
+ */
 export async function initAdminShell({ activePage = '' } = {}) {
     if (!(await requireAuth(['admin']))) {
         return false;
@@ -70,12 +83,14 @@ export async function initAdminShell({ activePage = '' } = {}) {
     });
     markActiveAdminNav(activePage);
 
+    // Bật class is-ready sau 2 frame đầu để tránh hiệu ứng chuyển động giật khi vừa tải trang
     requestAnimationFrame(() => {
         requestAnimationFrame(() => {
             document.documentElement.classList.add('is-ready');
         });
     });
 
+    // Gắn hộp thoại xác nhận đăng xuất cho các nút logout trên Header
     document.querySelectorAll('.btn-admin-logout:not(#sidebarLogoutBtn)').forEach((btn) => {
         btn.addEventListener('click', async (e) => {
             e.preventDefault();

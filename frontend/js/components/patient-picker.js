@@ -6,6 +6,13 @@
 import { api } from '../api.js';
 import { debounce, escapeHtml } from '../utils/helpers.js';
 
+/**
+ * Lọc danh sách bệnh nhân theo mã bệnh nhân, họ tên hoặc số điện thoại.
+ * Nếu từ khóa rỗng, trả về tối đa 8 bệnh nhân đầu tiên; ngược lại trả tối đa 10 kết quả khớp.
+ * @param {Array<Object>} [patients=[]] - Danh sách bệnh nhân nguồn.
+ * @param {string} [query=''] - Từ khóa tìm kiếm.
+ * @returns {Array<Object>} Danh sách bệnh nhân phù hợp.
+ */
 export function filterPatientsList(patients = [], query = '') {
     const q = String(query || '').trim().toLowerCase();
     if (!q) return patients.slice(0, 8);
@@ -17,7 +24,19 @@ export function filterPatientsList(patients = [], query = '') {
     }).slice(0, 10);
 }
 
+/**
+ * Component tìm kiếm và chọn nhanh bệnh nhân theo mã BN, số điện thoại hoặc họ tên.
+ * Hiển thị badge "Có dị ứng" ngay trên kết quả tìm kiếm nếu bệnh nhân có tiền sử dị ứng.
+ */
 export class PatientPicker {
+    /**
+     * Khởi tạo PatientPicker và bắt đầu tải danh sách bệnh nhân nếu có container.
+     * @param {Object} [options={}] - Cấu hình component.
+     * @param {HTMLElement|string} options.container - Phần tử chứa hoặc CSS selector.
+     * @param {string} [options.id] - Tiền tố ID dùng cho các phần tử DOM nội bộ.
+     * @param {string} [options.label='Tìm bệnh nhân (Mã / SĐT / Tên)'] - Nhãn ô tìm kiếm.
+     * @param {Function|null} [options.onSelect=null] - Callback `(patient) => void` khi chọn một bệnh nhân.
+     */
     constructor({ container, id = `patientPicker_${Date.now()}`, label = 'Tìm bệnh nhân (Mã / SĐT / Tên)', onSelect = null } = {}) {
         this.container = typeof container === 'string' ? document.querySelector(container) : container;
         this.id = id;
@@ -27,6 +46,10 @@ export class PatientPicker {
         if (this.container) this.init();
     }
 
+    /**
+     * Render khung tìm kiếm, gọi API `/patients` lấy danh sách bệnh nhân và hiển thị kết quả ban đầu.
+     * @returns {Promise<void>}
+     */
     async init() {
         this.renderShell();
         try {
@@ -38,6 +61,9 @@ export class PatientPicker {
         this.renderResults('');
     }
 
+    /**
+     * Render cấu trúc DOM của ô tìm kiếm bệnh nhân và gắn sự kiện input có debounce 200ms.
+     */
     renderShell() {
         this.container.innerHTML = `
             <div class="patient-picker">
@@ -51,6 +77,10 @@ export class PatientPicker {
         input?.addEventListener('input', (e) => debounced(e.target.value));
     }
 
+    /**
+     * Render danh sách kết quả bệnh nhân khớp với từ khóa tìm kiếm và gắn sự kiện chọn từng mục.
+     * @param {string} query - Từ khóa tìm kiếm hiện tại.
+     */
     renderResults(query) {
         const listEl = document.getElementById(`${this.id}_results`);
         if (!listEl) return;

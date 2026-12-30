@@ -10,9 +10,13 @@ import {
 /**
  * Admin xem danh sách tài khoản (GET /api/users)
  * Query hỗ trợ: ?role=doctor&isActive=true&q=nguyen
+ * @param {import('express').Request} req - Request chứa các query lọc role, isActive, q
+ * @param {import('express').Response} res - Response trả về danh sách tài khoản
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi
  */
 export const listUsers = async (req, res, next) => {
     try {
+        // Chuẩn hóa và kiểm tra tham số lọc theo vai trò (role)
         let role = null;
         if (req.query.role !== undefined && req.query.role !== '') {
             const rawRole = String(req.query.role).trim().toLowerCase();
@@ -53,7 +57,10 @@ export const listUsers = async (req, res, next) => {
 };
 
 /**
- * Admin xem chi tiết một tài khoản (GET /api/users/:id)
+ * Admin xem chi tiết một tài khoản theo ID (GET /api/users/:id)
+ * @param {import('express').Request} req - Request chứa params.id là mã tài khoản
+ * @param {import('express').Response} res - Response trả về chi tiết tài khoản
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi
  */
 export const getUserDetailById = async (req, res, next) => {
     try {
@@ -77,6 +84,10 @@ export const getUserDetailById = async (req, res, next) => {
 
 /**
  * Admin tạo mới tài khoản nhân viên hoặc bệnh nhân (POST /api/users)
+ * Nếu không truyền mật khẩu sẽ tự sinh mật khẩu tạm 1 lần và trả về trong tempPassword
+ * @param {import('express').Request} req - Request chứa dữ liệu tạo tài khoản trong body
+ * @param {import('express').Response} res - Response trả về HTTP 201 cùng tài khoản vừa tạo
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi
  */
 export const createUser = async (req, res, next) => {
     try {
@@ -107,6 +118,9 @@ export const createUser = async (req, res, next) => {
 
 /**
  * Admin cập nhật thông tin tài khoản (PATCH /api/users/:id)
+ * @param {import('express').Request} req - Request chứa params.id và các trường cập nhật
+ * @param {import('express').Response} res - Response trả về thông tin tài khoản sau cập nhật
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi
  */
 export const updateUser = async (req, res, next) => {
     try {
@@ -144,6 +158,9 @@ export const updateUser = async (req, res, next) => {
 
 /**
  * Admin khóa hoặc mở khóa tài khoản (PATCH /api/users/:id/status)
+ * @param {import('express').Request} req - Request chứa params.id, body.isActive và tùy chọn body.reason
+ * @param {import('express').Response} res - Response trả về trạng thái tài khoản mới
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi
  */
 export const updateUserStatus = async (req, res, next) => {
     try {
@@ -184,6 +201,9 @@ export const updateUserStatus = async (req, res, next) => {
 
 /**
  * Admin đặt lại mật khẩu tạm 1 lần cho tài khoản (POST /api/users/:id/reset-password)
+ * @param {import('express').Request} req - Request chứa params.id là mã tài khoản
+ * @param {import('express').Response} res - Response trả về user và tempPassword vừa sinh
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi
  */
 export const resetUserPassword = async (req, res, next) => {
     try {
@@ -213,6 +233,9 @@ export const resetUserPassword = async (req, res, next) => {
 
 /**
  * Admin xóa mềm tài khoản chưa phát sinh hoạt động (DELETE /api/users/:id)
+ * @param {import('express').Request} req - Request chứa params.id là mã tài khoản cần xóa
+ * @param {import('express').Response} res - Response xác nhận xóa thành công
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi
  */
 export const deleteUser = async (req, res, next) => {
     try {

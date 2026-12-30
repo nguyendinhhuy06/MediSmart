@@ -1,7 +1,10 @@
 import pool from '../../config/database.js';
 
 /**
- * Tạo yêu cầu cấp cứu SOS mới trong bảng emergency_requests (tính due_at trực tiếp bằng NOW() của MySQL)
+ * Tạo yêu cầu cấp cứu SOS mới trong bảng `emergency_requests` (tính `due_at` trực tiếp bằng `NOW()` của MySQL).
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - Thông tin yêu cầu SOS và thời hạn phản hồi `responseMinutes`.
+ * @returns {Promise<number>} ID yêu cầu SOS vừa tạo.
  */
 export const createRequest = async (
     executor,
@@ -26,7 +29,9 @@ export const createRequest = async (
 };
 
 /**
- * Ghi nhật ký chuyển trạng thái SOS vào bảng bất biến emergency_status_logs
+ * Ghi nhật ký chuyển trạng thái SOS vào bảng bất biến `emergency_status_logs`.
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - `requestId`, `oldStatus`, `newStatus`, `changedBy`, `note`.
  */
 export const createStatusLog = async (
     executor,
@@ -41,7 +46,9 @@ export const createStatusLog = async (
 };
 
 /**
- * Lấy danh sách user_id nhân viên trực SOS đang hoạt động (receptionist, doctor, admin) để gửi thông báo khẩn
+ * Lấy danh sách `user_id` nhân viên trực SOS đang hoạt động (`receptionist`, `doctor`, `admin`) từ `users` và `roles` để gửi thông báo khẩn.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<number>>} Danh sách ID người dùng nhân viên trực.
  */
 export const listActiveDutyStaffUserIds = async (executor = pool) => {
     const [rows] = await executor.execute(
@@ -56,7 +63,10 @@ export const listActiveDutyStaffUserIds = async (executor = pool) => {
 };
 
 /**
- * Kiểm tra nhân viên được phân công xử lý SOS có tồn tại, đang hoạt động và thuộc vai trò hợp lệ không
+ * Kiểm tra nhân viên được phân công xử lý SOS trong `users` + `roles` có tồn tại, đang hoạt động và thuộc vai trò hợp lệ không.
+ * @param {number|string} userId - ID nhân viên được phân công.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object|null>} Thông tin nhân viên hợp lệ hoặc null.
  */
 export const findActiveDutyStaffById = async (userId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -74,7 +84,10 @@ export const findActiveDutyStaffById = async (userId, executor = pool) => {
 };
 
 /**
- * Lấy họ tên người dùng theo user_id (dùng điền mặc định contact_name khi người dùng đã đăng nhập gửi SOS)
+ * Lấy họ tên người dùng theo `user_id` từ bảng `users` (dùng điền mặc định `contact_name` khi người dùng đã đăng nhập gửi SOS).
+ * @param {number|string} userId - ID người dùng.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<string|null>} Họ tên người dùng hoặc null.
  */
 export const findUserFullNameById = async (userId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -85,7 +98,10 @@ export const findUserFullNameById = async (userId, executor = pool) => {
 };
 
 /**
- * Lấy và khóa dòng yêu cầu SOS theo ID (FOR UPDATE) trong transaction
+ * Lấy và khóa dòng yêu cầu SOS theo ID (`FOR UPDATE`) trong bảng `emergency_requests` khi chạy transaction.
+ * @param {number|string} requestId - ID yêu cầu SOS.
+ * @param {object} executor - Kết nối transaction.
+ * @returns {Promise<object|null>} Bản ghi yêu cầu SOS hoặc null.
  */
 export const findRequestByIdForUpdate = async (requestId, executor) => {
     const [rows] = await executor.execute(
@@ -109,7 +125,10 @@ export const findRequestByIdForUpdate = async (requestId, executor) => {
 };
 
 /**
- * Cập nhật trạng thái, nhân viên phụ trách và closed_at (khi đóng ca) của yêu cầu SOS
+ * Cập nhật trạng thái, nhân viên phụ trách và `closed_at` (khi đóng ca) của yêu cầu SOS trong bảng `emergency_requests`.
+ * @param {number|string} requestId - ID yêu cầu SOS.
+ * @param {object} payload - `{ status, assignedTo }`.
+ * @param {object} executor - Kết nối transaction.
  */
 export const updateRequestStatusAndAssignee = async (
     requestId,
@@ -137,7 +156,10 @@ export const updateRequestStatusAndAssignee = async (
 };
 
 /**
- * Tra cứu danh sách yêu cầu SOS theo bộ lọc (ưu tiên ca chưa đóng và ca quá hạn lên đầu)
+ * Tra cứu danh sách yêu cầu SOS từ `emergency_requests` kết hợp `users` theo bộ lọc (ưu tiên ca chưa đóng và ca quá hạn lên đầu).
+ * @param {object} [filters={}] - Bộ lọc `userId`, `status`, `assignedTo`, `overdueOnly`, `from`, `to`, `q`, `limit`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách yêu cầu SOS kèm cờ `is_overdue`.
  */
 export const listRequests = async (
     {
@@ -227,7 +249,10 @@ export const listRequests = async (
 };
 
 /**
- * Lấy chi tiết 1 yêu cầu SOS theo ID
+ * Lấy chi tiết 1 yêu cầu SOS theo ID từ `emergency_requests` kết hợp `users`.
+ * @param {number|string} requestId - ID yêu cầu SOS.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object|null>} Chi tiết yêu cầu SOS hoặc null.
  */
 export const findRequestDetailById = async (requestId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -259,7 +284,10 @@ export const findRequestDetailById = async (requestId, executor = pool) => {
 };
 
 /**
- * Lấy lịch sử chuyển trạng thái của 1 yêu cầu SOS
+ * Lấy lịch sử chuyển trạng thái của 1 yêu cầu SOS từ `emergency_status_logs` kết hợp `users`.
+ * @param {number|string} requestId - ID yêu cầu SOS.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách nhật ký thay đổi trạng thái theo thứ tự thời gian tăng dần.
  */
 export const listStatusLogsByRequestId = async (requestId, executor = pool) => {
     const [rows] = await executor.execute(

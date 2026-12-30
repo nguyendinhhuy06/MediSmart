@@ -1,3 +1,6 @@
+/**
+ * Controller xử lý các request HTTP cho module Bệnh nhân (cổng bệnh nhân /me và quản lý hồ sơ tại quầy).
+ */
 import * as patientServices from './patientServices.js';
 import * as insuranceCardServices from './insuranceCardServices.js';
 import {
@@ -471,6 +474,7 @@ export const createMyAppointment = async (req, res, next) => {
  */
 export const listPatientsForStaff = async (req, res, next) => {
     try {
+        // Chuẩn hóa bộ lọc tìm kiếm theo từ khóa, SĐT và giới hạn số bản ghi
         const q =
             typeof req.query.q === 'string' && req.query.q.trim()
                 ? req.query.q.trim()
@@ -524,6 +528,7 @@ export const getPatientDetailForStaff = async (req, res, next) => {
  */
 export const checkPatientDuplicates = async (req, res, next) => {
     try {
+        // Chuẩn hóa họ tên, ngày sinh và SĐT để đối chiếu hồ sơ nghi trùng
         const fullName =
             typeof req.query.fullName === 'string' && req.query.fullName.trim()
                 ? req.query.fullName.trim()
@@ -797,6 +802,7 @@ export const provisionPatientAccountForStaff = async (req, res, next) => {
             req.ip
         );
 
+        // Chống lưu cache trên trình duyệt/proxy vì phản hồi có thể chứa mật khẩu tạm thời hiển thị 1 lần
         res.set('Cache-Control', 'no-store');
         res.set('Pragma', 'no-cache');
 

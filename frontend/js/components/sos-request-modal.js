@@ -8,8 +8,16 @@ import { api } from '../api.js';
 import { getUser } from '../auth.js';
 import { escapeHtml } from '../utils/helpers.js';
 
+/** Cờ chống gửi trùng yêu cầu SOS khi người dùng bấm liên tiếp. */
 let isSubmittingSos = false;
 
+/**
+ * Mở modal gửi yêu cầu hỗ trợ khẩn cấp (SOS) tới phòng khám.
+ * Tự động điền sẵn họ tên/SĐT nếu người dùng đã đăng nhập, luôn hiển thị nút gọi 115,
+ * kiểm tra SĐT hợp lệ và gửi POST `/emergency-requests`.
+ * @param {Object} [options={}] - Tùy chọn mở modal.
+ * @param {HTMLElement|null} [options.triggerEl=null] - Phần tử kích hoạt để khôi phục focus khi đóng modal.
+ */
 export function openSosRequestModal({ triggerEl = null } = {}) {
     document.getElementById('msSosReqBackdrop')?.remove();
     const user = getUser();
@@ -72,6 +80,7 @@ export function openSosRequestModal({ triggerEl = null } = {}) {
 
     document.body.appendChild(backdrop);
 
+    // Dọn dẹp modal và khôi phục focus khi đóng qua nút đóng, backdrop hoặc phím Escape
     const close = () => {
         backdrop.remove();
         document.removeEventListener('keydown', onKey);
@@ -91,6 +100,7 @@ export function openSosRequestModal({ triggerEl = null } = {}) {
     const errEl = backdrop.querySelector('#msSosErr');
     const submitBtn = backdrop.querySelector('#msSosSubmitBtn');
 
+    // Kiểm tra SĐT Việt Nam hợp lệ và gửi yêu cầu SOS kèm khóa chống gửi 2 lần
     form?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (isSubmittingSos) return;

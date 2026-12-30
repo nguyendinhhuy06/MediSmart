@@ -4,6 +4,7 @@
  * và kiểm tra khoảng giá trị sinh tồn hợp lý.
  */
 
+/** Danh mục mã bệnh ICD-10 rút gọn thường gặp tại phòng khám đa khoa. */
 export const ICD10_SHORT_LIST = [
     { code: 'J06.9', name: 'Nhiễm khuẩn đường hô hấp trên cấp, không đặc hiệu' },
     { code: 'J00', name: 'Viêm mũi họng cấp (cảm thường)' },
@@ -47,6 +48,12 @@ export const ICD10_SHORT_LIST = [
     { code: 'K05.1', name: 'Viêm lợi mạn tính' }
 ];
 
+/**
+ * Tìm kiếm mã bệnh ICD-10 trong danh mục rút gọn theo mã hoặc tên bệnh.
+ * Trả về 15 mục đầu nếu từ khóa rỗng, tối đa 20 mục khi có từ khóa.
+ * @param {string} [query=''] - Từ khóa tìm kiếm mã hoặc tên bệnh.
+ * @returns {Array<{code: string, name: string}>} Danh sách mã ICD-10 phù hợp.
+ */
 export function searchIcd10(query = '') {
     const q = String(query || '').trim().toLowerCase();
     if (!q) return ICD10_SHORT_LIST.slice(0, 15);
@@ -55,6 +62,7 @@ export function searchIcd10(query = '') {
     ).slice(0, 20);
 }
 
+/** Bảng từ khóa ánh xạ tên thuốc/biệt dược sang nhóm dược lý để hỗ trợ kiểm tra dị ứng. */
 const DRUG_CLASS_ALIASES = {
     penicillin: ['penicillin', 'amoxicillin', 'ampicillin', 'augmentin', 'beta-lactam', 'betalactam', 'kháng sinh nhóm penicillin'],
     cephalosporin: ['cephalosporin', 'cefuroxime', 'cefixime', 'cephalexin'],
@@ -68,6 +76,11 @@ const DRUG_CLASS_ALIASES = {
     corticoid: ['prednisolone', 'methylprednisolone', 'corticoid', 'steroid']
 };
 
+/**
+ * Suy luận hoạt chất chính và nhóm dược lý từ thông tin thuốc (tên thuốc, tên gốc, hoạt chất).
+ * @param {Object} [med={}] - Thông tin thuốc.
+ * @returns {{ingredient: string, drugClass: string}} Hoạt chất và nhóm thuốc viết thường.
+ */
 export function inferMedicineClinicalMeta(med = {}) {
     const rawName = `${med.name || ''} ${med.genericName || ''} ${med.activeIngredient || ''}`.toLowerCase();
     let ingredient = med.activeIngredient || med.genericName || '';
@@ -91,9 +104,15 @@ export function inferMedicineClinicalMeta(med = {}) {
 }
 
 /**
- * Kiểm tra an toàn đơn thuốc:
+ * Kiểm tra an toàn đơn thuốc trước khi bác sĩ kê hoặc dược sĩ cấp phát:
  * - Trùng dị ứng đã khai báo (theo hoạt chất / nhóm thuốc)
  * - Trùng hoạt chất giữa các thuốc trong cùng đơn
+ * - Thuốc ngừng kinh doanh hoặc không có trong danh mục kho
+ * @param {Object} [options={}] - Dữ liệu kiểm tra an toàn đơn thuốc.
+ * @param {Array<Object>} [options.medicines=[]] - Danh sách thuốc trong đơn.
+ * @param {Array<string|{name?: string}>} [options.allergies=[]] - Tiền sử dị ứng của bệnh nhân.
+ * @param {Array<Object>} [options.drugCatalog=[]] - Danh mục thuốc hiện hành của phòng khám.
+ * @returns {{hasWarnings: boolean, allergyMatches: Array, duplicateIngredients: Array, discontinuedMedicines: Array, missingFromCatalog: Array}}
  */
 export function checkPrescriptionSafety({ medicines = [], allergies = [], drugCatalog = [] } = {}) {
     const allergyTexts = (Array.isArray(allergies) ? allergies : [])
@@ -165,7 +184,9 @@ export function checkPrescriptionSafety({ medicines = [], allergies = [], drugCa
 }
 
 /**
- * Kiểm tra khoảng giá trị sinh tồn hợp lý (chỉ cảnh báo, không chặn cứng)
+ * Kiểm tra khoảng giá trị sinh tồn hợp lý (chỉ cảnh báo lâm sàng, không chặn cứng lưu hồ sơ).
+ * @param {Object} [v={}] - Các chỉ số sinh tồn (`pulse`, `systolic`, `diastolic`, `temperature`, `spO2`, `weight`, `height`).
+ * @returns {Array<string>} Danh sách thông báo cảnh báo các chỉ số nằm ngoài ngưỡng thông thường.
  */
 export function checkVitalSignsWarnings(v = {}) {
     const warnings = [];

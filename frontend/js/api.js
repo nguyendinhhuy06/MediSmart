@@ -9,6 +9,7 @@
  * - Lỗi mạng (statusCode = 0) hoặc 5xx không xóa phiên, trả lỗi rõ ràng cho giao diện.
  */
 
+/** Địa chỉ gốc REST API Backend (tự suy diễn từ origin hiện tại khi chạy HTTP/HTTPS) */
 export const API_BASE_URL =
     typeof window !== 'undefined' && window.location && /^https?:/.test(window.location.origin)
         ? `${window.location.origin}/api`
@@ -16,6 +17,7 @@ export const API_BASE_URL =
 
 /**
  * Lấy Bearer Token lưu trong LocalStorage
+ * @returns {string|null} Chuỗi JWT hoặc null nếu chưa đăng nhập / chạy ngoài trình duyệt
  */
 export function getAuthToken() {
     return typeof localStorage !== 'undefined' ? localStorage.getItem('medismart_token') : null;
@@ -23,8 +25,10 @@ export function getAuthToken() {
 
 /**
  * Gửi HTTP Request tới Backend Express REST API
+ * Tự động gắn JSON header, Bearer Token, chuẩn hóa lỗi mạng/401/403/5xx
  * @param {string} endpoint - Ví dụ: '/dashboard/overview', '/appointments?limit=20'
  * @param {Object} options - Các options chuẩn của Fetch API
+ * @returns {Promise<Object>} Payload JSON trả về từ máy chủ
  */
 export async function request(endpoint, options = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
@@ -51,6 +55,7 @@ export async function request(endpoint, options = {}) {
         headers
     };
 
+    // Tự động stringify body nếu truyền vào là object
     if (config.body && typeof config.body === 'object') {
         config.body = JSON.stringify(config.body);
     }
@@ -67,12 +72,14 @@ export async function request(endpoint, options = {}) {
         throw err;
     }
 
+    // HTTP 204 No Content không có body JSON
     if (response.status === 204) {
         return { success: true };
     }
 
     const payload = await response.json().catch(() => ({}));
 
+    // Xử lý 401: xóa phiên và chuyển về trang đăng nhập (trừ các endpoint xác thực)
     if (response.status === 401) {
         if (!skip401SessionClear && typeof localStorage !== 'undefined') {
             console.warn('[API] Phiên đăng nhập hết hạn hoặc không hợp lệ (401).');
@@ -115,6 +122,9 @@ export async function request(endpoint, options = {}) {
     return payload;
 }
 
+/**
+ * Tập phương thức gọi API rút gọn (GET, POST, PUT, PATCH, DELETE) dùng chung toàn Frontend
+ */
 export const api = {
     get: (endpoint) => request(endpoint, { method: 'GET' }),
     post: (endpoint, body) => request(endpoint, { method: 'POST', body }),
@@ -124,6 +134,7 @@ export const api = {
     request
 };
 
+// Gắn API client vào global namespace window.MediSmart để tương thích với các script không dùng ESM import
 if (typeof window !== 'undefined') {
     window.MediSmart = window.MediSmart || {};
     window.MediSmart.API = api;

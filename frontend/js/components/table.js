@@ -44,6 +44,10 @@ MediSmart.Components.DataTable = (function () {
         };
 
         // ── Render ──────────────────────────────────────────
+        /**
+         * Render lại toàn bộ HTML của bảng: thanh tìm kiếm, bảng dữ liệu,
+         * nút thao tác theo dòng, phân trang và gắn lại các trình lắng nghe sự kiện.
+         */
         function render() {
             const start = (state.currentPage - 1) * state.pageSize;
             const end   = start + state.pageSize;
@@ -151,6 +155,10 @@ MediSmart.Components.DataTable = (function () {
         }
 
         // ── Info text ───────────────────────────────────────
+        /**
+         * Tạo chuỗi mô tả số lượng bản ghi đang hiển thị trên trang hiện tại.
+         * @returns {string} Chuỗi thông tin phân trang.
+         */
         function getInfoText() {
             const total = state.filteredData.length;
             if (total === 0) return '';
@@ -160,6 +168,11 @@ MediSmart.Components.DataTable = (function () {
         }
 
         // ── Pagination HTML ─────────────────────────────────
+        /**
+         * Tạo HTML thanh phân trang với tối đa 5 nút số trang hiển thị xung quanh trang hiện tại.
+         * @param {number} totalPages - Tổng số trang.
+         * @returns {string} Chuỗi HTML thanh phân trang.
+         */
         function renderPagination(totalPages) {
             let html = '<div class="table-pagination">';
             html += `<button class="btn-page btn-prev" ${state.currentPage === 1 ? 'disabled' : ''}>
@@ -197,6 +210,9 @@ MediSmart.Components.DataTable = (function () {
         }
 
         // ── Bind Events ─────────────────────────────────────
+        /**
+         * Gắn các sự kiện tìm kiếm, sắp xếp cột, click dòng, nút thao tác và chuyển trang.
+         */
         function bindEvents() {
             // Tìm kiếm
             const searchInput = container.querySelector('.table-search-input');
@@ -255,6 +271,10 @@ MediSmart.Components.DataTable = (function () {
         }
 
         // ── Search ──────────────────────────────────────────
+        /**
+         * Lọc dữ liệu bảng theo từ khóa tìm kiếm trên các cột đã khai báo và reset về trang 1.
+         * @param {string} term - Từ khóa tìm kiếm.
+         */
         function search(term) {
             state.searchTerm  = term;
             state.currentPage = 1;
@@ -280,6 +300,11 @@ MediSmart.Components.DataTable = (function () {
         }
 
         // ── Sort ────────────────────────────────────────────
+        /**
+         * Sắp xếp tập dữ liệu đã lọc theo cột và chiều (`asc` / `desc`) rồi render lại bảng.
+         * @param {string} columnKey - Tên thuộc tính cột cần sắp xếp.
+         * @param {'asc'|'desc'} direction - Chiều sắp xếp.
+         */
         function sort(columnKey, direction) {
             state.sortColumn    = columnKey;
             state.sortDirection = direction;
@@ -308,6 +333,10 @@ MediSmart.Components.DataTable = (function () {
         }
 
         // ── Go to page ──────────────────────────────────────
+        /**
+         * Chuyển tới trang chỉ định nếu nằm trong phạm vi hợp lệ và render lại bảng.
+         * @param {number} page - Số trang đích (1-indexed).
+         */
         function goToPage(page) {
             const totalPages = Math.ceil(state.filteredData.length / state.pageSize) || 1;
             if (page < 1 || page > totalPages) return;
@@ -316,6 +345,10 @@ MediSmart.Components.DataTable = (function () {
         }
 
         // ── Refresh ─────────────────────────────────────────
+        /**
+         * Cập nhật dữ liệu mới cho bảng và đặt lại bộ lọc, tìm kiếm, sắp xếp về trạng thái ban đầu.
+         * @param {Array<Object>} [newData] - Mảng dữ liệu mới (nếu bỏ qua sẽ dùng lại `originalData`).
+         */
         function refresh(newData) {
             state.originalData = newData || state.originalData;
             state.filteredData = [...state.originalData];

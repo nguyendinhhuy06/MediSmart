@@ -37,10 +37,16 @@ const filterState = {
     status: 'all'
 };
 
+/**
+ * Định dạng mã đơn thuốc dạng DT-0001
+ */
 function formatRxCode(id) {
     return `DT-${String(id).padStart(4, '0')}`;
 }
 
+/**
+ * Định dạng mốc thời gian ISO sang dd/mm/yyyy HH:mm theo múi giờ Việt Nam
+ */
 function formatVnDateTime(isoStr) {
     if (!isoStr) return '—';
     try {
@@ -58,6 +64,9 @@ function formatVnDateTime(isoStr) {
     }
 }
 
+/**
+ * Đóng drawer cấp phát thuốc và trả focus về nút kích hoạt trước đó
+ */
 function closeDrawer() {
     document.getElementById('dispDrawerBackdrop')?.remove();
     document.getElementById('dispDrawerPanel')?.remove();
@@ -67,6 +76,9 @@ function closeDrawer() {
     activeTrigger = null;
 }
 
+/**
+ * Tải chi tiết đơn thuốc, lịch sử phiếu cấp phát và danh sách lô tồn kho còn hạn theo thứ tự FEFO
+ */
 async function fetchPrescriptionDrawerData(rxId) {
     const [detailRes, histRes] = await Promise.all([
         api.get(`/prescriptions/${rxId}`),
@@ -121,6 +133,9 @@ async function fetchPrescriptionDrawerData(rxId) {
     };
 }
 
+/**
+ * Mở drawer cấp phát cho một đơn thuốc cụ thể và tải dữ liệu chi tiết
+ */
 async function openDispenseDrawer(rxId, triggerEl) {
     closeDrawer();
     isSubmitting = false;
@@ -176,6 +191,9 @@ async function openDispenseDrawer(rxId, triggerEl) {
     renderDispenseDrawerContent(panel, drawerData.rx, drawerData.history);
 }
 
+/**
+ * Render nội dung drawer cấp phát: chọn lô FEFO/tự động phân bổ, nhập SL xuất, xác nhận cấp phát và hủy phiếu hoàn kho
+ */
 function renderDispenseDrawerContent(panel, rx, history) {
     const rxCode = formatRxCode(rx.id);
     const canDispense = rx.status === 'issued' || rx.status === 'partially_dispensed';
@@ -462,6 +480,9 @@ function renderDispenseDrawerContent(panel, rx, history) {
     panel.querySelector('#dispDrawerCloseBtn')?.focus();
 }
 
+/**
+ * Render khung giao diện trang Cấp phát thuốc, bộ lọc tìm kiếm/trạng thái và bảng DataTable
+ */
 function renderShellAndFilters() {
     const root = document.getElementById('pharmacyDispenseRoot');
     if (!root) return;
@@ -568,6 +589,9 @@ function renderShellAndFilters() {
     refreshIcons();
 }
 
+/**
+ * Gọi API GET /api/prescriptions theo từ khóa và trạng thái lọc để cập nhật danh sách đơn thuốc
+ */
 async function loadDispenses() {
     try {
         const params = new URLSearchParams();

@@ -1,7 +1,12 @@
 import pool from '../../config/database.js';
 
 /**
- * Lấy danh sách chuyên khoa (mặc định chỉ lấy chuyên khoa đang hoạt động)
+ * Lấy danh sách chuyên khoa từ bảng specialties kèm tổng số bác sĩ và bác sĩ đang hoạt động
+ * (mặc định chỉ lấy chuyên khoa có is_active = 1)
+ * @param {Object} [options] - Tùy chọn lọc
+ * @param {boolean} [options.includeInactive=false] - Có bao gồm chuyên khoa đang ngừng hoạt động không
+ * @param {Object} [executor=pool] - Pool hoặc connection transaction để thực thi SQL
+ * @returns {Promise<Array>} Danh sách bản ghi chuyên khoa từ DB
  */
 export const findAll = async ({ includeInactive = false } = {}, executor = pool) => {
     const whereClause = includeInactive ? '' : 'WHERE s.is_active = 1';
@@ -37,7 +42,10 @@ export const findAll = async ({ includeInactive = false } = {}, executor = pool)
 };
 
 /**
- * Tìm chuyên khoa theo ID
+ * Tìm một chuyên khoa theo ID trên bảng specialties (kèm số lượng bác sĩ thuộc khoa)
+ * @param {number} id - Mã chuyên khoa
+ * @param {Object} [executor=pool] - Pool hoặc connection transaction để thực thi SQL
+ * @returns {Promise<Object|null>} Bản ghi chuyên khoa hoặc null nếu không tìm thấy
  */
 export const findById = async (id, executor = pool) => {
     const [rows] = await executor.execute(
@@ -73,7 +81,13 @@ export const findById = async (id, executor = pool) => {
 };
 
 /**
- * Tạo chuyên khoa mới
+ * Thêm mới một bản ghi chuyên khoa vào bảng specialties
+ * @param {Object} payload - Dữ liệu chuyên khoa
+ * @param {string} payload.name - Tên chuyên khoa
+ * @param {string|null} payload.description - Mô tả chuyên khoa
+ * @param {boolean|number} [payload.isActive=1] - Trạng thái hoạt động
+ * @param {Object} [executor=pool] - Pool hoặc connection transaction để thực thi SQL
+ * @returns {Promise<number>} ID chuyên khoa vừa được chèn
  */
 export const create = async ({ name, description, isActive = 1 }, executor = pool) => {
     const [result] = await executor.execute(
@@ -85,9 +99,13 @@ export const create = async ({ name, description, isActive = 1 }, executor = poo
 };
 
 /**
- * Cập nhật một phần thông tin chuyên khoa theo ID
+ * Cập nhật động một phần thông tin chuyên khoa theo ID trên bảng specialties
+ * @param {number} id - Mã chuyên khoa cần cập nhật
+ * @param {Object} fields - Tập trường thay đổi (name, description, isActive)
+ * @param {Object} [executor=pool] - Pool hoặc connection transaction để thực thi SQL
  */
 export const updateById = async (id, fields, executor = pool) => {
+    // Xây dựng danh sách cột cần SET động theo các trường được truyền vào
     const setClauses = [];
     const params = [];
 

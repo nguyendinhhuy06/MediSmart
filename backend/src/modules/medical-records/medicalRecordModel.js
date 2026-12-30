@@ -1,7 +1,8 @@
 import pool from '../../config/database.js';
 
 /**
- * Lấy danh sách hồ sơ khám bệnh ĐÃ XÁC NHẬN (status = 'confirmed') theo tập patient_id
+ * Lấy danh sách hồ sơ khám bệnh ĐÃ XÁC NHẬN (status = 'confirmed') theo tập patient_id.
+ * Bảng tác động: medical_records, patients, doctors, users, specialties, prescriptions, record_diagnoses, icd10_codes.
  */
 export const listConfirmedByPatientIds = async (
     patientIds,
@@ -16,6 +17,7 @@ export const listConfirmedByPatientIds = async (
     const params = [...patientIds];
     let searchClause = '';
 
+    // Bổ sung điều kiện tìm kiếm theo triệu chứng, kết luận, tên bác sĩ, chuyên khoa hoặc mã/tên bệnh ICD-10
     if (q) {
         const keyword = `%${q}%`;
         searchClause = `AND (
@@ -76,7 +78,8 @@ export const listConfirmedByPatientIds = async (
 };
 
 /**
- * Lấy danh sách chẩn đoán ICD-10 cho nhiều record_id trong 1 câu truy vấn (tránh N+1)
+ * Lấy danh sách chẩn đoán ICD-10 cho nhiều record_id trong 1 câu truy vấn (tránh N+1).
+ * Bảng tác động: record_diagnoses, icd10_codes.
  */
 export const listDiagnosesByRecordIds = async (recordIds, executor = pool) => {
     if (!Array.isArray(recordIds) || recordIds.length === 0) {
@@ -103,7 +106,8 @@ export const listDiagnosesByRecordIds = async (recordIds, executor = pool) => {
 };
 
 /**
- * Lấy chi tiết 1 hồ sơ khám bệnh đã xác nhận theo ID
+ * Lấy chi tiết 1 hồ sơ khám bệnh đã xác nhận theo ID.
+ * Bảng tác động: medical_records, patients, doctors, users, specialties.
  */
 export const findConfirmedById = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -142,7 +146,8 @@ export const findConfirmedById = async (recordId, executor = pool) => {
 };
 
 /**
- * Lấy danh sách chỉ định và kết quả cận lâm sàng của 1 lần khám
+ * Lấy danh sách chỉ định và kết quả cận lâm sàng của 1 lần khám.
+ * Bảng tác động: lab_orders, services.
  */
 export const listLabOrdersByRecordId = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -168,7 +173,8 @@ export const listLabOrdersByRecordId = async (recordId, executor = pool) => {
 };
 
 /**
- * Lấy đơn thuốc đã phát hành (không lấy bản nháp draft) của 1 lần khám
+ * Lấy đơn thuốc đã phát hành (không lấy bản nháp draft) của 1 lần khám.
+ * Bảng tác động: prescriptions.
  */
 export const findIssuedPrescriptionByRecordId = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -183,7 +189,8 @@ export const findIssuedPrescriptionByRecordId = async (recordId, executor = pool
 };
 
 /**
- * Lấy chi tiết các dòng thuốc trong đơn thuốc
+ * Lấy chi tiết các dòng thuốc trong đơn thuốc.
+ * Bảng tác động: prescription_items, medicines, medicine_units.
  */
 export const listPrescriptionItems = async (prescriptionId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -212,7 +219,8 @@ export const listPrescriptionItems = async (prescriptionId, executor = pool) => 
 };
 
 /**
- * Lấy danh sách hóa đơn gắn với 1 lần khám
+ * Lấy danh sách hóa đơn gắn với 1 lần khám.
+ * Bảng tác động: invoices.
  */
 export const listInvoicesByRecordId = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -233,7 +241,8 @@ export const listInvoicesByRecordId = async (recordId, executor = pool) => {
 };
 
 /**
- * Lấy chi tiết các dòng phí trong danh sách hóa đơn
+ * Lấy chi tiết các dòng phí trong danh sách hóa đơn.
+ * Bảng tác động: invoice_items.
  */
 export const listInvoiceItemsByInvoiceIds = async (invoiceIds, executor = pool) => {
     if (!Array.isArray(invoiceIds) || invoiceIds.length === 0) {
@@ -265,7 +274,8 @@ export const listInvoiceItemsByInvoiceIds = async (invoiceIds, executor = pool) 
 // =====================================================================
 
 /**
- * Tra cứu danh mục mã bệnh ICD-10 theo mã hoặc tên bệnh
+ * Tra cứu danh mục mã bệnh ICD-10 theo mã hoặc tên bệnh (ưu tiên kết quả khớp tiền tố mã).
+ * Bảng tác động: icd10_codes.
  */
 export const searchIcd10Codes = async ({ q = null, limit = 30 } = {}, executor = pool) => {
     const safeLimit = Math.min(Math.max(Number(limit) || 30, 1), 100);
@@ -293,7 +303,8 @@ export const searchIcd10Codes = async ({ q = null, limit = 30 } = {}, executor =
 };
 
 /**
- * Tìm một mã bệnh ICD-10 theo chính xác mã code
+ * Tìm một mã bệnh ICD-10 theo chính xác mã code.
+ * Bảng tác động: icd10_codes.
  */
 export const findIcd10ByCode = async (code, executor = pool) => {
     const [rows] = await executor.execute(
@@ -304,7 +315,8 @@ export const findIcd10ByCode = async (code, executor = pool) => {
 };
 
 /**
- * Tìm doctor_id gắn với user_id của tài khoản bác sĩ đang đăng nhập
+ * Tìm doctor_id gắn với user_id của tài khoản bác sĩ đang đăng nhập.
+ * Bảng tác động: doctors.
  */
 export const findDoctorIdByUserId = async (userId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -315,7 +327,8 @@ export const findDoctorIdByUserId = async (userId, executor = pool) => {
 };
 
 /**
- * Tìm bác sĩ đang hoạt động theo doctor_id
+ * Tìm bác sĩ đang hoạt động theo doctor_id.
+ * Bảng tác động: doctors, users.
  */
 export const findActiveDoctorById = async (doctorId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -334,7 +347,8 @@ export const findActiveDoctorById = async (doctorId, executor = pool) => {
 };
 
 /**
- * Kiểm tra hồ sơ khám đã tồn tại cho một appointment_id hay chưa (ràng buộc UNIQUE)
+ * Kiểm tra hồ sơ khám đã tồn tại cho một appointment_id hay chưa (ràng buộc UNIQUE).
+ * Bảng tác động: medical_records.
  */
 export const findByAppointmentId = async (appointmentId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -345,7 +359,8 @@ export const findByAppointmentId = async (appointmentId, executor = pool) => {
 };
 
 /**
- * Tạo mới một hồ sơ khám bệnh ở trạng thái bản nháp (draft)
+ * Tạo mới một hồ sơ khám bệnh ở trạng thái bản nháp (draft).
+ * Bảng tác động: medical_records.
  */
 export const createRecord = async (
     executor,
@@ -381,7 +396,8 @@ export const createRecord = async (
 };
 
 /**
- * Lấy và khóa dòng hồ sơ khám bệnh (FOR UPDATE) trong transaction
+ * Lấy và khóa dòng hồ sơ khám bệnh (FOR UPDATE) trong transaction.
+ * Bảng tác động: medical_records.
  */
 export const findByIdForUpdate = async (recordId, executor) => {
     const [rows] = await executor.execute(
@@ -409,7 +425,8 @@ export const findByIdForUpdate = async (recordId, executor) => {
 };
 
 /**
- * Lấy chi tiết đầy đủ 1 hồ sơ khám bệnh (cả draft và confirmed) theo ID
+ * Lấy chi tiết đầy đủ 1 hồ sơ khám bệnh (cả draft và confirmed) theo ID.
+ * Bảng tác động: medical_records, patients, doctors, users, specialties, appointments.
  */
 export const findDetailById = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -453,7 +470,8 @@ export const findDetailById = async (recordId, executor = pool) => {
 };
 
 /**
- * Tra cứu danh sách hồ sơ khám đa điều kiện cho Bác sĩ / Admin / Bệnh nhân
+ * Tra cứu danh sách hồ sơ khám đa điều kiện cho Bác sĩ / Admin / Bệnh nhân.
+ * Bảng tác động: medical_records, patients, doctors, users, specialties, record_diagnoses, icd10_codes.
  */
 export const listRecords = async (
     {
@@ -509,6 +527,7 @@ export const listRecords = async (
         params.push(`${to} 23:59:59`);
     }
 
+    // Bổ sung điều kiện tìm kiếm theo triệu chứng, kết luận, tên bác sĩ, chuyên khoa hoặc mã/tên bệnh ICD-10
     if (q) {
         const keyword = `%${q}%`;
         conditions.push(`(
@@ -567,7 +586,8 @@ export const listRecords = async (
 };
 
 /**
- * Cập nhật một phần thông tin chuyên môn của hồ sơ khám bệnh
+ * Cập nhật một phần thông tin chuyên môn của hồ sơ khám bệnh.
+ * Bảng tác động: medical_records.
  */
 export const updateRecordById = async (recordId, fields, executor) => {
     const columnMap = {
@@ -602,7 +622,8 @@ export const updateRecordById = async (recordId, fields, executor) => {
 };
 
 /**
- * Ghi bản ghi lịch sử chỉnh sửa bệnh án đã xác nhận vào bảng bất biến record_revisions
+ * Ghi bản ghi lịch sử chỉnh sửa bệnh án đã xác nhận vào bảng bất biến record_revisions.
+ * Bảng tác động: record_revisions.
  */
 export const createRevision = async (
     executor,
@@ -624,7 +645,8 @@ export const createRevision = async (
 };
 
 /**
- * Lấy danh sách lịch sử chỉnh sửa (record_revisions) của một hồ sơ khám
+ * Lấy danh sách lịch sử chỉnh sửa (record_revisions) của một hồ sơ khám.
+ * Bảng tác động: record_revisions, users.
  */
 export const listRevisionsByRecordId = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -647,7 +669,8 @@ export const listRevisionsByRecordId = async (recordId, executor = pool) => {
 };
 
 /**
- * Hạ cờ is_primary = 0 cho các chẩn đoán khác trong hồ sơ trước khi đặt chẩn đoán chính mới
+ * Hạ cờ is_primary = 0 cho các chẩn đoán khác trong hồ sơ trước khi đặt chẩn đoán chính mới.
+ * Bảng tác động: record_diagnoses.
  */
 export const clearPrimaryDiagnosis = async (recordId, executor) => {
     await executor.execute(
@@ -657,7 +680,8 @@ export const clearPrimaryDiagnosis = async (recordId, executor) => {
 };
 
 /**
- * Thêm 1 dòng chẩn đoán ICD-10 vào bảng record_diagnoses
+ * Thêm 1 dòng chẩn đoán ICD-10 vào bảng record_diagnoses.
+ * Bảng tác động: record_diagnoses.
  */
 export const addDiagnosis = async (
     executor,
@@ -672,7 +696,8 @@ export const addDiagnosis = async (
 };
 
 /**
- * Tìm một dòng chẩn đoán theo ID (kèm thông tin hồ sơ khám cha để kiểm tra quyền & trạng thái)
+ * Tìm một dòng chẩn đoán theo ID (kèm thông tin hồ sơ khám cha để kiểm tra quyền & trạng thái).
+ * Bảng tác động: record_diagnoses, medical_records.
  */
 export const findDiagnosisById = async (diagnosisId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -696,14 +721,16 @@ export const findDiagnosisById = async (diagnosisId, executor = pool) => {
 };
 
 /**
- * Xóa một dòng chẩn đoán ICD-10 khỏi hồ sơ đang ở trạng thái nháp (draft)
+ * Xóa một dòng chẩn đoán ICD-10 khỏi hồ sơ đang ở trạng thái nháp (draft).
+ * Bảng tác động: record_diagnoses.
  */
 export const deleteDiagnosisById = async (diagnosisId, executor) => {
     await executor.execute(`DELETE FROM record_diagnoses WHERE id = ?`, [diagnosisId]);
 };
 
 /**
- * Đếm số chẩn đoán ICD-10 hiện có trong một hồ sơ khám
+ * Đếm số chẩn đoán ICD-10 hiện có trong một hồ sơ khám.
+ * Bảng tác động: record_diagnoses.
  */
 export const countDiagnosesByRecordId = async (recordId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -714,7 +741,8 @@ export const countDiagnosesByRecordId = async (recordId, executor = pool) => {
 };
 
 /**
- * Tìm dịch vụ đang hoạt động theo service_id để kiểm tra khi tạo chỉ định cận lâm sàng
+ * Tìm dịch vụ đang hoạt động theo service_id để kiểm tra khi tạo chỉ định cận lâm sàng.
+ * Bảng tác động: services.
  */
 export const findActiveServiceById = async (serviceId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -730,7 +758,8 @@ export const findActiveServiceById = async (serviceId, executor = pool) => {
 };
 
 /**
- * Tạo chỉ định cận lâm sàng mới trong bảng lab_orders
+ * Tạo chỉ định cận lâm sàng mới trong bảng lab_orders với trạng thái 'ordered'.
+ * Bảng tác động: lab_orders.
  */
 export const createLabOrder = async (executor, { recordId, serviceId }) => {
     const [result] = await executor.execute(
@@ -742,7 +771,8 @@ export const createLabOrder = async (executor, { recordId, serviceId }) => {
 };
 
 /**
- * Lấy chi tiết 1 chỉ định cận lâm sàng theo ID kèm thông tin hồ sơ khám cha
+ * Lấy chi tiết 1 chỉ định cận lâm sàng theo ID kèm thông tin hồ sơ khám cha.
+ * Bảng tác động: lab_orders, services, medical_records.
  */
 export const findLabOrderById = async (labOrderId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -774,7 +804,8 @@ export const findLabOrderById = async (labOrderId, executor = pool) => {
 };
 
 /**
- * Cập nhật kết quả và trạng thái chỉ định cận lâm sàng (tự gán resulted_at = NOW() khi done)
+ * Cập nhật kết quả và trạng thái chỉ định cận lâm sàng (tự gán resulted_at = NOW() khi done).
+ * Bảng tác động: lab_orders.
  */
 export const updateLabOrderResult = async (
     labOrderId,
@@ -804,7 +835,8 @@ export const updateLabOrderResult = async (
 };
 
 /**
- * Lấy đơn thuốc gần nhất (không tính hủy/nháp) của bệnh nhân phục vụ Tóm tắt lâm sàng cho bác sĩ
+ * Lấy đơn thuốc gần nhất (không tính hủy/nháp) của bệnh nhân phục vụ Tóm tắt lâm sàng cho bác sĩ.
+ * Bảng tác động: prescriptions, doctors, users.
  */
 export const findLatestPrescriptionByPatientId = async (patientId, executor = pool) => {
     const [rows] = await executor.execute(

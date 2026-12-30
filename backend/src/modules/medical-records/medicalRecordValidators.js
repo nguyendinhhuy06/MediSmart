@@ -4,6 +4,7 @@ import {
     isRealCalendarDate
 } from '../../shared/commonValidators.js';
 
+// Tập giá trị hợp lệ của trạng thái hồ sơ khám và trạng thái cập nhật chỉ định cận lâm sàng
 export const RECORD_STATUSES = ['draft', 'confirmed'];
 export const LAB_ORDER_UPDATE_STATUSES = ['done', 'cancelled'];
 
@@ -88,6 +89,7 @@ export const validateListRecordsQuery = (query = {}) => {
  * Kiểm tra các trường chuyên môn dùng chung khi tạo hoặc cập nhật hồ sơ khám
  */
 const validateClinicalFields = (body, errors) => {
+    // Kiểm tra độ dài giới hạn các trường văn bản lâm sàng và định dạng object của sinh hiệu
     if (
         body.chiefComplaint !== undefined &&
         body.chiefComplaint !== null &&
@@ -213,6 +215,7 @@ export const validateUpdateRecord = (rawBody = {}) => {
     const body = ensureObject(rawBody);
     const errors = [];
 
+    // Đảm bảo request PATCH phải truyền ít nhất một trường dữ liệu hợp lệ
     const hasAnyField = [
         'chiefComplaint',
         'symptoms',
@@ -308,6 +311,7 @@ export const validateUpdateLabOrderResult = (rawBody = {}) => {
         }
     }
 
+    // Khi đánh dấu hoàn thành (done), bắt buộc có nội dung kết quả text hoặc file đính kèm
     if (nextStatus === 'done') {
         const hasText = typeof body.resultText === 'string' && body.resultText.trim().length > 0;
         const hasFile = typeof body.resultFile === 'string' && body.resultFile.trim().length > 0;

@@ -36,6 +36,9 @@ const filterState = {
     specialtyId: 'all'
 };
 
+/**
+ * Đóng ngăn kéo chi tiết lần khám và trả focus về nút kích hoạt trước đó
+ */
 function closeDetailDrawer() {
     document.getElementById('histDrawerBackdrop')?.remove();
     document.getElementById('histDrawerPanel')?.remove();
@@ -45,6 +48,9 @@ function closeDetailDrawer() {
     activeTrigger = null;
 }
 
+/**
+ * Đổ nội dung hồ sơ lần khám vào vùng in ẩn (historyPrintArea) trước khi gọi window.print()
+ */
 function renderPrintArea(rec) {
     const printEl = document.getElementById('historyPrintArea');
     if (!printEl || !rec) return;
@@ -83,6 +89,9 @@ function renderPrintArea(rec) {
     `;
 }
 
+/**
+ * Kiểm tra hồ sơ đã hoàn tất chưa trước khi chuẩn bị vùng in và mở hộp thoại in trình duyệt
+ */
 function handlePrintRecord(rec) {
     if (rec?.examStatus === 'draft') {
         Toast.warning('Bản nháp chưa hoàn tất, không thể in như hồ sơ chính thức. Hãy bấm "Tiếp tục khám".');
@@ -92,6 +101,9 @@ function handlePrintRecord(rec) {
     window.print();
 }
 
+/**
+ * Tải chi tiết bệnh án và thông tin dị ứng bệnh nhân để mở drawer xem chi tiết lần khám
+ */
 async function openRecordDetailDrawer(recSummary, triggerEl) {
     closeDetailDrawer();
     activeTrigger = triggerEl || document.activeElement;
@@ -253,6 +265,9 @@ async function openRecordDetailDrawer(recSummary, triggerEl) {
     panel.querySelector('#histDrawerCloseBtn')?.focus();
 }
 
+/**
+ * Render danh sách lịch sử khám theo chế độ Danh sách (DataTable) hoặc Dòng thời gian (Timeline)
+ */
 function renderRecordsView() {
     const listWrap = document.getElementById('docHistoryListWrap');
     const timelineWrap = document.getElementById('docHistoryTimelineWrap');
@@ -320,6 +335,9 @@ function renderRecordsView() {
     }
 }
 
+/**
+ * Gọi API GET /api/doctor/history và GET /api/doctors/patients/:id/summary theo bộ lọc hiện tại
+ */
 async function loadHistoryData() {
     const contentErrEl = document.getElementById('docHistoryErrorWrap');
     if (contentErrEl) contentErrEl.innerHTML = '';
@@ -395,6 +413,9 @@ async function loadHistoryData() {
     }
 }
 
+/**
+ * Render khung giao diện trang Lịch sử Khám bệnh, thanh lọc, bảng DataTable và gắn sự kiện
+ */
 function renderShell() {
     const root = document.getElementById('staffPageContent');
     if (!root) return;

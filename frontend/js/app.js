@@ -8,8 +8,13 @@ import { initHeader } from './components/header.js';
 import { initModal } from './components/modal.js';
 import { debounce } from './utils/helpers.js';
 
+/** Cờ đánh dấu ứng dụng đã được khởi tạo nhằm tránh gắn listener lặp lại */
 let isInitialized = false;
 
+/**
+ * Bản đồ SVG path nội tuyến dự phòng cho các biểu tượng Lucide
+ * Dùng khi thư viện window.lucide chưa tải được (offline/CDN chậm)
+ */
 const INLINE_LUCIDE_PATHS = {
     'activity': '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
     'alert-circle': '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
@@ -116,6 +121,11 @@ const INLINE_LUCIDE_PATHS = {
     'x-circle': '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>'
 };
 
+/**
+ * Render lại toàn bộ biểu tượng `i[data-lucide]` trong vùng DOM chỉ định
+ * Ưu tiên dùng thư viện window.lucide; nếu chưa sẵn sàng thì fallback sang SVG nội tuyến
+ * @param {ParentNode} [container=document] - Vùng DOM cần quét và render biểu tượng
+ */
 export function refreshIcons(container = document) {
     if (window.lucide?.createIcons) {
         window.lucide.createIcons({
@@ -123,6 +133,7 @@ export function refreshIcons(container = document) {
         });
         return;
     }
+    // Fallback render thẻ <svg> trực tiếp từ INLINE_LUCIDE_PATHS khi không có window.lucide
     const root = container || document;
     root.querySelectorAll('i[data-lucide]').forEach((el) => {
         const name = el.getAttribute('data-lucide');
@@ -144,6 +155,10 @@ export function refreshIcons(container = document) {
     });
 }
 
+/**
+ * Khởi tạo lõi ứng dụng Frontend (chạy 1 lần duy nhất):
+ * gắn Sidebar, Header, Modal, render biểu tượng và các sự kiện phím Escape / resize
+ */
 export function initApp() {
     if (isInitialized) return;
     isInitialized = true;
@@ -178,11 +193,13 @@ export function initApp() {
     console.log('[MediSmart App] Hệ thống đã sẵn sàng.');
 }
 
+/** Đối tượng App công khai phục vụ khởi tạo ứng dụng và làm mới icon */
 export const App = {
     init: initApp,
     refreshIcons
 };
 
+// Gắn vào window.MediSmart để các trang hoặc module khác có thể gọi trực tiếp
 if (typeof window !== 'undefined') {
     window.MediSmart = window.MediSmart || {};
     window.MediSmart.App = App;

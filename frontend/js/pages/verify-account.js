@@ -9,6 +9,10 @@ import { refreshIcons } from '../app.js';
 
 const RESET_CTX_KEY = 'medismart_reset_ctx';
 
+/**
+ * Khởi tạo trang Xác minh OTP: xử lý nhập/dán 6 ô OTP, đếm ngược gửi lại mã (resendOtp)
+ * và xác minh mã qua POST /api/auth/verify-otp trước khi chuyển sang bước đặt lại mật khẩu.
+ */
 export function initVerifyAccount() {
     const verifyForm = document.getElementById('verifyForm');
     const targetAccountDisplay = document.getElementById('targetAccountDisplay');
@@ -46,6 +50,7 @@ export function initVerifyAccount() {
         targetAccountDisplay.textContent = email;
     }
 
+    // Gắn sự kiện nhập liệu, xóa lùi (Backspace) và dán (Paste) cho 6 ô OTP
     otpBoxes.forEach((box, index) => {
         box.addEventListener('input', (e) => {
             clearOtpError();
@@ -106,11 +111,13 @@ export function initVerifyAccount() {
         });
     }
 
+    /** Xóa thông báo lỗi và trạng thái lỗi trên các ô nhập OTP. */
     function clearOtpError() {
         if (otpError) otpError.innerHTML = '';
         otpBoxes.forEach(b => b.classList.remove('error'));
     }
 
+    /** Hiển thị thông báo lỗi dưới cụm ô nhập OTP và đánh dấu viền lỗi. */
     function showOtpError(message) {
         if (otpError) {
             otpError.innerHTML = '<i data-lucide="alert-circle"></i>';
@@ -125,6 +132,7 @@ export function initVerifyAccount() {
     let countdown = 60;
     let timerInterval = null;
 
+    /** Bắt đầu đếm ngược 60 giây trước khi cho phép bấm nút gửi lại mã OTP. */
     function startCountdown() {
         countdown = 60;
         if (resendBtn) {
@@ -150,6 +158,7 @@ export function initVerifyAccount() {
 
     startCountdown();
 
+    // Gửi yêu cầu cấp lại mã OTP qua email khi hết thời gian chờ
     if (resendBtn) {
         resendBtn.addEventListener('click', async () => {
             if (resendBtn.disabled) return;
@@ -174,6 +183,7 @@ export function initVerifyAccount() {
         });
     }
 
+    // Gửi mã OTP 6 chữ số lên API xác minh và chuyển sang trang reset-password.html
     verifyForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearOtpError();
@@ -225,6 +235,7 @@ export function initVerifyAccount() {
     }
 }
 
+// Khởi chạy trang Xác minh OTP khi DOM sẵn sàng
 document.addEventListener('DOMContentLoaded', () => {
     initVerifyAccount();
 });

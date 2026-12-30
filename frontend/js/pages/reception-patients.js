@@ -39,6 +39,11 @@ const state = {
     activeDetailDrawer: null
 };
 
+/**
+ * Kiểm tra hợp lệ dữ liệu biểu mẫu tạo/sửa hồ sơ bệnh nhân.
+ * @param {Object} values - Giá trị các trường từ form drawer.
+ * @returns {Object} Đối tượng ánh xạ field -> thông báo lỗi.
+ */
 function validatePatientForm(values) {
     const errors = {};
     if (!String(values.fullName || '').trim() || String(values.fullName).trim().length < 2) {
@@ -57,6 +62,12 @@ function validatePatientForm(values) {
     return errors;
 }
 
+/**
+ * Hiển thị modal cảnh báo khi phát hiện hồ sơ bệnh nhân nghi trùng SĐT hoặc họ tên + ngày sinh.
+ * @param {Array<Object>} duplicates - Danh sách hồ sơ nghi trùng từ API.
+ * @param {Function} onUseExisting - Callback khi người dùng chọn dùng hồ sơ có sẵn.
+ * @param {Function} onForceCreate - Callback khi người dùng xác nhận vẫn tạo mới.
+ */
 function showDuplicateWarningModal(duplicates, onUseExisting, onForceCreate) {
     document.getElementById('patientDuplicateModal')?.remove();
     document.getElementById('patientDuplicateBackdrop')?.remove();
@@ -130,6 +141,7 @@ function showDuplicateWarningModal(duplicates, onUseExisting, onForceCreate) {
     });
 }
 
+/** Trả về cấu hình danh sách trường dữ liệu cho form tạo mới hoặc cập nhật bệnh nhân. */
 function getPatientFormFields(isEdit = false) {
     return [
         { name: 'fullName', label: 'Họ và tên', type: 'text', required: true, minLength: 2, maxLength: 120 },
@@ -150,6 +162,7 @@ function getPatientFormFields(isEdit = false) {
     ];
 }
 
+/** Mở drawer tạo mới hồ sơ bệnh nhân (tự động kiểm tra trùng qua GET /patients/duplicates trước khi POST /patients). */
 function openCreatePatientDrawer() {
     const drawer = openFormDrawer({
         title: 'Tạo hồ sơ bệnh nhân mới',
@@ -224,6 +237,10 @@ function openCreatePatientDrawer() {
     });
 }
 
+/**
+ * Mở drawer chỉnh sửa thông tin hồ sơ bệnh nhân (yêu cầu lý do khi thay đổi thông tin định danh).
+ * @param {Object} patientSummary - Thông tin tóm tắt bệnh nhân từ bảng.
+ */
 async function openEditPatientDrawer(patientSummary) {
     let patient = patientSummary;
     try {
@@ -301,6 +318,7 @@ async function openEditPatientDrawer(patientSummary) {
     });
 }
 
+/** Đóng drawer chi tiết hồ sơ bệnh nhân đang mở. */
 function closeDetailDrawer() {
     if (!state.activeDetailDrawer) return;
     const { backdrop, drawer, onKeyDown } = state.activeDetailDrawer;
@@ -311,6 +329,10 @@ function closeDetailDrawer() {
     state.activeDetailDrawer = null;
 }
 
+/**
+ * Mở drawer xem chi tiết bệnh nhân và quản lý trực tiếp dị ứng, bệnh nền, thẻ BHYT, cấp tài khoản.
+ * @param {number} patientId - ID hồ sơ bệnh nhân.
+ */
 async function openPatientDetailDrawer(patientId) {
     closeDetailDrawer();
 
@@ -346,6 +368,7 @@ async function openPatientDetailDrawer(patientId) {
     backdrop.addEventListener('click', closeDetailDrawer);
     drawer.querySelector('#patDetailCloseBtn')?.addEventListener('click', closeDetailDrawer);
 
+    // Tải chi tiết bệnh nhân cùng danh sách thẻ BHYT và render toàn bộ nội dung drawer
     const renderDetailContent = async () => {
         let patient;
         let insuranceCards = [];
@@ -688,6 +711,7 @@ async function openPatientDetailDrawer(patientId) {
     await renderDetailContent();
 }
 
+/** Gọi GET /api/patients để tải danh sách hồ sơ bệnh nhân và cập nhật bảng DataTable. */
 async function loadPatients() {
     state.table?.setLoading(true);
     try {
@@ -704,6 +728,7 @@ async function loadPatients() {
     }
 }
 
+/** Khởi tạo trang Quản lý Hồ sơ Bệnh nhân cho Lễ tân / Admin. */
 async function initReceptionPatientsPage() {
     if (!(await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'patients' }))) return;
 
@@ -794,6 +819,10 @@ async function initReceptionPatientsPage() {
     await loadPatients();
 }
 
+/**
+ * Hiển thị modal mật khẩu tạm thời duy nhất một lần sau khi cấp tài khoản cổng bệnh nhân.
+ * @param {Object} info - Thông tin tài khoản vừa tạo gồm patientCode, fullName, username, tempPassword.
+ */
 function showOneTimeCredentialsModal({ patientCode, fullName, username, tempPassword }) {
     document.getElementById('patCredModal')?.remove();
     document.getElementById('patCredBackdrop')?.remove();
@@ -854,6 +883,11 @@ function showOneTimeCredentialsModal({ patientCode, fullName, username, tempPass
     });
 }
 
+/**
+ * Mở modal cấp mới hoặc liên kết tài khoản cổng bệnh nhân (tạo mới, chuyển liên kết hoặc gắn người thân).
+ * @param {Object} patient - Dữ liệu hồ sơ bệnh nhân.
+ * @param {Function} onSuccess - Callback làm mới dữ liệu sau khi thao tác thành công.
+ */
 function openProvisionAccountModal(patient, onSuccess) {
     document.getElementById('patProvModal')?.remove();
     document.getElementById('patProvBackdrop')?.remove();
@@ -1037,6 +1071,7 @@ function openProvisionAccountModal(patient, onSuccess) {
     });
 }
 
+// Tự động khởi tạo trang khi DOM sẵn sàng
 if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', initReceptionPatientsPage);
 }

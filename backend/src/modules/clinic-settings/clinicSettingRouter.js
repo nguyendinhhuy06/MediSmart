@@ -4,10 +4,10 @@ import { authenToken, authorizeRoles } from '../../middlewares/authMiddleware.js
 
 const router = express.Router();
 
-// Public: trả thông tin phòng khám (tên, hotline, giờ trực SOS, chính sách hủy)
+// GET /api/clinic-settings (Public): Trả thông tin cấu hình phòng khám (tên, hotline, giờ trực SOS, chính sách hủy, BHYT)
 router.get('/', getClinicSettings);
 
-// Chỉ admin: cập nhật cấu hình phòng khám
+// PATCH /api/clinic-settings (Admin): Cập nhật một phần cấu hình phòng khám trong clinic_settings
 router.patch('/', authenToken, authorizeRoles('admin'), updateClinicSettings);
 
 export default router;

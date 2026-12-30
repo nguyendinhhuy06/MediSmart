@@ -8,11 +8,15 @@ import { api } from './api.js';
 import { writeAccessLog } from './utils/audit.js';
 import { normalizeRole } from './utils/constants.js';
 
+/** Khóa lưu JWT token trong localStorage */
 const TOKEN_KEY = 'medismart_token';
+/** Khóa lưu thông tin người dùng hiện tại trong localStorage */
 const USER_KEY  = 'medismart_user';
 
 /**
  * Chuẩn hóa đối tượng user từ Backend (full_name -> name, cashier -> receptionist)
+ * @param {Object|null} user - Dữ liệu người dùng thô từ API hoặc localStorage
+ * @returns {Object|null} Đối tượng người dùng đã chuẩn hóa hoặc null
  */
 function normalizeUser(user) {
     if (!user || typeof user !== 'object') return null;
@@ -27,6 +31,7 @@ function normalizeUser(user) {
 
 /**
  * Lấy Token từ LocalStorage
+ * @returns {string|null} Chuỗi token JWT hoặc null
  */
 export function getToken() {
     if (typeof localStorage === 'undefined') return null;
@@ -35,6 +40,7 @@ export function getToken() {
 
 /**
  * Lấy thông tin người dùng hiện tại từ phiên đăng nhập
+ * @returns {Object|null} Đối tượng người dùng đã chuẩn hóa hoặc null
  */
 export function getUser() {
     if (typeof localStorage === 'undefined') return null;
@@ -48,14 +54,17 @@ export function getUser() {
 }
 
 /**
- * Kiểm tra người dùng đã đăng nhập chưa
+ * Kiểm tra người dùng đã đăng nhập chưa (có đồng thời token và thông tin user)
+ * @returns {boolean}
  */
 export function isLoggedIn() {
     return Boolean(getToken() && getUser());
 }
 
 /**
- * Lưu phiên làm việc sau khi đăng nhập thành công
+ * Lưu phiên làm việc (JWT token và thông tin user đã chuẩn hóa) vào localStorage sau khi đăng nhập thành công
+ * @param {string} token - JWT token từ Backend
+ * @param {Object} user - Thông tin tài khoản từ Backend
  */
 export function setSession(token, user) {
     if (!token || !user || typeof localStorage === 'undefined') return;
@@ -65,6 +74,9 @@ export function setSession(token, user) {
 
 /**
  * Đăng nhập qua API (hỗ trợ Username hoặc Email theo hợp đồng Backend)
+ * @param {string} account - Tên đăng nhập hoặc email
+ * @param {string} password - Mật khẩu
+ * @returns {Promise<Object>} Phản hồi từ API /auth/login
  */
 export async function login(account, password) {
     try {
@@ -87,6 +99,8 @@ export async function login(account, password) {
 
 /**
  * Đăng ký tài khoản bệnh nhân qua API (POST /api/auth/register)
+ * @param {Object} [patientData={}] - Thông tin đăng ký của bệnh nhân
+ * @returns {Promise<Object>} Phản hồi tạo tài khoản từ Backend
  */
 export async function register(patientData = {}) {
     try {
@@ -113,7 +127,8 @@ export async function register(patientData = {}) {
 }
 
 /**
- * Lấy thông tin người dùng hiện tại từ Backend (GET /api/auth/me)
+ * Lấy thông tin người dùng hiện tại từ Backend (GET /api/auth/me) và đồng bộ lại vào localStorage
+ * @returns {Promise<Object|null>} Thông tin người dùng mới nhất hoặc null
  */
 export async function fetchCurrentUser() {
     const response = await api.get('/auth/me');
@@ -129,6 +144,11 @@ export async function fetchCurrentUser() {
 
 /**
  * Đổi mật khẩu khi đang đăng nhập (PATCH /api/auth/change-password)
+ * @param {Object} params - Dữ liệu đổi mật khẩu
+ * @param {string} params.oldPassword - Mật khẩu hiện tại / mật khẩu tạm
+ * @param {string} params.newPassword - Mật khẩu mới
+ * @param {string} params.confirmPassword - Xác nhận mật khẩu mới
+ * @returns {Promise<Object>}
  */
 export async function changePassword({ oldPassword, newPassword, confirmPassword }) {
     return api.patch('/auth/change-password', {
@@ -495,7 +515,8 @@ function renderMustChangePasswordOverlay(user) {
 }
 
 /**
- * Trả về thông tin hiển thị định dạng chuẩn cho UI
+ * Trả về thông tin hiển thị định dạng chuẩn cho UI (tên, vai trò tiếng Việt, chữ cái viết tắt avatar)
+ * @returns {Object} Thông tin hiển thị người dùng hiện tại (hoặc thông tin Khách nếu chưa đăng nhập)
  */
 export function getUserDisplay() {
     const user = getUser();
@@ -541,6 +562,7 @@ export function getUserDisplay() {
     };
 }
 
+/** Tập API và hàm tiện ích xác thực đóng gói để export default và gắn vào window.MediSmart.Auth */
 export const auth = {
     getToken,
     getUser,

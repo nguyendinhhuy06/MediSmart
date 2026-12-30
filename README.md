@@ -144,3 +144,6 @@ Mật khẩu mặc định của 5 tài khoản demo trong `database/seed.sql` l
 | Lễ tân / Thu ngân (Receptionist) | `letan01` | `123456` | Tiếp nhận, hàng chờ, xác nhận BHYT, hóa đơn, trực chat & SOS |
 | Bệnh nhân (Patient) | `benhnhan01` | `123456` | Cổng bệnh nhân, đặt lịch, hồ sơ, thẻ BHYT (ngoài ra có `benhnhan02`) |
 | Dược sĩ (Pharmacist) | `duocsi01` | `123456` | Danh mục thuốc, nhập lô, sổ kho, cấp phát FEFO |
+| Bác sĩ | `bs.mai` | `123456` | Võ Thanh Mai | Da liễu |
+| Bác sĩ | `bs.phuoc` | `123456` | Đặng Hữu Phước | Tim mạch |
+| Bác sĩ | `bs.linh` | `123456` | Bùi Khánh Linh | Sản phụ khoa |

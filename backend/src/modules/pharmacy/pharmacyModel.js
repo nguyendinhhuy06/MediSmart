@@ -5,7 +5,10 @@ import pool from '../../config/database.js';
 // =====================================================================
 
 /**
- * Lấy danh sách nhà cung cấp thuốc (lọc theo từ khóa và trạng thái hoạt động)
+ * Lấy danh sách nhà cung cấp thuốc từ bảng `suppliers` (lọc theo từ khóa và trạng thái hoạt động).
+ * @param {object} [filters={}] - Tùy chọn lọc (`q`, `isActive`).
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách bản ghi nhà cung cấp.
  */
 export const listSuppliers = async ({ q = null, isActive = null } = {}, executor = pool) => {
     const conditions = ['1 = 1'];
@@ -33,7 +36,10 @@ export const listSuppliers = async ({ q = null, isActive = null } = {}, executor
 };
 
 /**
- * Tìm nhà cung cấp theo ID
+ * Tìm nhà cung cấp theo ID trong bảng `suppliers`.
+ * @param {number|string} supplierId - ID nhà cung cấp.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object|null>} Bản ghi nhà cung cấp hoặc null.
  */
 export const findSupplierById = async (supplierId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -47,7 +53,10 @@ export const findSupplierById = async (supplierId, executor = pool) => {
 };
 
 /**
- * Tạo nhà cung cấp mới
+ * Tạo nhà cung cấp mới trong bảng `suppliers`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @param {object} payload - Thông tin nhà cung cấp (`name`, `phone`, `address`, `isActive`).
+ * @returns {Promise<number>} ID bản ghi vừa tạo.
  */
 export const createSupplier = async (
     executor = pool,
@@ -62,7 +71,10 @@ export const createSupplier = async (
 };
 
 /**
- * Cập nhật một phần thông tin nhà cung cấp theo ID
+ * Cập nhật một phần thông tin nhà cung cấp theo ID trong bảng `suppliers`.
+ * @param {number|string} supplierId - ID nhà cung cấp.
+ * @param {object} fields - Các trường cần cập nhật.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
  */
 export const updateSupplierById = async (supplierId, fields, executor = pool) => {
     const columnMap = {
@@ -96,7 +108,10 @@ export const updateSupplierById = async (supplierId, fields, executor = pool) =>
 // =====================================================================
 
 /**
- * Lấy danh sách thuốc kèm tồn kho khả dụng (còn hạn) và đơn vị cơ sở
+ * Lấy danh sách thuốc từ bảng `medicines` kèm tồn kho khả dụng từ `medicine_batches` và đơn vị cơ sở từ `medicine_units`.
+ * @param {object} [filters={}] - Bộ lọc tìm kiếm (`q`, `isActive`, `requiresPrescription`, `lowStockOnly`, `limit`).
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách thuốc kèm tổng hợp tồn kho.
  */
 export const listMedicines = async (
     { q = null, isActive = null, requiresPrescription = null, lowStockOnly = false, limit = 100 } = {},
@@ -161,7 +176,11 @@ export const listMedicines = async (
 };
 
 /**
- * Tìm thuốc theo mã code (kiểm tra trùng mã thuốc khi tạo mới hoặc cập nhật)
+ * Tìm thuốc theo mã `code` trong bảng `medicines` (kiểm tra trùng mã khi tạo mới hoặc cập nhật).
+ * @param {string} code - Mã thuốc cần kiểm tra.
+ * @param {number} [excludeId=0] - ID thuốc loại trừ khi cập nhật.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object|null>} Bản ghi thuốc trùng mã hoặc null.
  */
 export const findMedicineByCode = async (code, excludeId = 0, executor = pool) => {
     const [rows] = await executor.execute(
@@ -172,7 +191,10 @@ export const findMedicineByCode = async (code, excludeId = 0, executor = pool) =
 };
 
 /**
- * Lấy và khóa dòng thuốc theo ID (FOR UPDATE) trong transaction
+ * Lấy và khóa dòng thuốc theo ID (`FOR UPDATE`) trong bảng `medicines` khi chạy transaction.
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} executor - Kết nối transaction đang mở.
+ * @returns {Promise<object|null>} Bản ghi thuốc hoặc null.
  */
 export const findMedicineByIdForUpdate = async (medicineId, executor) => {
     const [rows] = await executor.execute(
@@ -200,7 +222,10 @@ export const findMedicineByIdForUpdate = async (medicineId, executor) => {
 };
 
 /**
- * Lấy chi tiết 1 thuốc theo ID kèm tổng tồn kho khả dụng & hết hạn
+ * Lấy chi tiết 1 thuốc theo ID từ bảng `medicines` kèm tổng tồn kho khả dụng & hết hạn từ `medicine_batches`.
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object|null>} Chi tiết thuốc hoặc null.
  */
 export const findMedicineDetailById = async (medicineId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -233,7 +258,10 @@ export const findMedicineDetailById = async (medicineId, executor = pool) => {
 };
 
 /**
- * Tạo thuốc mới trong bảng medicines
+ * Tạo thuốc mới trong bảng `medicines`.
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - Dữ liệu thuốc (mã, tên, giá bán, cấu hình BHYT, ngưỡng tồn, trạng thái).
+ * @returns {Promise<number>} ID thuốc vừa tạo.
  */
 export const createMedicine = async (
     executor,
@@ -273,7 +301,10 @@ export const createMedicine = async (
 };
 
 /**
- * Cập nhật thông tin một thuốc theo ID
+ * Cập nhật thông tin một thuốc theo ID trong bảng `medicines`.
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} fields - Các trường được phép cập nhật.
+ * @param {object} executor - Kết nối transaction.
  */
 export const updateMedicineById = async (medicineId, fields, executor) => {
     const columnMap = {
@@ -314,7 +345,10 @@ export const updateMedicineById = async (medicineId, fields, executor) => {
 };
 
 /**
- * Lấy danh sách đơn vị tính & hệ số quy đổi của 1 thuốc
+ * Lấy danh sách đơn vị tính & hệ số quy đổi của 1 thuốc trong bảng `medicine_units`.
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách đơn vị tính (đơn vị cơ sở xếp đầu).
  */
 export const listUnitsByMedicineId = async (medicineId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -328,7 +362,10 @@ export const listUnitsByMedicineId = async (medicineId, executor = pool) => {
 };
 
 /**
- * Thêm 1 đơn vị tính vào bảng medicine_units
+ * Thêm 1 đơn vị tính vào bảng `medicine_units`.
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - Thông tin đơn vị (`medicineId`, `unitName`, `conversionFactor`, `isBaseUnit`).
+ * @returns {Promise<number>} ID đơn vị tính vừa tạo.
  */
 export const createMedicineUnit = async (
     executor,
@@ -343,7 +380,10 @@ export const createMedicineUnit = async (
 };
 
 /**
- * Cập nhật tên đơn vị hoặc hệ số quy đổi của một dòng medicine_units hiện có
+ * Cập nhật tên đơn vị hoặc hệ số quy đổi của một dòng `medicine_units` hiện có.
+ * @param {number|string} unitId - ID đơn vị tính.
+ * @param {object} payload - `unitName` và `conversionFactor`.
+ * @param {object} executor - Kết nối transaction.
  */
 export const updateMedicineUnitById = async (
     unitId,
@@ -360,7 +400,10 @@ export const updateMedicineUnitById = async (
 };
 
 /**
- * Lấy danh sách hoạt chất gắn với 1 thuốc
+ * Lấy danh sách hoạt chất gắn với 1 thuốc từ `medicine_ingredients` kết hợp `active_ingredients`.
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách hoạt chất và hàm lượng.
  */
 export const listIngredientsByMedicineId = async (medicineId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -379,14 +422,18 @@ export const listIngredientsByMedicineId = async (medicineId, executor = pool) =
 };
 
 /**
- * Xóa toàn bộ liên kết hoạt chất cũ của 1 thuốc trước khi ghi danh sách hoạt chất mới
+ * Xóa toàn bộ liên kết hoạt chất cũ của 1 thuốc trong bảng `medicine_ingredients` trước khi ghi danh sách mới.
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} executor - Kết nối transaction.
  */
 export const deleteIngredientsByMedicineId = async (medicineId, executor) => {
     await executor.execute(`DELETE FROM medicine_ingredients WHERE medicine_id = ?`, [medicineId]);
 };
 
 /**
- * Gắn 1 hoạt chất vào thuốc trong bảng medicine_ingredients
+ * Gắn 1 hoạt chất vào thuốc trong bảng `medicine_ingredients`.
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - `medicineId`, `ingredientId`, `strength`, `strengthUnit`.
  */
 export const addMedicineIngredient = async (
     executor,
@@ -400,7 +447,9 @@ export const addMedicineIngredient = async (
 };
 
 /**
- * Ghi lịch sử thay đổi giá bán thuốc vào bảng bất biến medicine_price_history
+ * Ghi lịch sử thay đổi giá bán thuốc vào bảng bất biến `medicine_price_history`.
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - `medicineId`, `oldPrice`, `newPrice`, `changedBy`, `reason`.
  */
 export const createPriceHistory = async (
     executor,
@@ -415,7 +464,10 @@ export const createPriceHistory = async (
 };
 
 /**
- * Lấy lịch sử thay đổi giá bán của 1 thuốc
+ * Lấy lịch sử thay đổi giá bán của 1 thuốc từ `medicine_price_history` kết hợp `users`.
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách các lần thay đổi giá mới nhất trước.
  */
 export const listPriceHistoryByMedicineId = async (medicineId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -437,7 +489,11 @@ export const listPriceHistoryByMedicineId = async (medicineId, executor = pool) 
 };
 
 /**
- * Lấy danh sách lô thuốc của 1 thuốc (sắp xếp theo hạn dùng gần nhất trước — FEFO)
+ * Lấy danh sách lô thuốc của 1 thuốc từ `medicine_batches` kết hợp `suppliers` (sắp xếp theo hạn dùng gần nhất trước — FEFO).
+ * @param {number|string} medicineId - ID thuốc.
+ * @param {object} [options={}] - Tùy chọn `{ onlyInStock }` chỉ lấy lô còn tồn > 0.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách lô thuốc.
  */
 export const listBatchesByMedicineId = async (
     medicineId,
@@ -469,7 +525,10 @@ export const listBatchesByMedicineId = async (
 };
 
 /**
- * Lấy danh sách toàn bộ lô thuốc toàn kho (sắp xếp FEFO: còn tồn & còn hạn xếp trước theo HSD tăng dần)
+ * Lấy danh sách toàn bộ lô thuốc toàn kho từ `medicine_batches`, `medicines`, `suppliers` (sắp xếp FEFO: còn tồn & còn hạn xếp trước theo HSD tăng dần).
+ * @param {object} [filters={}] - Bộ lọc `q`, `medicineId`, `supplierId`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách lô thuốc toàn kho.
  */
 export const listAllBatches = async (
     { q = null, medicineId = null, supplierId = null } = {},
@@ -533,7 +592,10 @@ export const listAllBatches = async (
 // =====================================================================
 
 /**
- * Tạo lô thuốc mới với qty_remaining = 0 (tồn kho sẽ do trigger trg_stock_txn_apply cập nhật khi ghi giao dịch import)
+ * Tạo lô thuốc mới trong `medicine_batches` với `qty_remaining = 0` (tồn kho sẽ do trigger `trg_stock_txn_apply` cập nhật khi ghi giao dịch `import`).
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - Thông tin lô thuốc nhập kho.
+ * @returns {Promise<number>} ID lô thuốc vừa tạo.
  */
 export const createMedicineBatch = async (
     executor,
@@ -557,7 +619,10 @@ export const createMedicineBatch = async (
 };
 
 /**
- * Lấy và khóa dòng lô thuốc theo ID (FOR UPDATE) trong transaction để kiểm soát tồn kho an toàn
+ * Lấy và khóa dòng lô thuốc theo ID (`FOR UPDATE`) trong `medicine_batches` để kiểm soát tồn kho an toàn trong transaction.
+ * @param {number|string} batchId - ID lô thuốc.
+ * @param {object} executor - Kết nối transaction.
+ * @returns {Promise<object|null>} Bản ghi lô thuốc hoặc null.
  */
 export const findBatchByIdForUpdate = async (batchId, executor) => {
     const [rows] = await executor.execute(
@@ -583,7 +648,10 @@ export const findBatchByIdForUpdate = async (batchId, executor) => {
 };
 
 /**
- * Lấy chi tiết 1 lô thuốc theo ID (kèm tên thuốc, nhà cung cấp và số ngày còn hạn)
+ * Lấy chi tiết 1 lô thuốc theo ID từ `medicine_batches` (kèm tên thuốc từ `medicines`, nhà cung cấp từ `suppliers` và số ngày còn hạn).
+ * @param {number|string} batchId - ID lô thuốc.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object|null>} Chi tiết lô thuốc hoặc null.
  */
 export const findBatchDetailById = async (batchId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -613,7 +681,10 @@ export const findBatchDetailById = async (batchId, executor = pool) => {
 };
 
 /**
- * Ghi 1 dòng sổ kho vào bảng bất biến stock_transactions (trigger trg_stock_txn_apply tự cập nhật medicine_batches.qty_remaining)
+ * Ghi 1 dòng sổ kho vào bảng bất biến `stock_transactions` (trigger `trg_stock_txn_apply` tự cập nhật `medicine_batches.qty_remaining`).
+ * @param {object} executor - Kết nối transaction.
+ * @param {object} payload - `batchId`, `txnType`, `qtyDelta`, `dispensingItemId`, `reason`, `createdBy`.
+ * @returns {Promise<number>} ID giao dịch sổ kho vừa ghi.
  */
 export const createStockTransaction = async (
     executor,
@@ -636,7 +707,10 @@ export const createStockTransaction = async (
 };
 
 /**
- * Tra cứu sổ kho (stock_transactions) theo thuốc, lô, loại giao dịch và khoảng thời gian
+ * Tra cứu sổ kho từ `stock_transactions` kết hợp `medicine_batches`, `medicines`, `users` theo thuốc, lô, loại giao dịch và khoảng thời gian.
+ * @param {object} [filters={}] - Bộ lọc `medicineId`, `batchId`, `txnType`, `from`, `to`, `limit`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<Array<object>>} Danh sách giao dịch kho mới nhất trước.
  */
 export const listStockTransactions = async (
     {

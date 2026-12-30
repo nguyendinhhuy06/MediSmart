@@ -13,7 +13,10 @@ import {
 } from './pharmacyValidators.js';
 
 /**
- * Tra cứu danh sách nhà cung cấp (GET /api/suppliers)
+ * Tra cứu danh sách nhà cung cấp (GET /api/suppliers).
+ * @param {import('express').Request} req - Request chứa query `q` và `isActive`.
+ * @param {import('express').Response} res - Response JSON danh sách nhà cung cấp.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listSuppliers = async (req, res, next) => {
     try {
@@ -38,7 +41,10 @@ export const listSuppliers = async (req, res, next) => {
 };
 
 /**
- * Tạo nhà cung cấp thuốc mới (POST /api/suppliers)
+ * Tạo nhà cung cấp thuốc mới (POST /api/suppliers).
+ * @param {import('express').Request} req - Request chứa thông tin nhà cung cấp.
+ * @param {import('express').Response} res - Response HTTP 201 kèm dữ liệu vừa tạo.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const createSupplier = async (req, res, next) => {
     try {
@@ -59,7 +65,10 @@ export const createSupplier = async (req, res, next) => {
 };
 
 /**
- * Cập nhật thông tin nhà cung cấp thuốc (PATCH /api/suppliers/:id)
+ * Cập nhật thông tin nhà cung cấp thuốc (PATCH /api/suppliers/:id).
+ * @param {import('express').Request} req - Request chứa `params.id` và payload cập nhật.
+ * @param {import('express').Response} res - Response JSON thông tin nhà cung cấp sau cập nhật.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const updateSupplier = async (req, res, next) => {
     try {
@@ -85,7 +94,10 @@ export const updateSupplier = async (req, res, next) => {
 };
 
 /**
- * Tra cứu danh mục hoạt chất (GET /api/active-ingredients)
+ * Tra cứu danh mục hoạt chất (GET /api/active-ingredients).
+ * @param {import('express').Request} req - Request chứa query từ khóa `q`.
+ * @param {import('express').Response} res - Response JSON danh sách hoạt chất.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listActiveIngredients = async (req, res, next) => {
     try {
@@ -98,7 +110,10 @@ export const listActiveIngredients = async (req, res, next) => {
 };
 
 /**
- * Thêm mới hoạt chất vào danh mục (POST /api/active-ingredients)
+ * Thêm mới hoạt chất vào danh mục (POST /api/active-ingredients).
+ * @param {import('express').Request} req - Request chứa tên hoạt chất.
+ * @param {import('express').Response} res - Response HTTP 201 kèm hoạt chất vừa tạo.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const createActiveIngredient = async (req, res, next) => {
     try {
@@ -119,7 +134,10 @@ export const createActiveIngredient = async (req, res, next) => {
 };
 
 /**
- * Tra cứu danh mục thuốc kèm tổng tồn khả dụng (GET /api/medicines)
+ * Tra cứu danh mục thuốc kèm tổng tồn khả dụng (GET /api/medicines).
+ * @param {import('express').Request} req - Request chứa các tham số lọc danh mục thuốc.
+ * @param {import('express').Response} res - Response JSON danh sách thuốc.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listMedicines = async (req, res, next) => {
     try {
@@ -136,7 +154,10 @@ export const listMedicines = async (req, res, next) => {
 };
 
 /**
- * Lấy danh sách thuốc tồn thấp <= ngưỡng min_stock (GET /api/medicines/low-stock)
+ * Lấy danh sách thuốc tồn thấp <= ngưỡng min_stock (GET /api/medicines/low-stock).
+ * @param {import('express').Request} req - Request HTTP.
+ * @param {import('express').Response} res - Response JSON danh sách thuốc dưới định mức.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listLowStockMedicines = async (req, res, next) => {
     try {
@@ -148,7 +169,10 @@ export const listLowStockMedicines = async (req, res, next) => {
 };
 
 /**
- * Xem chi tiết 1 thuốc gồm đơn vị tính, hoạt chất, lịch sử giá và lô tồn (GET /api/medicines/:id)
+ * Xem chi tiết 1 thuốc gồm đơn vị tính, hoạt chất, lịch sử giá và lô tồn (GET /api/medicines/:id).
+ * @param {import('express').Request} req - Request chứa `params.id` là mã thuốc.
+ * @param {import('express').Response} res - Response JSON chi tiết thuốc.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getMedicineById = async (req, res, next) => {
     try {
@@ -165,7 +189,10 @@ export const getMedicineById = async (req, res, next) => {
 };
 
 /**
- * Tạo thuốc mới kèm đơn vị tính & hoạt chất (POST /api/medicines)
+ * Tạo thuốc mới kèm đơn vị tính & hoạt chất (POST /api/medicines).
+ * @param {import('express').Request} req - Request chứa payload thuốc và `req.user` thực hiện.
+ * @param {import('express').Response} res - Response HTTP 201 kèm chi tiết thuốc vừa tạo.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const createMedicine = async (req, res, next) => {
     try {
@@ -186,7 +213,10 @@ export const createMedicine = async (req, res, next) => {
 };
 
 /**
- * Cập nhật thông tin thuốc & ghi lịch sử giá nếu đổi salePrice (PATCH /api/medicines/:id)
+ * Cập nhật thông tin thuốc & ghi lịch sử giá nếu đổi salePrice (PATCH /api/medicines/:id).
+ * @param {import('express').Request} req - Request chứa `params.id` và các trường cần cập nhật.
+ * @param {import('express').Response} res - Response JSON chi tiết thuốc sau cập nhật.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const updateMedicine = async (req, res, next) => {
     try {
@@ -215,6 +245,7 @@ export const updateMedicine = async (req, res, next) => {
 // CỤM D2: CONTROLLERS CHO LÔ THUỐC & SỔ KHO
 // =====================================================================
 
+// Danh sách trạng thái lọc hợp lệ cho toàn bộ lô thuốc
 const ALLOWED_BATCH_STATUSES = [
     'expired',
     'expiring_30',
@@ -225,7 +256,10 @@ const ALLOWED_BATCH_STATUSES = [
 ];
 
 /**
- * Lấy danh sách toàn bộ lô thuốc toàn kho theo thứ tự FEFO (GET /api/medicine-batches)
+ * Lấy danh sách toàn bộ lô thuốc toàn kho theo thứ tự FEFO (GET /api/medicine-batches).
+ * @param {import('express').Request} req - Request chứa bộ lọc `q`, `medicineId`, `supplierId`, `status`.
+ * @param {import('express').Response} res - Response JSON danh sách lô kèm thống kê `summary`.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listAllMedicineBatches = async (req, res, next) => {
     try {
@@ -268,7 +302,10 @@ export const listAllMedicineBatches = async (req, res, next) => {
 };
 
 /**
- * Lấy danh sách lô thuốc của 1 thuốc (GET /api/medicines/:id/batches)
+ * Lấy danh sách lô thuốc của 1 thuốc (GET /api/medicines/:id/batches).
+ * @param {import('express').Request} req - Request chứa `params.id` và query `onlyInStock`.
+ * @param {import('express').Response} res - Response JSON danh sách lô của thuốc.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listMedicineBatches = async (req, res, next) => {
     try {
@@ -286,7 +323,10 @@ export const listMedicineBatches = async (req, res, next) => {
 };
 
 /**
- * Nhập lô thuốc mới và tự động ghi giao dịch nhập vào sổ kho (POST /api/medicine-batches)
+ * Nhập lô thuốc mới và tự động ghi giao dịch nhập vào sổ kho (POST /api/medicine-batches).
+ * @param {import('express').Request} req - Request chứa thông tin lô nhập kho.
+ * @param {import('express').Response} res - Response HTTP 201 kèm thông tin lô mới nhập.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const createMedicineBatch = async (req, res, next) => {
     try {
@@ -307,7 +347,10 @@ export const createMedicineBatch = async (req, res, next) => {
 };
 
 /**
- * Tra cứu sổ kho theo thuốc, lô, loại giao dịch và khoảng thời gian (GET /api/stock-transactions)
+ * Tra cứu sổ kho theo thuốc, lô, loại giao dịch và khoảng thời gian (GET /api/stock-transactions).
+ * @param {import('express').Request} req - Request chứa bộ lọc sổ kho.
+ * @param {import('express').Response} res - Response JSON danh sách giao dịch kho.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listStockTransactions = async (req, res, next) => {
     try {
@@ -324,7 +367,10 @@ export const listStockTransactions = async (req, res, next) => {
 };
 
 /**
- * Ghi nhận giao dịch kho thủ công: nhập bổ sung / kiểm kê điều chỉnh / hủy lô (POST /api/stock-transactions)
+ * Ghi nhận giao dịch kho thủ công: nhập bổ sung / kiểm kê điều chỉnh / hủy lô (POST /api/stock-transactions).
+ * @param {import('express').Request} req - Request chứa `batchId`, `txnType`, `qtyDelta`, `reason`.
+ * @param {import('express').Response} res - Response HTTP 201 kèm mã giao dịch và tồn kho lô cập nhật.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const createStockTransaction = async (req, res, next) => {
     try {

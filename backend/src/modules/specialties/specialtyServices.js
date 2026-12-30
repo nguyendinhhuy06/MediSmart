@@ -2,9 +2,20 @@ import pool from '../../config/database.js';
 import * as specialtyModel from './specialtyModel.js';
 import * as auditLogModel from '../logs/auditLogModel.js';
 
+/**
+ * Tạo đối tượng Error kèm HTTP statusCode để middleware xử lý lỗi trả về đúng mã trạng thái
+ * @param {string} message - Thông báo lỗi
+ * @param {number} statusCode - Mã trạng thái HTTP
+ * @returns {Error}
+ */
 const createHttpError = (message, statusCode) =>
     Object.assign(new Error(message), { statusCode });
 
+/**
+ * Chuẩn hóa bản ghi chuyên khoa từ DB (snake_case) sang định dạng trả về API (camelCase)
+ * @param {Object} row - Bản ghi từ bảng specialties
+ * @returns {Object} Đối tượng chuyên khoa đã định dạng
+ */
 const formatSpecialty = (row) => ({
     id: row.id,
     name: row.name,
@@ -16,6 +27,9 @@ const formatSpecialty = (row) => ({
 
 /**
  * Lấy danh sách chuyên khoa (mặc định chỉ lấy chuyên khoa đang hoạt động)
+ * @param {Object} [options] - Tùy chọn lọc
+ * @param {boolean} [options.includeInactive=false] - Có bao gồm chuyên khoa đã ngừng không
+ * @returns {Promise<Array>} Danh sách chuyên khoa đã chuẩn hóa
  */
 export const listSpecialties = async ({ includeInactive = false } = {}) => {
     const rows = await specialtyModel.findAll({ includeInactive });
@@ -23,7 +37,9 @@ export const listSpecialties = async ({ includeInactive = false } = {}) => {
 };
 
 /**
- * Lấy chi tiết 1 chuyên khoa theo ID
+ * Lấy chi tiết 1 chuyên khoa theo ID, ném lỗi 404 nếu không tồn tại
+ * @param {number} specialtyId - Mã chuyên khoa
+ * @returns {Promise<Object>} Chi tiết chuyên khoa
  */
 export const getSpecialtyById = async (specialtyId) => {
     const row = await specialtyModel.findById(specialtyId);
@@ -34,7 +50,10 @@ export const getSpecialtyById = async (specialtyId) => {
 };
 
 /**
- * Admin tạo chuyên khoa mới và ghi audit_logs
+ * Admin tạo chuyên khoa mới, xử lý trùng tên (409) và ghi nhật ký audit_logs
+ * @param {Object} data - Dữ liệu chuyên khoa (name, description, isActive)
+ * @param {Object} context - Ngữ cảnh thao tác (userId, ip)
+ * @returns {Promise<Object>} Chuyên khoa vừa tạo
  */
 export const createSpecialty = async (data, { userId, ip }) => {
     const name = data.name.trim();
@@ -48,12 +67,14 @@ export const createSpecialty = async (data, { userId, ip }) => {
     try {
         specialtyId = await specialtyModel.create({ name, description, isActive });
     } catch (error) {
+        // Trùng ràng buộc UNIQUE tên chuyên khoa
         if (error.code === 'ER_DUP_ENTRY') {
             throw createHttpError('Tên chuyên khoa đã tồn tại', 409);
         }
         throw error;
     }
 
+    // Ghi nhật ký hệ thống phục vụ truy vết thao tác quản trị
     await auditLogModel.create(pool, {
         userId,
         action: 'create_specialty',
@@ -69,6 +90,11 @@ export const createSpecialty = async (data, { userId, ip }) => {
 
 /**
  * Admin cập nhật thông tin / trạng thái chuyên khoa và ghi audit_logs
+ * Chặn ngừng hoạt động chuyên khoa nếu vẫn còn bác sĩ đang làm việc thuộc khoa đó
+ * @param {number} specialtyId - Mã chuyên khoa cần cập nhật
+ * @param {Object} data - Dữ liệu cập nhật (name, description, isActive, reason)
+ * @param {Object} context - Ngữ cảnh thao tác (userId, ip)
+ * @returns {Promise<Object>} Chuyên khoa sau cập nhật
  */
 export const updateSpecialty = async (specialtyId, data, { userId, ip }) => {
     const existing = await specialtyModel.findById(specialtyId);
@@ -87,6 +113,7 @@ export const updateSpecialty = async (specialtyId, data, { userId, ip }) => {
                 : null;
     }
     if (data.isActive !== undefined) {
+        // Không cho phép vô hiệu hóa chuyên khoa khi còn bác sĩ đang hoạt động
         if (data.isActive === false && Number(existing.active_doctor_count || 0) > 0) {
             throw createHttpError(
                 `Không thể ngừng chuyên khoa khi vẫn còn ${existing.active_doctor_count} bác sĩ đang hoạt động`,

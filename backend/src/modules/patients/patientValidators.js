@@ -11,6 +11,7 @@ import {
 
 export { parsePositiveIntId };
 
+// Danh sách trường hồ sơ bệnh nhân được phép cập nhật
 export const ALLOWED_PROFILE_FIELDS = [
     'fullName',
     'dateOfBirth',
@@ -22,6 +23,7 @@ export const ALLOWED_PROFILE_FIELDS = [
     'emergencyContactPhone'
 ];
 
+// Mức độ dị ứng hợp lệ và các trường cho phép sửa ở mục dị ứng
 const ALLERGY_SEVERITIES = ['mild', 'moderate', 'severe'];
 const ALLOWED_ALLERGY_UPDATE_FIELDS = ['allergen', 'reaction', 'severity', 'activeIngredientId'];
 
@@ -251,6 +253,7 @@ export const validateProvisionPatientAccount = (data = {}) => {
     return errors;
 };
 
+// Tập trạng thái lịch hẹn hợp lệ dùng cho bộ lọc danh sách lịch hẹn
 export const APPOINTMENT_STATUSES = [
     'pending',
     'confirmed',
@@ -278,6 +281,7 @@ export const validateCancelAppointment = (data = {}) => {
     return errors;
 };
 
+// Regex kiểm tra định dạng ngày giờ hẹn YYYY-MM-DD HH:MM(:SS)
 const DATETIME_INPUT_REGEX = /^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
 
 /**
@@ -397,6 +401,9 @@ export const validateCreatePatientAppointment = (data = {}) => {
     return errors;
 };
 
+/**
+ * Kiểm tra các trường liên hệ tùy chọn (SĐT, địa chỉ, liên hệ khẩn cấp) và ghi chú hồ sơ.
+ */
 const checkOptionalContactAndNote = (body, errors) => {
     checkOptionalPhoneField(body.phone, errors);
     checkOptionalAddressField(body.address, errors);
@@ -444,6 +451,7 @@ export const validateCreatePatientByStaff = (data = {}) => {
     return errors;
 };
 
+// Danh sách trường nhân viên được phép cập nhật trên hồ sơ bệnh nhân
 const ALLOWED_STAFF_PATIENT_UPDATE_FIELDS = [...ALLOWED_PROFILE_FIELDS, 'note'];
 
 /**

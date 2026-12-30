@@ -22,6 +22,7 @@ const extractSessionKey = (req) =>
  */
 export const listClinicKnowledge = async (req, res, next) => {
     try {
+        // Chuẩn hóa bộ lọc truy vấn từ query string
         const topic =
             typeof req.query.topic === 'string' && req.query.topic.trim()
                 ? req.query.topic.trim()
@@ -270,6 +271,7 @@ export const requestReceptionistHandoff = async (req, res, next) => {
             extractSessionKey(req),
             req.user
         );
+        // Trả thông báo tùy theo lễ tân đang trực tuyến hay ngoài giờ trực
         return res.status(200).json({
             success: true,
             message: data.isReceptionistOnDuty
@@ -373,6 +375,30 @@ export const closeOrReturnConversation = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             message: 'Đã cập nhật trạng thái phiên hỗ trợ',
+            data
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * Khách hàng hủy chờ lễ tân và quay lại trợ lý AI (POST /api/ai/conversations/:id/cancel-handoff)
+ */
+export const cancelHandoffByUser = async (req, res, next) => {
+    try {
+        const conversationId = parsePositiveIntId(req.params.id);
+        if (!conversationId) {
+            return res.status(400).json({ success: false, message: 'Mã hội thoại không hợp lệ' });
+        }
+        const data = await aiServices.cancelHandoffByUser(
+            conversationId,
+            extractSessionKey(req),
+            req.user
+        );
+        return res.status(200).json({
+            success: true,
+            message: 'Đã hủy yêu cầu gặp lễ tân',
             data
         });
     } catch (error) {

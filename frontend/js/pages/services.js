@@ -27,6 +27,7 @@ const state = {
     table: null
 };
 
+/** Khởi tạo trang Quản lý Dịch vụ & Bảng giá cho Admin (DataTable, bộ lọc nhóm, thao tác sửa/đổi giá/lịch sử/ngừng). */
 export async function initServicesPage() {
     if (!(await initAdminShell({ activePage: 'services' }))) return;
 
@@ -145,6 +146,7 @@ export async function initServicesPage() {
     await loadServices();
 }
 
+/** Gọi GET /api/services?includeInactive=1 để tải toàn bộ bảng giá dịch vụ vào DataTable. */
 async function loadServices() {
     state.table?.setLoading(true);
     try {
@@ -159,6 +161,10 @@ async function loadServices() {
     }
 }
 
+/**
+ * Mở drawer tạo mới hoặc chỉnh sửa thông tin dịch vụ (mã, tên, nhóm, cấu hình BHYT).
+ * @param {Object|null} svc - Đối tượng dịch vụ khi sửa, null khi tạo mới.
+ */
 function openServiceDrawer(svc) {
     const isEdit = Boolean(svc);
     const fields = [
@@ -285,6 +291,10 @@ function openServiceDrawer(svc) {
     });
 }
 
+/**
+ * Mở drawer điều chỉnh giá dịch vụ (yêu cầu nhập lý do và xác nhận trước khi gửi PATCH /services/:id).
+ * @param {Object} svc - Dịch vụ cần đổi giá.
+ */
 function openPriceChangeDrawer(svc) {
     openFormDrawer({
         title: `Đổi giá: ${svc.name}`,
@@ -346,6 +356,10 @@ function openPriceChangeDrawer(svc) {
     });
 }
 
+/**
+ * Mở modal xem lịch sử điều chỉnh giá của một dịch vụ từ GET /api/services/:id.
+ * @param {Object} svc - Dịch vụ cần xem lịch sử giá.
+ */
 async function openPriceHistoryModal(svc) {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop show';
@@ -427,6 +441,10 @@ async function openPriceHistoryModal(svc) {
     }
 }
 
+/**
+ * Ngừng hoặc kích hoạt lại một dịch vụ (ngừng yêu cầu nhập lý do).
+ * @param {Object} svc - Dịch vụ cần đổi trạng thái.
+ */
 async function handleToggleService(svc) {
     const isActive = Boolean(svc.isActive);
     if (isActive) {

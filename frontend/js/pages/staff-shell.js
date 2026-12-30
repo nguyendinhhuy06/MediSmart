@@ -16,6 +16,7 @@ import { escapeHtml } from '../utils/helpers.js';
 
 let staffShellInitialized = false;
 
+/** Hiển thị tên, vai trò và chữ cái đại diện của nhân viên đang đăng nhập lên header/sidebar. */
 export function renderStaffHeaderUser() {
     const user = getUserDisplay();
     document.querySelectorAll('.user-name-display').forEach((el) => {
@@ -29,6 +30,10 @@ export function renderStaffHeaderUser() {
     });
 }
 
+/**
+ * Đánh dấu mục điều hướng đang kích hoạt trên sidebar theo `activePage`.
+ * @param {string} activePage - Định danh trang hiện tại.
+ */
 function markActiveStaffNav(activePage) {
     if (!activePage) return;
     document.querySelectorAll('#sidebarNav .nav-item[data-page]').forEach((link) => {
@@ -42,6 +47,7 @@ function markActiveStaffNav(activePage) {
     });
 }
 
+/** Khởi tạo nút chuông thông báo nội bộ trên header nhân viên và gắn sự kiện mở/đóng, đánh dấu đã đọc. */
 async function initStaffNotifications() {
     const headerRight = document.querySelector('.header-right');
     if (!headerRight || document.getElementById('staffNotifBtn')) return;
@@ -95,6 +101,7 @@ async function initStaffNotifications() {
     await loadStaffNotifications();
 }
 
+/** Gọi GET /api/notifications để cập nhật badge số lượng chưa đọc và danh sách thông báo nội bộ. */
 export async function loadStaffNotifications() {
     const badgeEl = document.getElementById('staffNotifBadge');
     const listEl = document.getElementById('staffNotifItems');
@@ -140,6 +147,14 @@ const STAFF_USER_MENU_LINKS = {
     ]
 };
 
+/**
+ * Khởi tạo khung giao diện dùng chung cho các trang nhân viên (Lễ tân, Bác sĩ, Dược sĩ):
+ * xác thực vai trò, gắn header/dropdown người dùng, thông báo nội bộ, heartbeat trực chat và nút đăng xuất.
+ * @param {Object} [options]
+ * @param {Array<string>} [options.allowedRoles=[]] - Danh sách vai trò được phép truy cập trang.
+ * @param {string} [options.activePage=''] - Mã trang đang mở để tô sáng menu sidebar.
+ * @returns {Promise<boolean>} True nếu xác thực thành công và đã khởi tạo shell.
+ */
 export async function initStaffShell({ allowedRoles = [], activePage = '' } = {}) {
     if (!(await requireAuth(allowedRoles))) {
         return false;

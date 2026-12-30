@@ -1,6 +1,7 @@
 /**
  * MediSmart - Trang Danh mục thuốc (Dược sĩ)
  * Nối BE thật: GET/POST/PATCH /api/medicines, GET /api/medicines/:id, GET/POST /api/active-ingredients.
+ * Cho phép tra cứu, lọc thuốc kê đơn/không kê đơn, xem chi tiết lô tồn & lịch sử giá, thêm/sửa thuốc và bật/tắt trạng thái sử dụng.
  */
 
 import { initStaffShell } from './staff-shell.js';
@@ -31,6 +32,7 @@ const filterState = {
     status: 'all'
 };
 
+/** Đóng drawer chi tiết hoặc biểu mẫu thuốc và trả focus về phần tử kích hoạt trước đó. */
 function closeDrawer() {
     document.getElementById('medDrawerBackdrop')?.remove();
     document.getElementById('medDrawerPanel')?.remove();
@@ -40,6 +42,11 @@ function closeDrawer() {
     activeTrigger = null;
 }
 
+/**
+ * Mở drawer xem chi tiết thuốc: đơn vị quy đổi, hoạt chất, lô còn tồn và lịch sử thay đổi giá.
+ * @param {Object} medSummary - Dữ liệu tóm tắt thuốc từ bảng.
+ * @param {HTMLElement} [triggerEl] - Phần tử nút kích hoạt để khôi phục focus khi đóng.
+ */
 async function openMedicineDetailDrawer(medSummary, triggerEl) {
     closeDrawer();
     activeTrigger = triggerEl || document.activeElement;
@@ -83,6 +90,7 @@ async function openMedicineDetailDrawer(medSummary, triggerEl) {
     panel.querySelector('#medDetailCloseFooterBtn')?.addEventListener('click', closeDrawer);
     panel.querySelector('#medDrawerCloseBtn')?.focus();
 
+    // Tải chi tiết đầy đủ của thuốc từ API để lấy đơn vị, hoạt chất, lô tồn và lịch sử giá
     let detail = medSummary;
     try {
         const res = await api.get(`/medicines/${medSummary.id}`);
@@ -187,12 +195,18 @@ async function openMedicineDetailDrawer(medSummary, triggerEl) {
     `;
 }
 
+/**
+ * Mở drawer thêm mới hoặc chỉnh sửa thông tin thuốc, đơn vị quy đổi phụ, hoạt chất và cấu hình BHYT (chỉ Admin).
+ * @param {Object|null} [medSummary=null] - Dữ liệu thuốc khi chỉnh sửa, null nếu tạo mới.
+ * @param {HTMLElement|null} [triggerEl=null] - Phần tử kích hoạt để khôi phục focus.
+ */
 async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
     closeDrawer();
     isSubmitting = false;
     activeTrigger = triggerEl || document.activeElement;
     const isEdit = Boolean(medSummary);
 
+    // Nếu đang sửa mà dữ liệu chưa có danh sách đơn vị/hoạt chất thì gọi API lấy chi tiết
     let med = medSummary;
     if (isEdit && (!Array.isArray(med?.units) || !Array.isArray(med?.ingredients))) {
         try {
@@ -370,6 +384,7 @@ async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
     panel.querySelector('#medFormCloseBtn')?.addEventListener('click', closeDrawer);
     panel.querySelector('#medFormCancelBtn')?.addEventListener('click', closeDrawer);
 
+    // Gắn sự kiện thêm/xóa dòng đơn vị quy đổi phụ
     const extraWrap = panel.querySelector('#medExtraUnitsWrap');
     panel.querySelector('#medAddUnitBtn')?.addEventListener('click', () => {
         extraWrap?.insertAdjacentHTML('beforeend', renderExtraUnitRow());
@@ -379,6 +394,7 @@ async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
         if (rm) rm.closest('.med-extra-unit-row')?.remove();
     });
 
+    // Gắn sự kiện thêm nhanh hoạt chất mới qua API /active-ingredients
     panel.querySelector('#medAddIngBtn')?.addEventListener('click', async () => {
         const input = panel.querySelector('#medNewIngInput');
         const name = input?.value.trim();
@@ -403,6 +419,7 @@ async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
     const submitBtn = panel.querySelector('#medFormSubmitBtn');
     const errEl = panel.querySelector('#medFormError');
 
+    // Xử lý submit biểu mẫu tạo mới / cập nhật thuốc (POST /medicines hoặc PATCH /medicines/:id)
     form?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
@@ -506,6 +523,10 @@ async function openMedicineFormDrawer(medSummary = null, triggerEl = null) {
     panel.querySelector('#medCodeInput')?.focus();
 }
 
+/**
+ * Chuyển đổi trạng thái hoạt động / ngừng sử dụng của thuốc (yêu cầu nhập lý do).
+ * @param {Object} med - Thông tin thuốc cần đổi trạng thái.
+ */
 async function handleToggleStatus(med) {
     const nextActive = !Boolean(med.isActive);
     const reason = await promptReason({
@@ -527,6 +548,7 @@ async function handleToggleStatus(med) {
     }
 }
 
+/** Khởi tạo giao diện khung bộ lọc, bảng DataTable và gắn sự kiện thao tác danh mục thuốc. */
 function renderShellAndFilters() {
     const root = document.getElementById('pharmacyMedicinesRoot');
     if (!root) return;
@@ -634,6 +656,7 @@ function renderShellAndFilters() {
         ]
     });
 
+    // Xử lý sự kiện click các nút Chi tiết / Sửa / Ngừng dùng trong bảng thuốc
     tableWrap?.addEventListener('click', (e) => {
         const detailBtn = e.target.closest('.med-btn-detail');
         if (detailBtn) {
@@ -654,6 +677,7 @@ function renderShellAndFilters() {
         }
     });
 
+    // Gắn sự kiện cho nút tạo thuốc mới và các bộ lọc tìm kiếm
     document.getElementById('medCreateBtn')?.addEventListener('click', (e) => {
         openMedicineFormDrawer(null, e.currentTarget);
     });
@@ -682,6 +706,7 @@ function renderShellAndFilters() {
     refreshIcons();
 }
 
+/** Tải danh sách hoạt chất từ GET /api/active-ingredients để hiển thị trong form thuốc. */
 async function loadActiveIngredients() {
     try {
         const res = await api.get('/active-ingredients');
@@ -691,6 +716,7 @@ async function loadActiveIngredients() {
     }
 }
 
+/** Tải danh sách thuốc theo filterState từ GET /api/medicines và cập nhật bảng dữ liệu. */
 async function loadMedicines() {
     dataTableInstance?.setLoading?.(true);
     try {
@@ -711,12 +737,14 @@ async function loadMedicines() {
     }
 }
 
+// Đóng drawer khi nhấn phím Escape
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.getElementById('medDrawerPanel')) {
         closeDrawer();
     }
 });
 
+// Khởi tạo trang Danh mục thuốc sau khi xác thực quyền Dược sĩ hoặc Admin
 document.addEventListener('DOMContentLoaded', async () => {
     const shell = await initStaffShell({ allowedRoles: ['pharmacist', 'admin'], activePage: 'pharmacy-medicines' });
     if (!shell) return;

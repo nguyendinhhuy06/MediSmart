@@ -9,10 +9,13 @@ import {
     checkOptionalAddressField
 } from '../../shared/commonValidators.js';
 
+/** Danh sách mã vai trò hợp lệ trong hệ thống MediSmart */
 export const VALID_ROLES = ['admin', 'receptionist', 'doctor', 'pharmacist', 'patient'];
 
 /**
  * Validate dữ liệu Admin tạo tài khoản mới (POST /api/users) — tái sử dụng từ commonValidators
+ * @param {Object} [data={}] - Payload tạo tài khoản từ client
+ * @returns {string[]} Danh sách lỗi (rỗng nếu hợp lệ)
  */
 export const validateCreateUser = (data = {}) => {
     const body = ensureObject(data);
@@ -56,10 +59,13 @@ export const validateCreateUser = (data = {}) => {
     return errors;
 };
 
+/** Danh sách các trường được phép cập nhật khi Admin chỉnh sửa tài khoản */
 const ALLOWED_UPDATE_USER_FIELDS = ['fullName', 'email', 'phone', 'role', 'password'];
 
 /**
  * Validate dữ liệu Admin cập nhật thông tin tài khoản (PATCH /api/users/:id)
+ * @param {Object} [data={}] - Payload cập nhật tài khoản
+ * @returns {string[]} Danh sách lỗi (rỗng nếu hợp lệ)
  */
 export const validateUpdateUser = (data = {}) => {
     const body = ensureObject(data);
@@ -102,6 +108,8 @@ export const validateUpdateUser = (data = {}) => {
 
 /**
  * Validate dữ liệu khóa/mở khóa tài khoản (PATCH /api/users/:id/status)
+ * @param {Object} [data={}] - Payload gồm isActive (boolean) và tùy chọn reason
+ * @returns {string[]} Danh sách lỗi (rỗng nếu hợp lệ)
  */
 export const validateUpdateUserStatus = (data = {}) => {
     const body = ensureObject(data);

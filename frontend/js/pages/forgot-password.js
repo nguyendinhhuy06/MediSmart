@@ -7,6 +7,9 @@ import { forgotPassword } from '../auth.js';
 import { Toast } from '../components/toast.js';
 import { refreshIcons } from '../app.js';
 
+/**
+ * Khởi tạo trang Quên mật khẩu: kiểm tra email hợp lệ, gọi API gửi OTP và chuyển hướng sang trang xác minh
+ */
 export function initForgotPassword() {
     const forgotForm = document.getElementById('forgotForm');
     const accountInput = document.getElementById('account');
@@ -18,11 +21,17 @@ export function initForgotPassword() {
 
     if (!forgotForm) return;
 
+    /**
+     * Xóa trạng thái lỗi hiển thị dưới ô nhập liệu
+     */
     function clearFieldError(input, errorEl) {
         if (input) input.classList.remove('error');
         if (errorEl) errorEl.innerHTML = '';
     }
 
+    /**
+     * Hiển thị thông báo lỗi inline kèm icon cảnh báo dưới ô nhập liệu
+     */
     function showFieldError(input, errorEl, message) {
         if (input) input.classList.add('error');
         if (errorEl) {
@@ -38,6 +47,7 @@ export function initForgotPassword() {
         accountInput.addEventListener('input', () => clearFieldError(accountInput, accountError));
     }
 
+    // Xử lý submit form yêu cầu gửi mã OTP qua email
     forgotForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearFieldError(accountInput, accountError);

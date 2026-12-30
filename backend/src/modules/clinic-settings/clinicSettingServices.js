@@ -18,7 +18,9 @@ const FIELD_TO_KEY = {
     bhytBaseSalaryEffectiveFrom: 'bhyt_base_salary_effective_from'
 };
 
-// Parse chuỗi '1,2,3,4,5,6' thành mảng số thứ tự ngày làm việc hợp lệ [1..7]
+/**
+ * Parse chuỗi '1,2,3,4,5,6' thành mảng số thứ tự ngày làm việc hợp lệ [1..7]
+ */
 const parseWorkingWeekdays = (raw) => {
     const str = typeof raw === 'string' && raw.trim() ? raw : '1,2,3,4,5,6';
     const days = str
@@ -28,13 +30,17 @@ const parseWorkingWeekdays = (raw) => {
     return days.length > 0 ? Array.from(new Set(days)).sort((a, b) => a - b) : [1, 2, 3, 4, 5, 6];
 };
 
-// Chuẩn hóa số điện thoại dùng cho href="tel:..." (chỉ giữ chữ số và dấu +)
+/**
+ * Chuẩn hóa số điện thoại dùng cho href="tel:..." (chỉ giữ chữ số và dấu +)
+ */
 const deriveTelFromDisplay = (display) => {
     const cleaned = String(display || '').replace(/[^\d+]/g, '');
     return cleaned || '19001234';
 };
 
-// Đổi chuỗi sang số; chỉ dùng giá trị mặc định khi không phải số (giữ được giá trị 0)
+/**
+ * Đổi chuỗi sang số; chỉ dùng giá trị mặc định khi rỗng hoặc không phải số (giữ nguyên giá trị 0)
+ */
 const toNumberOr = (value, fallback) => {
     const num = Number(value);
     return value !== undefined && value !== null && value !== '' && Number.isFinite(num)
@@ -78,6 +84,7 @@ export const getClinicSettings = async () => {
  * Cập nhật cấu hình phòng khám (chỉ các trường được gửi lên), ghi audit_logs và trả về cấu hình mới nhất
  */
 export const updateClinicSettings = async (data, userId, ipAddress = null) => {
+    // Chuyển các trường camelCase được gửi lên thành cặp [setting_key, setting_value] để upsert vào DB
     const entries = Object.entries(FIELD_TO_KEY)
         .filter(([field]) => data[field] !== undefined)
         .map(([field, key]) => {

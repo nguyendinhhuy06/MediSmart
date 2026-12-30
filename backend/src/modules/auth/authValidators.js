@@ -58,6 +58,7 @@ export const validateLogin = (data = {}) => {
     const { username, email, phone, password } = ensureObject(data);
     const errors = [];
 
+    // Lấy định danh đầu tiên có giá trị trong 3 trường: username, email, phone
     const rawIdentifier =
         (typeof username === 'string' && username.trim()) ||
         (typeof email === 'string' && email.trim()) ||

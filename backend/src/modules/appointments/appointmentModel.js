@@ -1,7 +1,7 @@
 import pool from '../../config/database.js';
 
 /**
- * Lấy danh sách lịch hẹn theo tập patient_id (bản thân bệnh nhân + người thân liên kết)
+ * Lấy danh sách lịch hẹn theo tập patient_id (bản thân bệnh nhân + người thân liên kết) từ bảng appointments
  */
 export const listByPatientIds = async (
     patientIds,
@@ -607,7 +607,7 @@ export const findDoctorIdByUserId = async (userId, executor = pool) => {
 };
 
 /**
- * Tra cứu danh sách lịch hẹn đa điều kiện cho Lễ tân / Bác sĩ / Admin / Bệnh nhân
+ * Lấy danh sách lịch hẹn đa điều kiện cho Lễ tân / Bác sĩ / Admin / Bệnh nhân (bảng appointments)
  */
 export const listAppointments = async (
     {
@@ -1240,7 +1240,12 @@ export const listPublicDisplayQueueTickets = async (
             qt.ticket_number,
             qt.status,
             qt.priority,
-            qt.called_at
+            qt.called_at,
+            (
+                SELECT COUNT(*)
+                FROM queue_status_logs qsl
+                WHERE qsl.ticket_id = qt.id AND qsl.new_status = 'called'
+            ) AS call_count
          FROM queue_tickets qt
          JOIN patients p ON p.id = qt.patient_id
          JOIN doctors d ON d.id = qt.doctor_id

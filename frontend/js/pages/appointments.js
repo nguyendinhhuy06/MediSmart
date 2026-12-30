@@ -41,11 +41,17 @@ const state = {
     submittingCancel: false
 };
 
+/**
+ * Kiểm tra xem có đang bật chế độ giả lập phát triển (?dev=1) trên URL hay không
+ */
 function isDevEnvironment() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('dev') === '1';
 }
 
+/**
+ * Lấy ngày hiện tại YYYY-MM-DD theo múi giờ Việt Nam
+ */
 function getTodayVnDateStr() {
     return new Intl.DateTimeFormat('en-CA', {
         timeZone: VN_TIMEZONE,
@@ -55,6 +61,9 @@ function getTodayVnDateStr() {
     }).format(new Date());
 }
 
+/**
+ * Lấy giờ hiện tại HH:mm:ss theo múi giờ Việt Nam để hiển thị thời điểm đồng bộ hàng chờ
+ */
 function getCurrentVnTimeHms() {
     return new Intl.DateTimeFormat('vi-VN', {
         timeZone: VN_TIMEZONE,
@@ -65,6 +74,9 @@ function getCurrentVnTimeHms() {
     }).format(new Date());
 }
 
+/**
+ * Chuẩn hóa chuỗi trạng thái lịch hẹn (đổi dấu gạch ngang sang gạch dưới nếu có)
+ */
 function normalizeStatus(status) {
     if (status === 'checked-in') return 'checked_in';
     if (status === 'in-progress') return 'in_progress';
@@ -72,6 +84,9 @@ function normalizeStatus(status) {
     return status || 'pending';
 }
 
+/**
+ * Khởi tạo trang Quản lý lịch hẹn của bệnh nhân: kiểm tra quyền, gắn sự kiện và tải dữ liệu ban đầu
+ */
 export async function initAppointmentsPage() {
     const allowed = await initPatientShell({ activePage: 'appointments' });
     if (!allowed) return;
@@ -81,6 +96,9 @@ export async function initAppointmentsPage() {
     await loadAppointmentsPageData();
 }
 
+/**
+ * Gắn sự kiện chuyển tab Sắp tới / Lịch sử, lọc trạng thái và sắp xếp danh sách
+ */
 function setupStaticControls() {
     // Tabs Sắp tới / Lịch sử
     document.querySelectorAll('.appt-tab-btn').forEach(btn => {
@@ -118,6 +136,9 @@ function setupStaticControls() {
     populateStatusFilterOptions();
 }
 
+/**
+ * Cập nhật các tùy chọn lọc trạng thái tương ứng với tab đang chọn (Sắp tới hoặc Lịch sử)
+ */
 function populateStatusFilterOptions() {
     const select = document.getElementById('apptStatusFilter');
     if (!select) return;
@@ -141,6 +162,9 @@ function populateStatusFilterOptions() {
     select.value = state.statusFilter;
 }
 
+/**
+ * Gọi API tải danh sách lịch hẹn (/api/appointments) và cấu hình phòng khám (/api/clinic-settings)
+ */
 async function loadAppointmentsPageData() {
     const listContainer = document.getElementById('appointmentsListContainer');
     if (listContainer) renderSkeleton(listContainer, 3);
@@ -179,6 +203,9 @@ async function loadAppointmentsPageData() {
 /* ============================================================
    DANH SÁCH CARD LỊCH HẸN
    ============================================================ */
+/**
+ * Lọc, sắp xếp và render danh sách thẻ lịch hẹn, đồng thời gắn sự kiện hủy lịch / giả lập check-in
+ */
 function renderAppointmentsList() {
     const listContainer = document.getElementById('appointmentsListContainer');
     if (!listContainer) return;
@@ -231,6 +258,9 @@ function renderAppointmentsList() {
     });
 }
 
+/**
+ * Tạo HTML cho từng thẻ lịch hẹn với thông báo từ phòng khám và các nút thao tác theo trạng thái
+ */
 function renderAppointmentCard(appt) {
     const st = appt.status;
     const isToday = appt.date === getTodayVnDateStr();
@@ -345,6 +375,9 @@ function renderAppointmentCard(appt) {
 /* ============================================================
    MODAL HỦY LỊCH (CHỌN LÝ DO + CHÍNH SÁCH HỦY)
    ============================================================ */
+/**
+ * Mở modal xác nhận hủy lịch hẹn kèm chính sách hủy và danh sách lý do
+ */
 function openCancelModal(appt) {
     state.cancellingAppt = appt;
     const modalBody = document.getElementById('cancelApptModalBody');
@@ -467,11 +500,17 @@ function openCancelModal(appt) {
 /* ============================================================
    KHỐI "SỐ THỨ TỰ HÀNG CHỜ" (CHỈ HIỆN KHI CÓ LỊCH HÔM NAY CHECKED_IN)
    ============================================================ */
+/**
+ * Tìm lịch hẹn trong ngày hôm nay đã ở trạng thái checked_in để hiển thị khối hàng chờ
+ */
 function getTodayCheckedInAppointment() {
     const today = getTodayVnDateStr();
     return state.appointments.find(a => a.date === today && a.status === 'checked_in') || null;
 }
 
+/**
+ * Đồng bộ hiển thị khối Số thứ tự hàng chờ và bật/tắt cơ chế polling tự động
+ */
 async function syncQueueSection() {
     const queueContainer = document.getElementById('queueWidgetContainer');
     if (!queueContainer) return;
@@ -489,6 +528,9 @@ async function syncQueueSection() {
     }
 }
 
+/**
+ * Gọi API GET /api/queues/today để cập nhật thông tin vé hàng chờ trực tiếp của bệnh nhân
+ */
 async function fetchAndRenderQueue(appointmentId) {
     const queueContainer = document.getElementById('queueWidgetContainer');
     if (!queueContainer) return;
@@ -524,6 +566,9 @@ async function fetchAndRenderQueue(appointmentId) {
     }
 }
 
+/**
+ * Render thẻ hiển thị số thứ tự hiện tại, số đang gọi và nút bật/tắt tự động làm mới
+ */
 function renderQueueCard(container, q) {
     // Lưu ý bảo mật: chỉ hiển thị số thứ tự, mã lịch và tên viết tắt; KHÔNG hiển thị thông tin y tế
     container.innerHTML = `
@@ -583,6 +628,9 @@ function renderQueueCard(container, q) {
     });
 }
 
+/**
+ * Bắt đầu vòng lặp polling cập nhật hàng chờ định kỳ mỗi QUEUE_POLL_MS giây
+ */
 function startQueuePolling() {
     stopQueuePolling();
     if (!state.queueAutoRefresh || document.hidden) return;
@@ -598,6 +646,9 @@ function startQueuePolling() {
     }, QUEUE_POLL_MS);
 }
 
+/**
+ * Dừng vòng lặp polling cập nhật hàng chờ
+ */
 function stopQueuePolling() {
     if (state.queueTimerId) {
         clearInterval(state.queueTimerId);
@@ -605,6 +656,9 @@ function stopQueuePolling() {
     }
 }
 
+/**
+ * Tạm dừng polling khi tab trình duyệt ẩn và tự động cập nhật lại khi người dùng quay lại tab
+ */
 function setupVisibilityHandler() {
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
@@ -620,6 +674,9 @@ function setupVisibilityHandler() {
 /* ============================================================
    CÔNG CỤ GIẢ LẬP DEV (CHỈ HIỆN Ở LOCALHOST / DEV)
    ============================================================ */
+/**
+ * Gọi API chuyển trạng thái lịch hẹn sang checked_in phục vụ kiểm thử trong môi trường dev
+ */
 async function simulateCheckIn(apptId) {
     try {
         const res = await api.patch(`/appointments/${apptId}/status`, { status: 'checked_in' });
@@ -633,6 +690,9 @@ async function simulateCheckIn(apptId) {
     }
 }
 
+/**
+ * Render thanh công cụ giả lập sự kiện phòng khám (chỉ hiện khi có ?dev=1)
+ */
 function renderDevSimulationBar() {
     const devBar = document.getElementById('apptDevToolbar');
     if (!devBar) return;

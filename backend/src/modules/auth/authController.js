@@ -41,6 +41,7 @@ export const login = async (req, res, next) => {
         }
 
         const { username, email, phone, password } = req.body;
+        // Xác định định danh đăng nhập theo thứ tự ưu tiên: username > email > số điện thoại
         const identifier =
             typeof username === 'string' && username.trim()
                 ? username.trim()

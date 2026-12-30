@@ -11,6 +11,11 @@ import { refreshIcons } from '../app.js';
 /**
  * Render Skeleton Loading dạng thẻ
  */
+/**
+ * Render giao diện tải dữ liệu giả lập (Skeleton Loading) dạng thẻ vào container.
+ * @param {HTMLElement} container - Phần tử DOM chứa danh sách skeleton.
+ * @param {number} [count=2] - Số lượng thẻ skeleton cần hiển thị.
+ */
 export function renderSkeleton(container, count = 2) {
     if (!container) return;
     const cards = Array.from({ length: count }, () => `
@@ -30,6 +35,18 @@ export function renderSkeleton(container, count = 2) {
 
 /**
  * Render Empty State dùng chung
+ */
+/**
+ * Render trạng thái rỗng (Empty State) dùng chung cho Cổng Bệnh nhân,
+ * hỗ trợ nút hành động dạng liên kết (`actionHref`) hoặc callback (`onAction`).
+ * @param {HTMLElement} container - Phần tử DOM đích.
+ * @param {Object} [options={}] - Cấu hình hiển thị trạng thái rỗng.
+ * @param {string} [options.icon='inbox'] - Tên icon Lucide.
+ * @param {string} [options.title='Chưa có dữ liệu'] - Tiêu đề trạng thái rỗng.
+ * @param {string} [options.description] - Mô tả chi tiết.
+ * @param {string} [options.actionText=''] - Nhãn nút hành động (nếu có).
+ * @param {string} [options.actionHref=''] - Đường dẫn điều hướng khi bấm nút.
+ * @param {Function|null} [options.onAction=null] - Callback khi bấm nút nếu không dùng `actionHref`.
  */
 export function renderEmptyState(container, {
     icon = 'inbox',
@@ -68,6 +85,16 @@ export function renderEmptyState(container, {
 
 /**
  * Render Error State có nút "Thử lại"
+ */
+/**
+ * Render trạng thái lỗi (Error State) kèm nút "Thử lại" cho Cổng Bệnh nhân.
+ * Nếu không truyền `onRetry`, mặc định sẽ tải lại trang khi người dùng bấm thử lại.
+ * @param {HTMLElement} container - Phần tử DOM đích.
+ * @param {Object} [options={}] - Cấu hình hiển thị lỗi.
+ * @param {string} [options.title='Không thể tải dữ liệu'] - Tiêu đề lỗi.
+ * @param {string} [options.message] - Thông điệp mô tả lỗi.
+ * @param {string} [options.retryText='Thử lại'] - Nhãn nút thử lại.
+ * @param {Function|null} [options.onRetry=null] - Callback xử lý khi người dùng bấm nút thử lại.
  */
 export function renderErrorState(container, {
     title = 'Không thể tải dữ liệu',
@@ -113,6 +140,7 @@ export {
     getStatusBadge as renderStatusBadge
 };
 
+/** Tập hợp các tiện ích UI dùng chung cho Cổng Bệnh nhân. */
 export const PortalUI = {
     Toast,
     openModal,

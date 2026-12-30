@@ -10,6 +10,7 @@ export const findAll = async (
     const conditions = ['d.deleted_at IS NULL', 'u.deleted_at IS NULL'];
     const params = [];
 
+    // Mặc định chỉ hiển thị bác sĩ có hồ sơ, tài khoản và chuyên khoa đều đang hoạt động
     if (!includeInactive) {
         conditions.push('d.is_active = 1', 'u.is_active = 1', 's.is_active = 1');
     }
@@ -220,6 +221,7 @@ export const hasOverlappingSchedule = async (
     excludeScheduleId = 0,
     executor = pool
 ) => {
+    // Điều kiện giao khoảng thời gian: start_time < newEnd AND end_time > newStart
     const [rows] = await executor.execute(
         `SELECT id
          FROM doctor_schedules
@@ -426,6 +428,7 @@ export const deleteException = async (exceptionId, doctorId, executor = pool) =>
  * Thay thế toàn bộ lịch làm việc theo tuần của bác sĩ trong transaction
  */
 export const replaceSchedules = async (executor, doctorId, schedules = []) => {
+    // Xóa toàn bộ ca cũ rồi chèn lại danh sách mới để đảm bảo đồng bộ trong cùng transaction
     await executor.execute(`DELETE FROM doctor_schedules WHERE doctor_id = ?`, [doctorId]);
 
     for (const item of schedules) {

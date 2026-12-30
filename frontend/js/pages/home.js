@@ -18,6 +18,9 @@ import {
 import { escapeHtml, formatCurrency } from '../utils/helpers.js';
 import { refreshIcons } from '../app.js';
 
+/**
+ * Khởi tạo toàn bộ tính năng tương tác trên Trang chủ công khai (header, scrollspy, drawer, modal, AI chat, form liên hệ)
+ */
 export function initHome() {
     const header = document.getElementById('publicHeader');
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
@@ -759,6 +762,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     });
 }
 
+/**
+ * Định dạng chuỗi ngày làm việc trong tuần kèm khung giờ mở cửa để hiển thị trên trang chủ
+ */
 function formatWorkingWeekdaysText(weekdays, hoursStr) {
     const days = Array.isArray(weekdays) ? weekdays.map(Number) : [1, 2, 3, 4, 5, 6];
     const hasSun = days.includes(7);
@@ -768,6 +774,9 @@ function formatWorkingWeekdaysText(weekdays, hoursStr) {
     return `${rangeLabel}: ${hours}`;
 }
 
+/**
+ * Đồng bộ thông tin phòng khám công khai (hotline, địa chỉ, bản đồ, giờ làm việc) từ GET /api/clinic-settings
+ */
 async function syncPublicClinicSettings() {
     try {
         const res = await api.get('/clinic-settings');

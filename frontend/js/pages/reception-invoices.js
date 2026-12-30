@@ -51,6 +51,7 @@ const filterState = {
     status: 'all'
 };
 
+/** Định dạng chuỗi thời gian ISO sang dd/mm/yyyy HH:mm theo giờ Việt Nam. */
 function formatVnDateTime(isoStr) {
     if (!isoStr) return '—';
     try {
@@ -68,12 +69,14 @@ function formatVnDateTime(isoStr) {
     }
 }
 
+/** Tổng hợp danh sách tên phương thức thanh toán không trùng lặp từ các lần thu tiền. */
 function getMethodsSummary(payments = []) {
     if (!Array.isArray(payments) || payments.length === 0) return 'Chưa có';
     const uniq = Array.from(new Set(payments.map((p) => METHOD_LABEL[p.method] || p.method)));
     return uniq.join(', ');
 }
 
+/** Đóng toàn bộ drawer chi tiết/tạo hóa đơn và modal thu tiền đang mở, trả focus về nút kích hoạt. */
 function closeOverlays() {
     document.getElementById('invDrawerBackdrop')?.remove();
     document.getElementById('invDrawerPanel')?.remove();
@@ -84,10 +87,15 @@ function closeOverlays() {
     activeOverlayTrigger = null;
 }
 
+/** Đóng riêng modal thu tiền/VNPAY mà giữ nguyên drawer chi tiết hóa đơn phía sau. */
 function closePayModalOnly() {
     document.getElementById('invPayModalBackdrop')?.remove();
 }
 
+/**
+ * Đổ dữ liệu hóa đơn vào vùng `#invoicePrintArea` để phục vụ in biên lai.
+ * @param {Object} inv - Chi tiết hóa đơn từ API /invoices/:id.
+ */
 function renderPrintArea(inv) {
     const printEl = document.getElementById('invoicePrintArea');
     if (!printEl || !inv) return;
@@ -214,6 +222,7 @@ function renderPrintArea(inv) {
     `;
 }
 
+/** Tải chi tiết hóa đơn theo ID và kích hoạt hộp thoại in của trình duyệt. */
 async function handlePrintInvoice(invoiceId) {
     try {
         const res = await api.get(`/invoices/${invoiceId}`);
@@ -228,6 +237,11 @@ async function handlePrintInvoice(invoiceId) {
     }
 }
 
+/**
+ * Mở drawer xem chi tiết hóa đơn (items, BHYT, lịch sử thanh toán, lịch sử điều chỉnh).
+ * @param {number} invoiceId - ID hóa đơn cần xem.
+ * @param {HTMLElement} [triggerEl] - Phần tử kích hoạt để khôi phục focus khi đóng.
+ */
 async function openDetailDrawer(invoiceId, triggerEl) {
     closeOverlays();
     activeOverlayTrigger = triggerEl || document.activeElement;
@@ -284,6 +298,11 @@ async function openDetailDrawer(invoiceId, triggerEl) {
     renderDetailDrawerContent(panel, inv);
 }
 
+/**
+ * Render nội dung chi tiết hóa đơn và gắn sự kiện thu tiền, VNPAY-QR, in, hủy, hoàn tiền, giảm giá.
+ * @param {HTMLElement} panel - Thẻ aside drawer chi tiết.
+ * @param {Object} inv - Đối tượng chi tiết hóa đơn.
+ */
 function renderDetailDrawerContent(panel, inv) {
     const canPay = (inv.status === 'unpaid' || inv.status === 'partial') && Number(inv.remainingAmount || 0) > 0;
     const canCancel = !['cancelled', 'refunded'].includes(inv.status) && Number(inv.paidAmount || 0) === 0;
@@ -474,6 +493,7 @@ function renderDetailDrawerContent(panel, inv) {
         openPaymentModal(inv, panel.querySelector('#invDetailPayBtn'))
     );
 
+    // Hủy hóa đơn (chỉ áp dụng khi chưa thu tiền) qua POST /invoices/:id/adjustments
     panel.querySelector('#invDetailCancelBtn')?.addEventListener('click', async () => {
         const reason = await promptReason({
             title: `Hủy hóa đơn ${inv.invoiceCode}`,
@@ -495,6 +515,7 @@ function renderDetailDrawerContent(panel, inv) {
         }
     });
 
+    // Hoàn tiền hóa đơn qua POST /invoices/:id/adjustments
     panel.querySelector('#invDetailRefundBtn')?.addEventListener('click', async () => {
         const maxRefund = Math.max(0, Number(inv.paidAmount || 0) - Number(inv.refundedAmount || 0));
         const reason = await promptReason({
@@ -518,6 +539,7 @@ function renderDetailDrawerContent(panel, inv) {
         }
     });
 
+    // Áp dụng giảm giá bổ sung qua POST /invoices/:id/adjustments
     panel.querySelector('#invDetailDiscountBtn')?.addEventListener('click', async () => {
         const amtStr = window.prompt(
             `Nhập số tiền giảm giá bổ sung (VND, tối đa ${formatCurrency(inv.remainingAmount || 0)}):`,
@@ -553,6 +575,11 @@ function renderDetailDrawerContent(panel, inv) {
     panel.querySelector('#invDetailCloseBtn')?.focus();
 }
 
+/**
+ * Mở modal thu tiền mặt hoặc chuyển khoản (có tạo mã VietQR động) cho hóa đơn còn nợ.
+ * @param {Object} inv - Dữ liệu hóa đơn cần thu tiền.
+ * @param {HTMLElement} [triggerEl] - Phần tử kích hoạt để khôi phục focus.
+ */
 function openPaymentModal(inv, triggerEl) {
     if (!['unpaid', 'partial'].includes(inv.status) || Number(inv.remainingAmount || 0) <= 0) {
         Toast.warning('Hóa đơn không còn số dư cần thanh toán.');
@@ -630,6 +657,7 @@ function openPaymentModal(inv, triggerEl) {
     const vietQrBoxEl = backdrop.querySelector('#invVietQrBox');
     let qrReqSeq = 0;
 
+    // Gọi GET /invoices/:id/vietqr để hiển thị mã QR chuyển khoản theo số tiền nhập
     const refreshVietQrPreview = async () => {
         if (!vietQrBoxEl || !methodSelectEl) return;
         if (methodSelectEl.value !== 'bank_transfer') {
@@ -713,6 +741,7 @@ function openPaymentModal(inv, triggerEl) {
     const submitBtn = backdrop.querySelector('#invPaySubmitBtn');
     const formErr = backdrop.querySelector('#invPayFormError');
 
+    // Gửi POST /invoices/:id/payments để ghi nhận thanh toán tiền mặt hoặc chuyển khoản
     form?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (isSubmittingPayment) return;
@@ -760,6 +789,11 @@ function openPaymentModal(inv, triggerEl) {
     });
 }
 
+/**
+ * Mở modal thu tiền qua cổng VNPAY-QR, tạo URL thanh toán và polling kiểm tra trạng thái IPN.
+ * @param {Object} inv - Dữ liệu hóa đơn cần thu qua VNPAY.
+ * @param {HTMLElement} [triggerEl] - Phần tử kích hoạt để khôi phục focus khi đóng.
+ */
 async function openVnpayModal(inv, triggerEl) {
     closePayModalOnly();
     const returnFocusEl = triggerEl || document.activeElement;
@@ -810,6 +844,7 @@ async function openVnpayModal(inv, triggerEl) {
     const bodyEl = backdrop.querySelector('#invVnpayBody');
     const refreshBtn = backdrop.querySelector('#invVnpayRefreshBtn');
 
+    // Kiểm tra trạng thái giao dịch VNPAY-QR qua GET /invoices/:id/vnpay/status
     const checkStatus = async () => {
         if (closed || !activeTxnRef) return;
         try {
@@ -887,6 +922,11 @@ async function openVnpayModal(inv, triggerEl) {
     }
 }
 
+/**
+ * Mở drawer lập hóa đơn mới: chọn bệnh nhân, chọn lượt khám chờ thanh toán hoặc tự thêm dịch vụ/thuốc,
+ * cấu hình BHYT và gửi POST /invoices.
+ * @param {HTMLElement} [triggerEl] - Nút mở drawer.
+ */
 function openCreateInvoiceDrawer(triggerEl) {
     closeOverlays();
     activeOverlayTrigger = triggerEl || document.activeElement;
@@ -1088,6 +1128,7 @@ function openCreateInvoiceDrawer(triggerEl) {
     const recordPreviewBoxEl = panel.querySelector('#invRecordPreviewBox');
     let billableRecordsCache = [];
 
+    // Tải trước xem thử dịch vụ cận lâm sàng và thuốc thực cấp từ hồ sơ khám
     async function loadRecordPreview(recordId) {
         if (!recordPreviewBoxEl) return;
         const idNum = Number(recordId);
@@ -1257,6 +1298,7 @@ function openCreateInvoiceDrawer(triggerEl) {
     const form = panel.querySelector('#invCreateForm');
     const submitBtn = panel.querySelector('#invCreateSubmitBtn');
 
+    // Gửi POST /invoices để tạo hóa đơn mới (BE tự tính giá chuẩn & BHYT)
     form?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (isSubmittingCreate) return;
@@ -1336,6 +1378,7 @@ function openCreateInvoiceDrawer(triggerEl) {
     });
 }
 
+/** Render khung tổng quan, bộ lọc và bảng DataTable danh sách hóa đơn. */
 function renderShellAndFilters() {
     const root = document.getElementById('invoicesMainView');
     if (!root) return;
@@ -1524,6 +1567,7 @@ function renderShellAndFilters() {
     refreshIcons();
 }
 
+/** Cập nhật 4 thẻ thống kê số hóa đơn, tổng giá trị, đã thanh toán và còn nợ. */
 function updateSummaryCards() {
     const active = invoicesState.filter((i) => i.status !== 'cancelled');
     const totalAmount = active.reduce((s, i) => s + Number(i.patientPayable ?? i.total ?? 0), 0);
@@ -1540,6 +1584,7 @@ function updateSummaryCards() {
     if (rEl) rEl.textContent = formatCurrency(remainingAmount);
 }
 
+/** Gọi GET /api/invoices theo bộ lọc hiện tại để làm mới bảng hóa đơn. */
 async function loadInvoices() {
     try {
         const params = new URLSearchParams();
@@ -1559,6 +1604,7 @@ async function loadInvoices() {
     }
 }
 
+/** Tải dữ liệu tham chiếu (dịch vụ, thuốc, bệnh nhân) phục vụ form lập hóa đơn mới. */
 async function loadReferenceData() {
     const [svcRes, medRes, patRes] = await Promise.allSettled([
         api.get('/services'),
@@ -1570,6 +1616,7 @@ async function loadReferenceData() {
     patientsCache = patRes.status === 'fulfilled' && Array.isArray(patRes.value?.data) ? patRes.value.data : [];
 }
 
+// Đóng modal hoặc drawer hóa đơn khi nhấn phím Escape
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         if (document.getElementById('invPayModalBackdrop')) {
@@ -1580,6 +1627,7 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+// Khởi tạo trang Hóa đơn & Thu phí và xử lý thông báo trả về từ VNPAY Return URL nếu có
 document.addEventListener('DOMContentLoaded', async () => {
     const shell = await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'invoices' });
     if (!shell) return;

@@ -7,9 +7,15 @@ import {
 import * as serviceModel from './medicalServiceModel.js';
 import * as auditLogModel from '../logs/auditLogModel.js';
 
+/**
+ * Sinh mã dịch vụ tự động theo mẫu DV-XXXXNNN khi người dùng không nhập mã code.
+ */
 const genServiceCode = () =>
     `DV-${Date.now().toString(36).slice(-4).toUpperCase()}${randomInt(100, 1000)}`;
 
+/**
+ * Chuẩn hóa bản ghi dịch vụ từ DB sang định dạng camelCase cho API.
+ */
 const formatService = (row) => ({
     id: row.id,
     code: row.code,
@@ -74,6 +80,7 @@ export const createService = async (data, { adminUserId, ip }) => {
         data.bhytPayRate !== undefined && data.bhytPayRate !== null && data.bhytPayRate !== ''
             ? Math.round(Number(data.bhytPayRate) * 100) / 100
             : 100;
+    // Kiểm tra ràng buộc đơn giá BHYT khi dịch vụ thuộc danh mục BHYT chi trả
     if (bhytCovered && bhytPrice === null) {
         throw createHttpError('Dịch vụ áp dụng BHYT bắt buộc phải có đơn giá BHYT (bhytPrice)', 400);
     }
@@ -154,6 +161,7 @@ export const updateService = async (serviceId, data, { adminUserId, ip }) => {
                 }
             }
 
+            // Kiểm tra chéo giữa trạng thái BHYT, đơn giá BHYT và giá bán dịch vụ sau cập nhật
             const nextBhytCovered = data.bhytCovered !== undefined ? data.bhytCovered : Boolean(existing.bhyt_covered);
             const nextBhytPrice = data.bhytPrice !== undefined
                 ? (data.bhytPrice === null || data.bhytPrice === '' ? null : Math.round(Number(data.bhytPrice) * 100) / 100)
@@ -175,6 +183,7 @@ export const updateService = async (serviceId, data, { adminUserId, ip }) => {
 
             await serviceModel.updateById(connection, serviceId, updates);
 
+            // Nếu có thay đổi đơn giá bán, ghi nhận bản ghi lịch sử đổi giá bất biến
             if (priceChanged) {
                 await serviceModel.createPriceHistory(connection, {
                     serviceId,

@@ -1,4 +1,6 @@
+// Biểu thức kiểm tra khoảng giờ định dạng HH:MM-HH:MM (VD: 07:00-21:00)
 const TIME_RANGE_REGEX = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+// Biểu thức kiểm tra số điện thoại/hotline hiển thị (3-20 ký tự gồm số, +, ., -, khoảng trắng)
 const PHONE_DISPLAY_REGEX = /^[0-9+\s.\-]{3,20}$/;
 
 // Các trường được phép cập nhật (tên gửi lên trong body)
@@ -17,17 +19,25 @@ export const ALLOWED_FIELDS = [
     'bhytBaseSalaryEffectiveFrom'
 ];
 
+/**
+ * Đảm bảo dữ liệu đầu vào là plain object (loại bỏ null, mảng hoặc kiểu nguyên thủy)
+ */
 const ensureObject = (data) => (
     data && typeof data === 'object' && !Array.isArray(data) ? data : {}
 );
 
-// Kiểm tra số nguyên trong khoảng [min, max]; chấp nhận cả số và chuỗi số ("5")
+/**
+ * Kiểm tra số nguyên trong khoảng [min, max]; chấp nhận cả số và chuỗi số ("5")
+ */
 const isIntInRange = (value, min, max) => {
     if (typeof value === 'boolean' || value === null || value === '') return false;
     const num = Number(value);
     return Number.isInteger(num) && num >= min && num <= max;
 };
 
+/**
+ * Chuyển chuỗi giờ HH:MM sang tổng số phút tính từ 00:00 để so sánh thứ tự thời gian
+ */
 const toMinutes = (hhmm) => {
     const [h, m] = hhmm.split(':').map(Number);
     return h * 60 + m;

@@ -1,7 +1,12 @@
 import * as reportServices from './reportServices.js';
 import { isRealCalendarDate, parsePositiveIntId } from '../../shared/commonValidators.js';
 
-// Trả về khoảng ngày mặc định 30 ngày gần nhất theo múi giờ Việt Nam nếu không truyền from/to
+/**
+ * Giải quyết khoảng ngày lọc báo cáo từ query (`from`, `to`).
+ * Trả về khoảng mặc định 30 ngày gần nhất theo múi giờ Việt Nam nếu không truyền tham số.
+ * @param {object} query - Query parameters từ request.
+ * @returns {{ from?: string, to?: string, error?: string }} Khoảng ngày hợp lệ hoặc thông báo lỗi.
+ */
 const resolveDateRange = (query) => {
     const fmt = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Ho_Chi_Minh',
@@ -37,7 +42,10 @@ const resolveDateRange = (query) => {
 };
 
 /**
- * Dashboard tổng quan Admin (GET /api/dashboard/overview)
+ * Dashboard tổng quan Admin (GET /api/dashboard/overview).
+ * @param {import('express').Request} req - Request HTTP.
+ * @param {import('express').Response} res - Response JSON chứa KPIs, cảnh báo và hoạt động gần nhất.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getAdminDashboardOverview = async (req, res, next) => {
     try {
@@ -49,7 +57,10 @@ export const getAdminDashboardOverview = async (req, res, next) => {
 };
 
 /**
- * Dashboard tổng quan Lễ tân / Thu ngân (GET /api/dashboard/receptionist)
+ * Dashboard tổng quan Lễ tân / Thu ngân (GET /api/dashboard/receptionist).
+ * @param {import('express').Request} req - Request HTTP.
+ * @param {import('express').Response} res - Response JSON dữ liệu vận hành quầy lễ tân trong ngày.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getReceptionistDashboardOverview = async (req, res, next) => {
     try {
@@ -61,7 +72,10 @@ export const getReceptionistDashboardOverview = async (req, res, next) => {
 };
 
 /**
- * Dashboard tổng quan ca khám trong ngày của Bác sĩ (GET /api/doctor/dashboard)
+ * Dashboard tổng quan ca khám trong ngày của Bác sĩ (GET /api/doctor/dashboard).
+ * @param {import('express').Request} req - Request có thể truyền `query.doctorId` (nếu là Admin).
+ * @param {import('express').Response} res - Response JSON thống kê ca khám và hàng chờ bác sĩ.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getDoctorDashboardOverview = async (req, res, next) => {
     try {
@@ -81,7 +95,10 @@ export const getDoctorDashboardOverview = async (req, res, next) => {
 };
 
 /**
- * Dashboard tổng quan Dược sĩ (GET /api/pharmacist/dashboard)
+ * Dashboard tổng quan Dược sĩ (GET /api/pharmacist/dashboard).
+ * @param {import('express').Request} req - Request HTTP.
+ * @param {import('express').Response} res - Response JSON đơn chờ cấp phát và cảnh báo tồn kho.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getPharmacistDashboardOverview = async (req, res, next) => {
     try {
@@ -93,7 +110,10 @@ export const getPharmacistDashboardOverview = async (req, res, next) => {
 };
 
 /**
- * Báo cáo lượt khám (GET /api/reports/visits?from=...&to=...)
+ * Báo cáo lượt khám (GET /api/reports/visits?from=...&to=...).
+ * @param {import('express').Request} req - Request chứa khoảng ngày `from`, `to`.
+ * @param {import('express').Response} res - Response JSON thống kê lượt khám theo ngày, chuyên khoa, bác sĩ.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getVisitsReport = async (req, res, next) => {
     try {
@@ -110,7 +130,10 @@ export const getVisitsReport = async (req, res, next) => {
 };
 
 /**
- * Báo cáo lịch hẹn (GET /api/reports/appointments?from=...&to=...)
+ * Báo cáo lịch hẹn (GET /api/reports/appointments?from=...&to=...).
+ * @param {import('express').Request} req - Request chứa khoảng ngày `from`, `to`.
+ * @param {import('express').Response} res - Response JSON thống kê lịch hẹn và tỷ lệ hủy.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getAppointmentsReport = async (req, res, next) => {
     try {
@@ -127,7 +150,10 @@ export const getAppointmentsReport = async (req, res, next) => {
 };
 
 /**
- * Báo cáo doanh thu (GET /api/reports/revenue?from=...&to=...)
+ * Báo cáo doanh thu (GET /api/reports/revenue?from=...&to=...).
+ * @param {import('express').Request} req - Request chứa khoảng ngày `from`, `to`.
+ * @param {import('express').Response} res - Response JSON doanh thu thực thu, hoàn tiền và BHYT.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getRevenueReport = async (req, res, next) => {
     try {
@@ -144,7 +170,10 @@ export const getRevenueReport = async (req, res, next) => {
 };
 
 /**
- * Báo cáo tồn kho dược & lô hạn dùng (GET /api/reports/inventory)
+ * Báo cáo tồn kho dược & lô hạn dùng (GET /api/reports/inventory).
+ * @param {import('express').Request} req - Request HTTP.
+ * @param {import('express').Response} res - Response JSON thuốc tồn thấp, giá trị tồn và lô sắp/đã hết hạn.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getInventoryReport = async (req, res, next) => {
     try {

@@ -9,6 +9,9 @@ import { refreshIcons } from '../app.js';
 import { renderSkeleton, renderErrorState } from '../components/portal-ui.js';
 import { escapeHtml, formatCurrency, formatDate, formatNumber } from '../utils/helpers.js';
 
+/**
+ * Render giao diện Tổng quan Nhà thuốc & Kho Dược gồm KPI, đơn chờ cấp phát và cảnh báo tồn/hạn dùng
+ */
 function renderDashboard(data) {
     const root = document.getElementById('pharmacyDashboardRoot');
     if (!root) return;
@@ -124,6 +127,9 @@ function renderDashboard(data) {
     refreshIcons();
 }
 
+/**
+ * Gọi API GET /api/pharmacist/dashboard để tải số liệu tổng quan nhà thuốc
+ */
 async function loadDashboard() {
     const root = document.getElementById('pharmacyDashboardRoot');
     if (root) renderSkeleton(root, 4);
@@ -140,6 +146,7 @@ async function loadDashboard() {
     }
 }
 
+// Khởi tạo shell nhân viên (pharmacist/admin) và nạp dữ liệu dashboard khi DOM sẵn sàng
 document.addEventListener('DOMContentLoaded', async () => {
     const shell = await initStaffShell({ allowedRoles: ['pharmacist', 'admin'], activePage: 'pharmacy-dashboard' });
     if (!shell) return;

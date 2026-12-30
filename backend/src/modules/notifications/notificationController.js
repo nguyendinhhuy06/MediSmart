@@ -1,3 +1,6 @@
+/**
+ * Controller xử lý các request HTTP cho module Thông báo (notifications).
+ */
 import * as notificationServices from './notificationServices.js';
 import { parsePositiveIntId } from '../../shared/commonValidators.js';
 
@@ -7,6 +10,7 @@ import { parsePositiveIntId } from '../../shared/commonValidators.js';
  */
 export const getMyNotifications = async (req, res, next) => {
     try {
+        // Đọc tùy chọn chỉ lấy thông báo chưa đọc và giới hạn số lượng trả về
         const unreadOnly = req.query.unreadOnly === 'true' || req.query.unreadOnly === '1';
 
         let limit = 50;

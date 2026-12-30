@@ -41,11 +41,13 @@ const state = {
     requestSeq: 0
 };
 
+/** Trả về khoảng ngày mặc định 30 ngày gần nhất theo giờ Việt Nam. */
 function getDefaultRange() {
     const today = toVnDateStr();
     return { from: addDaysVn(today, -29), to: today };
 }
 
+/** Đọc tab báo cáo và khoảng ngày `from`/`to` từ query string trên URL. */
 function readFiltersFromUrl() {
     const def = getDefaultRange();
     const params = new URLSearchParams(window.location.search);
@@ -55,6 +57,7 @@ function readFiltersFromUrl() {
     state.to = params.get('to') || def.to;
 }
 
+/** Đồng bộ tab báo cáo và khoảng ngày hiện tại lên URL mà không tải lại trang. */
 function syncFiltersToUrl() {
     const params = new URLSearchParams();
     if (state.tab !== 'visits') params.set('tab', state.tab);
@@ -64,6 +67,7 @@ function syncFiltersToUrl() {
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
 }
 
+/** Render khung 4 tab báo cáo, bộ lọc ngày/nút chọn nhanh và gắn sự kiện tương tác. */
 function renderShell() {
     const root = document.getElementById('adminPageContent');
     if (!root) return;
@@ -145,6 +149,7 @@ function renderShell() {
     });
 }
 
+/** Đồng bộ trạng thái active của các tab, giá trị input ngày và ẩn bộ lọc ngày khi xem tab Tồn kho. */
 function syncControls() {
     document.querySelectorAll('[data-report-tab]').forEach((btn) => {
         const active = btn.dataset.reportTab === state.tab;
@@ -159,6 +164,7 @@ function syncControls() {
     if (card) card.style.display = state.tab === 'inventory' ? 'none' : '';
 }
 
+/** Render lưới các thẻ KPI tóm tắt số liệu cho báo cáo đang chọn. */
 function renderKpiCards(cards) {
     return `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--space-3);margin-bottom:var(--space-4);">
@@ -176,6 +182,7 @@ function renderKpiCards(cards) {
     `;
 }
 
+/** Khởi tạo một bảng DataTable con cho từng khối thống kê chi tiết trong trang báo cáo. */
 function mountSimpleTable(container, { title, columns, rows, emptyText = 'Không có dữ liệu trong khoảng thời gian này.' }) {
     const section = document.createElement('section');
     section.className = 'admin-datatable';
@@ -195,6 +202,7 @@ function mountSimpleTable(container, { title, columns, rows, emptyText = 'Không
     tbl.setData(rows);
 }
 
+/** Gọi GET /api/reports/:tab theo bộ lọc ngày và render KPI cùng các bảng chi tiết tương ứng. */
 async function loadReport() {
     const errEl = document.getElementById('rptDateError');
     if (errEl) errEl.textContent = '';
@@ -363,6 +371,7 @@ async function loadReport() {
     }
 }
 
+// Khởi tạo trang Báo cáo Admin khi DOM sẵn sàng
 document.addEventListener('DOMContentLoaded', async () => {
     if (!(await initAdminShell({ activePage: 'reports' }))) return;
     readFiltersFromUrl();

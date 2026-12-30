@@ -1,7 +1,9 @@
 import pool from '../../config/database.js';
 
 /**
- * Lấy các chỉ số KPI tổng quan và cảnh báo vận hành cho Dashboard Admin
+ * Lấy các chỉ số KPI tổng quan và cảnh báo vận hành cho Dashboard Admin từ các bảng `patients`, `doctors`, `appointments`, `medical_records`, `payments`, `invoices`, `invoice_adjustments`, `emergency_requests`, `medicine_batches`, `medicines`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Số liệu tổng hợp cho màn hình tổng quan Admin.
  */
 export const getDashboardSummary = async (executor = pool) => {
     const [
@@ -101,7 +103,10 @@ export const getDashboardSummary = async (executor = pool) => {
 };
 
 /**
- * Báo cáo lượt khám đã xác nhận theo khoảng ngày (DB lưu DATETIME theo +07:00)
+ * Báo cáo lượt khám đã xác nhận từ `medical_records`, `doctors`, `users`, `specialties` theo khoảng ngày (DB lưu DATETIME theo +07:00).
+ * @param {object} range - Khoảng ngày `{ from, to }`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Số liệu lượt khám theo ngày, chuyên khoa và bác sĩ.
  */
 export const getVisitsReport = async ({ from, to }, executor = pool) => {
     const startDt = `${from} 00:00:00`;
@@ -150,7 +155,10 @@ export const getVisitsReport = async ({ from, to }, executor = pool) => {
 };
 
 /**
- * Báo cáo lịch hẹn theo trạng thái, kênh đặt và ngày (DB lưu DATETIME theo +07:00)
+ * Báo cáo lịch hẹn từ bảng `appointments` theo trạng thái, kênh đặt và ngày (DB lưu DATETIME theo +07:00).
+ * @param {object} range - Khoảng ngày `{ from, to }`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Thống kê lịch hẹn theo `byStatus`, `bySource`, `byDate`.
  */
 export const getAppointmentsReport = async ({ from, to }, executor = pool) => {
     const startDt = `${from} 00:00:00`;
@@ -185,9 +193,12 @@ export const getAppointmentsReport = async ({ from, to }, executor = pool) => {
 };
 
 /**
- * Báo cáo doanh thu theo giờ Việt Nam (+07:00):
- * - Thực thu từ payments (bỏ qua hóa đơn đã hủy 'cancelled')
- * - Trừ hoàn tiền từ invoice_adjustments (adj_type = 'refund', bỏ qua hóa đơn hủy)
+ * Báo cáo doanh thu theo giờ Việt Nam (+07:00) từ `payments`, `invoices`, `invoice_adjustments`, `invoice_items`:
+ * - Thực thu từ `payments` (bỏ qua hóa đơn đã hủy `cancelled`)
+ * - Trừ hoàn tiền từ `invoice_adjustments` (`adj_type = 'refund'`, bỏ qua hóa đơn hủy)
+ * @param {object} range - Khoảng ngày `{ from, to }`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Thống kê thu, hoàn tiền, doanh thu theo loại dịch vụ và công nợ BHYT chờ duyệt.
  */
 export const getRevenueReport = async ({ from, to }, executor = pool) => {
     const startDt = `${from} 00:00:00`;
@@ -259,7 +270,9 @@ export const getRevenueReport = async ({ from, to }, executor = pool) => {
 };
 
 /**
- * Báo cáo tồn kho dược, thuốc dưới định mức và các lô sắp/đã hết hạn
+ * Báo cáo tồn kho dược, thuốc dưới định mức và các lô sắp/đã hết hạn từ `medicines` và `medicine_batches`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Danh sách tồn kho từng thuốc, lô cảnh báo 60 ngày và tổng giá trị tồn khả dụng.
  */
 export const getInventoryReport = async (executor = pool) => {
     const [[medicineStocks], [alertBatches], [valueRows]] = await Promise.all([
@@ -310,7 +323,10 @@ export const getInventoryReport = async (executor = pool) => {
 };
 
 /**
- * Lấy dữ liệu tổng hợp trong ngày cho Dashboard Lễ tân / Thu ngân
+ * Lấy dữ liệu tổng hợp trong ngày cho Dashboard Lễ tân / Thu ngân từ `appointments`, `queue_tickets`, `invoices`, `payments`, `waitlist_entries`, `emergency_requests`.
+ * @param {string} todayStr - Ngày hiện tại định dạng `YYYY-MM-DD`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Thống kê và danh sách lịch hẹn/SOS nổi bật trong ngày.
  */
 export const getReceptionistDashboardSummary = async (todayStr, executor = pool) => {
     const dayStart = `${todayStr} 00:00:00`;
@@ -436,7 +452,10 @@ export const getReceptionistDashboardSummary = async (todayStr, executor = pool)
 };
 
 /**
- * Tìm doctor_id gắn với user_id của bác sĩ đang đăng nhập
+ * Tìm `doctor_id` trong bảng `doctors` gắn với `user_id` của bác sĩ đang đăng nhập.
+ * @param {number|string} userId - ID tài khoản người dùng.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<number|null>} ID bác sĩ hoặc null nếu không tìm thấy.
  */
 export const findDoctorIdByUserId = async (userId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -447,7 +466,11 @@ export const findDoctorIdByUserId = async (userId, executor = pool) => {
 };
 
 /**
- * Lấy dữ liệu thống kê ca khám trong ngày cho Dashboard Bác sĩ
+ * Lấy dữ liệu thống kê ca khám trong ngày cho Dashboard Bác sĩ từ `appointments`, `queue_tickets`, `medical_records`, `lab_orders`.
+ * @param {number|string} doctorId - ID bác sĩ.
+ * @param {string} todayStr - Ngày hiện tại định dạng `YYYY-MM-DD`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Thống kê lịch hẹn, hàng chờ, xét nghiệm và hồ sơ nháp gần đây.
  */
 export const getDoctorDashboardSummary = async (doctorId, todayStr, executor = pool) => {
     const dayStart = `${todayStr} 00:00:00`;
@@ -560,7 +583,10 @@ export const getDoctorDashboardSummary = async (doctorId, todayStr, executor = p
 };
 
 /**
- * Lấy dữ liệu tổng hợp trong ngày cho Dashboard Dược sĩ (đơn chờ cấp phát, phiếu cấp phát hôm nay)
+ * Lấy dữ liệu tổng hợp trong ngày cho Dashboard Dược sĩ từ `prescriptions`, `medicine_dispensing`, `prescription_items`.
+ * @param {string} todayStr - Ngày hiện tại định dạng `YYYY-MM-DD`.
+ * @param {object} [executor=pool] - Kết nối/pool thực thi truy vấn.
+ * @returns {Promise<object>} Số đơn chờ cấp phát, số phiếu đã xuất hôm nay và danh sách đơn chờ.
  */
 export const getPharmacistDashboardSummary = async (todayStr, executor = pool) => {
     const dayStart = `${todayStr} 00:00:00`;

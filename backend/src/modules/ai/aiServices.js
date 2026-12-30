@@ -39,19 +39,54 @@ export const DEFAULT_QUICK_REPLIES = [
     'Gặp nhân viên lễ tân'
 ];
 
-// Từ khóa người dùng chủ động yêu cầu gặp lễ tân / nhân viên hỗ trợ trực tiếp
-const HANDOFF_REQUEST_KEYWORDS = [
-    'gặp lễ tân',
-    'nhân viên lễ tân',
-    'nói chuyện với nhân viên',
-    'gặp nhân viên',
-    'tư vấn viên',
-    'gặp người thật',
-    'chuyển lễ tân',
-    'chuyển nhân viên',
-    'hỗ trợ trực tiếp',
-    'khiếu nại'
+// Từ khóa người dùng chủ động yêu cầu gặp lễ tân / nhân viên hỗ trợ trực tiếp (không dấu)
+const HANDOFF_NEGATION_RE =
+    /(?:^|\s)(?:khong can|khong muon|khong gap|khong chuyen|khoi can|khoi chuyen|dung chuyen|dung ket noi|chua can|thoi khong)(?:\s|$)/;
+const HANDOFF_INFO_QUESTION_RE =
+    /(?:lam viec may gio|may gio lam viec|gio lam viec|truc den may gio|truc may gio|co lam viec khong|co truc khong|o dau|so dien thoai|sdt|bao nhieu|la ai)/;
+const HANDOFF_INTENT_PATTERNS = [
+    /(?:chuyen|ket noi|noi|dua|gui).{0,24}(?:le tan|nhan vien|tu van vien|nguoi that)/,
+    /(?:gap|noi chuyen|trao doi|chat|tu van|ho tro).{0,18}(?:le tan|nhan vien|tu van vien|nguoi that)/,
+    /(?:khieu nai|phan anh|ho tro truc tiep)/
 ];
+
+/**
+ * Chuẩn hóa chuỗi tiếng Việt về dạng chữ thường không dấu để đối chiếu từ khóa ổn định
+ */
+const normalizeNoAccent = (str) =>
+    String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
+/**
+ * Nhận diện ý định người dùng chủ động muốn chuyển sang gặp lễ tân trực tiếp
+ * (loại trừ câu phủ định hoặc câu hỏi thông tin giờ trực)
+ */
+export const isHandoffIntent = (text) => {
+    const norm = normalizeNoAccent(text);
+    if (!norm) return false;
+    if (HANDOFF_NEGATION_RE.test(norm)) return false;
+    if (HANDOFF_INFO_QUESTION_RE.test(norm)) return false;
+    return HANDOFF_INTENT_PATTERNS.some((re) => re.test(norm));
+};
+
+/**
+ * Loại bỏ các ký tự định dạng Markdown khỏi phản hồi AI để hiển thị văn bản thuần gọn gàng
+ */
+export const stripMarkdown = (text) =>
+    String(text || '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/__(.*?)__/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/(^|\n)\s{0,3}#{1,6}\s+/g, '$1')
+        .replace(/(^|\n)\s*\*\s+/g, '$1- ')
+        .replace(/\*([^*\n]+)\*/g, '$1')
+        .trim();
 
 // Từ khóa nhận diện tình huống cấp cứu nguy kịch (safety_flag = 'emergency')
 const EMERGENCY_KEYWORDS = [
@@ -141,20 +176,48 @@ const extractRequestedDateFromMessage = (text) => {
     const isoMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
     if (isoMatch) return isoMatch[1];
 
-    const vnMatch = text.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/);
-    if (vnMatch) {
-        const dd = vnMatch[1].padStart(2, '0');
-        const mm = vnMatch[2].padStart(2, '0');
-        return `${vnMatch[3]}-${mm}-${dd}`;
+    const vnFullMatch = text.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/);
+    if (vnFullMatch) {
+        const dd = vnFullMatch[1].padStart(2, '0');
+        const mm = vnFullMatch[2].padStart(2, '0');
+        return `${vnFullMatch[3]}-${mm}-${dd}`;
     }
 
+    const todayVn = getVnDateOffset(0);
+    const currentYear = Number(todayVn.slice(0, 4));
+    const resolveMonthDay = (dayRaw, monthRaw, yearRaw = null) => {
+        const d = Number(dayRaw);
+        const m = Number(monthRaw);
+        if (d < 1 || d > 31 || m < 1 || m > 12) return null;
+        let y = yearRaw ? Number(yearRaw) : currentYear;
+        let candidate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (!yearRaw && candidate < todayVn) {
+            y += 1;
+            candidate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+        return candidate;
+    };
+
     const norm = normalizeText(text);
+    const normAscii = normalizeNoAccent(text);
+    const textMonthMatch = normAscii.match(/(?:ngay\s*)?(\d{1,2})\s*(?:thang|thg)\s*(\d{1,2})(?:\s*(?:nam)?\s*(20\d{2}))?/);
+    if (textMonthMatch) {
+        const parsed = resolveMonthDay(textMonthMatch[1], textMonthMatch[2], textMonthMatch[3]);
+        if (parsed) return parsed;
+    }
+
+    const shortSlashMatch = normAscii.match(/\b(\d{1,2})[/-](\d{1,2})\b/);
+    if (shortSlashMatch) {
+        const parsed = resolveMonthDay(shortSlashMatch[1], shortSlashMatch[2]);
+        if (parsed) return parsed;
+    }
+
     if (norm.includes('ngày kia') || norm.includes('mốt')) return getVnDateOffset(2);
     if (norm.includes('ngày mai') || norm.includes('mai')) return getVnDateOffset(1);
-    if (norm.includes('hôm nay')) return getVnDateOffset(0);
+    if (norm.includes('hôm nay')) return todayVn;
 
-    // Mặc định kiểm tra ngày mai (hoặc hôm nay nếu còn giờ, ưu tiên hôm nay trước)
-    return getVnDateOffset(0);
+    // Mặc định kiểm tra hôm nay trước (nếu hết slot sẽ fallback sang ngày mai)
+    return todayVn;
 };
 
 /**
@@ -668,15 +731,17 @@ const buildGeminiSystemPrompt = ({
         `Bạn là trợ lý ảo thân thiện của ${clinicSettings.clinicName}.`,
         `QUY TẮC BẮT BUỘC:`,
         `1. Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, lịch sự, dễ hiểu.`,
-        `2. TUYỆT ĐỐI KHÔNG chẩn đoán xác định bệnh và KHÔNG kê đơn thuốc hay liều lượng thuốc thay bác sĩ.${safetyFlag === 'warning' ? ' (Lượt này người dùng đang hỏi chẩn đoán/thuốc — hãy từ chối khéo và khuyên đặt lịch khám bác sĩ.)' : ''}`,
-        `3. Chỉ trả lời thông tin phòng khám dựa trên dữ liệu thực tế dưới đây; không tự bịa giá tiền, giờ mở cửa hay khung giờ trống.`,
-        `4. Nếu người dùng muốn đặt lịch khám và có danh sách giờ trống bên dưới, hãy liệt kê đúng các khung giờ đó và mời họ chọn 1 khung giờ (kèm họ tên + SĐT nếu chưa đăng nhập) để xác nhận đặt lịch ngay.`,
+        `2. Trả lời bằng văn bản thuần (plain text), TUYỆT ĐỐI KHÔNG dùng ký tự Markdown như **, *, #, hay dấu nháy ngược.`,
+        `3. TUYỆT ĐỐI KHÔNG chẩn đoán xác định bệnh và KHÔNG kê đơn thuốc hay liều lượng thuốc thay bác sĩ.${safetyFlag === 'warning' ? ' (Lượt này người dùng đang hỏi chẩn đoán/thuốc — hãy từ chối khéo và khuyên đặt lịch khám bác sĩ.)' : ''}`,
+        `4. Chỉ trả lời thông tin phòng khám dựa trên dữ liệu thực tế dưới đây; không tự bịa giá tiền, giờ mở cửa hay khung giờ trống.`,
+        `5. Nếu người dùng muốn đặt lịch khám và có danh sách giờ trống bên dưới, hãy liệt kê đúng các khung giờ đó và mời họ chọn 1 khung giờ (kèm họ tên + SĐT nếu chưa đăng nhập) để xác nhận đặt lịch ngay.`,
+        `6. Hệ thống CÓ hỗ trợ chuyển chat sang lễ tân trực tiếp và đặt lịch khám; nếu khách cần hỗ trợ chuyên sâu hoặc gặp nhân viên, hãy hướng dẫn họ bấm nút "Gặp lễ tân".`,
         ``,
         `THÔNG TIN PHÒNG KHÁM:`,
         `- Tên: ${clinicSettings.clinicName}`,
         `- Địa chỉ: ${clinicSettings.address || 'Chưa cập nhật'}`,
-        `- Hotline: ${clinicSettings.hotlineDisplay} | Cấp cứu khẩn: ${clinicSettings.emergencyTel}`,
-        `- Giờ trực hỗ trợ: ${clinicSettings.sosHours}`,
+        `- Hotline: ${clinicSettings.hotlineDisplay}`,
+        `- Giờ làm việc lễ tân: ${clinicSettings.receptionistWorkingHours || clinicSettings.sosHours}`,
         `- Chính sách hủy lịch trước tối thiểu: ${clinicSettings.minCancelHours} giờ`,
         ``,
         `DANH SÁCH CHUYÊN KHOA ĐANG MỞ:`,
@@ -788,9 +853,14 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
         );
     }
 
+    if (conv.mode === 'closed') {
+        throw createHttpError('Phiên hội thoại này đã kết thúc. Vui lòng tạo phiên mới để tiếp tục.', 400);
+    }
+
     const userContent = body.content.trim();
     const safetyFlag = evaluateSafetyRule(userContent);
 
+    // Khởi chạy đồng thời: nạp cấu hình phòng khám, chuyên khoa, kho tri thức và lịch sử tin nhắn làm ngữ cảnh RAG
     const [clinicSettings, specialties, allKnowledge, historyMessages] = await Promise.all([
         clinicSettingServices.getClinicSettings(),
         specialtyModel.findAll({ includeInactive: false }),
@@ -804,18 +874,60 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
     let replySource = 'rule_fallback';
 
     if (safetyFlag === 'emergency') {
-        assistantReply =
-            `⚠️ CẢNH BÁO KHẨN CẤP: Mô tả của bạn có dấu hiệu nguy hiểm cần hỗ trợ y tế ngay lập tức. ` +
-            `Vui lòng gọi ngay cấp cứu ${clinicSettings.emergencyTel} hoặc bấm nút SOS khẩn cấp của ${clinicSettings.clinicName} (Hotline: ${clinicSettings.hotlineDisplay}). ` +
-            `Trợ lý AI không thể xử lý tình huống cấp cứu.`;
+        // Nhánh 1: Phát hiện dấu hiệu cấp cứu -> chặn AI thông thường, trả cảnh báo SOS và báo khẩn cho lễ tân
+        const emergencyText =
+            `CẢNH BÁO KHẨN CẤP: Mô tả của bạn có dấu hiệu nguy hiểm cần hỗ trợ y tế ngay lập tức. ` +
+            `Vui lòng gọi ngay cấp cứu ${clinicSettings.emergencyTel} hoặc bấm nút SOS khẩn cấp của ${clinicSettings.clinicName} (Hotline: ${clinicSettings.hotlineDisplay}).`;
         actionHint = {
             type: 'sos',
             emergencyTel: clinicSettings.emergencyTel,
             hotlineDisplay: clinicSettings.hotlineDisplay
         };
-        replySource = 'safety_guard';
-    } else if (conv.mode === 'staff') {
-        // Lễ tân ĐÃ tiếp quản phiên chat: lưu tin nhắn user và báo lễ tân phụ trách, bot không xen ngang
+
+        const { userMsgId, systemMsgId } = await runInTransaction(async (connection) => {
+            const uId = await aiModel.createMessage(connection, {
+                conversationId,
+                role: 'user',
+                content: userContent,
+                safetyFlag: 'emergency'
+            });
+            const sId = await aiModel.createMessage(connection, {
+                conversationId,
+                role: 'system',
+                content: emergencyText,
+                safetyFlag: 'emergency'
+            });
+            return { userMsgId: uId, systemMsgId: sId };
+        });
+
+        const notifyIds = conv.assigned_staff_id
+            ? [Number(conv.assigned_staff_id)]
+            : await aiModel.listOnlineReceptionistUserIds(STAFF_HEARTBEAT_TTL_SECONDS);
+        const fallbackIds = notifyIds.length ? notifyIds : await aiModel.listActiveReceptionistUserIds();
+        for (const staffId of fallbackIds) {
+            await notificationModel.create(undefined, {
+                userId: staffId,
+                type: 'chat_emergency',
+                title: `KHẨN CẤP 115 trong hội thoại #${conversationId}`,
+                body: userContent.slice(0, 200)
+            });
+        }
+
+        const [userMessage, systemMessage] = await Promise.all([
+            aiModel.findMessageById(userMsgId),
+            aiModel.findMessageById(systemMsgId)
+        ]);
+        return {
+            mode: conv.mode,
+            safetyFlag: 'emergency',
+            replySource: 'safety_guard',
+            actionHint,
+            bookingSuggestion: null,
+            userMessage: formatMessageRow(userMessage),
+            assistantMessage: formatMessageRow(systemMessage)
+        };
+    } else if (conv.mode === 'staff' || conv.mode === 'waiting_staff') {
+        // Khi đang chờ lễ tân hoặc lễ tân đã tiếp quản: chỉ lưu tin nhắn và báo lễ tân, AI không trả lời
         const userMsgId = await aiModel.createMessage(undefined, {
             conversationId,
             role: 'user',
@@ -823,14 +935,18 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
             safetyFlag
         });
 
-        const notifyIds = conv.assigned_staff_id
-            ? [Number(conv.assigned_staff_id)]
-            : await aiModel.listOnlineReceptionistUserIds(STAFF_HEARTBEAT_TTL_SECONDS);
+        const notifyIds =
+            conv.mode === 'staff' && conv.assigned_staff_id
+                ? [Number(conv.assigned_staff_id)]
+                : await aiModel.listOnlineReceptionistUserIds(STAFF_HEARTBEAT_TTL_SECONDS);
         for (const staffId of notifyIds) {
             await notificationModel.create(undefined, {
                 userId: staffId,
                 type: 'chat_new_message',
-                title: `Tin nhắn mới từ hội thoại #${conversationId}`,
+                title:
+                    conv.mode === 'staff'
+                        ? `Tin nhắn mới từ hội thoại #${conversationId}`
+                        : `Tin nhắn mới khi đang chờ lễ tân #${conversationId}`,
                 body: userContent.slice(0, 200)
             });
         }
@@ -839,16 +955,13 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
         return {
             mode: conv.mode,
             safetyFlag,
-            replySource: 'staff_mode',
-            actionHint: { type: 'in_staff_chat' },
+            replySource: conv.mode === 'staff' ? 'staff_mode' : 'waiting_staff_mode',
+            actionHint: { type: conv.mode === 'staff' ? 'in_staff_chat' : 'waiting_staff' },
             bookingSuggestion: null,
             userMessage: formatMessageRow(userMessage),
             assistantMessage: null
         };
-    } else if (
-        conv.mode !== 'waiting_staff' &&
-        HANDOFF_REQUEST_KEYWORDS.some((kw) => normalizeText(userContent).includes(kw))
-    ) {
+    } else if (conv.mode === 'bot' && isHandoffIntent(userContent)) {
         // Người dùng chủ động yêu cầu gặp lễ tân -> chuyển ngay sang luồng handoff
         await aiModel.createMessage(undefined, {
             conversationId,
@@ -877,20 +990,9 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
             assistantMessage: handoffResult.systemMessage
         };
     } else {
-        // Khi mode === 'waiting_staff': bot VẪN tiếp tục trả lời hỗ trợ tạm thời, đồng thời báo lễ tân online có tin mới
-        if (conv.mode === 'waiting_staff') {
-            const onlineIds = await aiModel.listOnlineReceptionistUserIds(
-                STAFF_HEARTBEAT_TTL_SECONDS
-            );
-            for (const staffId of onlineIds) {
-                await notificationModel.create(undefined, {
-                    userId: staffId,
-                    type: 'chat_new_message',
-                    title: `Tin nhắn mới khi đang chờ lễ tân #${conversationId}`,
-                    body: userContent.slice(0, 200)
-                });
-            }
-            actionHint = { type: 'waiting_staff' };
+        // Khi mode === 'bot' hoặc 'callback_pending' (ngoài giờ / chưa có lễ tân trực): AI tiếp tục trả lời hỗ trợ
+        if (conv.mode === 'callback_pending') {
+            actionHint = { type: 'callback_pending' };
         }
         const norm = normalizeText(userContent);
         const matchedSpecialty = matchSpecialtyFromMessage(userContent, specialties);
@@ -961,7 +1063,7 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
         });
 
         if (geminiText) {
-            assistantReply = geminiText;
+            assistantReply = stripMarkdown(geminiText);
             replySource = 'gemini';
         } else {
             // Fallback nội bộ nếu chưa cấu hình GEMINI_API_KEY hoặc mất kết nối
@@ -974,8 +1076,8 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
 
                 assistantReply =
                     safetyFlag === 'warning'
-                        ? `Trợ lý AI không thể chẩn đoán bệnh hoặc kê đơn thuốc thay bác sĩ. Với nhu cầu của bạn, mình gợi ý đặt lịch khám chuyên khoa **${bookingSuggestion.specialty.name}**. ${slotSummary}`
-                        : `Mình đã kiểm tra lịch trống cho chuyên khoa **${bookingSuggestion.specialty.name}**. ${slotSummary}`;
+                        ? `Trợ lý AI không thể chẩn đoán bệnh hoặc kê đơn thuốc thay bác sĩ. Với nhu cầu của bạn, mình gợi ý đặt lịch khám chuyên khoa ${bookingSuggestion.specialty.name}. ${slotSummary}`
+                        : `Mình đã kiểm tra lịch trống cho chuyên khoa ${bookingSuggestion.specialty.name}. ${slotSummary}`;
             } else if (safetyFlag === 'warning') {
                 assistantReply =
                     `Trợ lý AI chỉ cung cấp thông tin hỗ trợ của ${clinicSettings.clinicName}, không thể chẩn đoán bệnh hoặc kê đơn thuốc thay bác sĩ. ` +
@@ -984,7 +1086,7 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
                 const matchedKnowledge = findRelevantKnowledgeEntries(userContent, allKnowledge);
                 if (matchedKnowledge.length > 0) {
                     assistantReply = matchedKnowledge
-                        .map((k) => `**${k.title}**: ${k.content}`)
+                        .map((k) => `${k.title}: ${k.content}`)
                         .join('\n\n');
                 } else if (
                     norm.includes('giờ làm') ||
@@ -1009,6 +1111,7 @@ export const sendMessage = async (conversationId, body, sessionKey, currentUser 
         }
     }
 
+    // Lưu đồng thời tin nhắn người dùng và phản hồi của AI trong một transaction
     const { userMsgId, assistantMsgId } = await runInTransaction(async (connection) => {
         const uId = await aiModel.createMessage(connection, {
             conversationId,
@@ -1096,7 +1199,7 @@ export const requestReceptionistHandoff = async (
     if (isReceptionistOnDuty) {
         systemText =
             `Cuộc trò chuyện đã được chuyển tới lễ tân ${clinicSettings.clinicName}. ` +
-            `Trong lúc chờ lễ tân tiếp nhận, trợ lý AI vẫn sẵn sàng hỗ trợ các câu hỏi cơ bản của bạn.`;
+            `Vui lòng chờ nhân viên tiếp nhận trong giây lát (hoặc bấm "Hủy, quay lại trợ lý AI" nếu muốn tiếp tục hỏi trợ lý).`;
     } else if (contactPhone) {
         systemText = !withinSchedule
             ? `Hiện ngoài giờ làm việc của lễ tân (${workingHours}). Hệ thống đã ghi nhận câu hỏi và số điện thoại ${contactPhone} của bạn để lễ tân liên hệ phản hồi sớm nhất trong ca làm việc tiếp theo.`
@@ -1344,6 +1447,45 @@ export const closeOrReturnConversation = async (conversationId, body = {}, curre
 };
 
 /**
+ * Khách hàng hủy yêu cầu gặp lễ tân khi đang chờ và quay lại trợ lý AI (POST /api/ai/conversations/:id/cancel-handoff)
+ */
+export const cancelHandoffByUser = async (conversationId, sessionKey, currentUser = null) => {
+    const conv = await aiModel.findConversationById(conversationId);
+    if (!conv) {
+        throw createHttpError('Không tìm thấy hội thoại AI', 404);
+    }
+    assertOwnerMatches(conv, currentUser, sessionKey);
+
+    if (!['waiting_staff', 'callback_pending'].includes(conv.mode)) {
+        throw createHttpError('Hội thoại hiện không ở trạng thái chờ lễ tân', 400);
+    }
+
+    const msgId = await runInTransaction(async (connection) => {
+        await aiModel.updateConversationHandoff(
+            conversationId,
+            {
+                mode: 'bot',
+                assignedStaffId: null
+            },
+            connection
+        );
+        return aiModel.createMessage(connection, {
+            conversationId,
+            role: 'system',
+            content: 'Đã hủy yêu cầu gặp lễ tân. Trợ lý AI tiếp tục hỗ trợ bạn.',
+            safetyFlag: 'none'
+        });
+    });
+
+    const systemMessage = await aiModel.findMessageById(msgId);
+    return {
+        id: conversationId,
+        mode: 'bot',
+        systemMessage: formatMessageRow(systemMessage)
+    };
+};
+
+/**
  * Đặt lịch khám trực tiếp từ khung chat AI (POST /api/ai/conversations/:id/book)
  * Cho phép cả khách/bệnh nhân TỰ đặt lẫn LỄ TÂN đặt hộ ngay trên hội thoại đang hỗ trợ
  */
@@ -1369,7 +1511,7 @@ export const bookAppointmentFromConversation = async (
     const appointment = await appointmentServices.createAppointment(body, currentUser);
 
     const confirmText =
-        `✅ Đặt lịch thành công! Mã lịch hẹn là **${appointment.appointmentCode}** — ` +
+        `Đặt lịch thành công! Mã lịch hẹn là ${appointment.appointmentCode} — ` +
         `Chuyên khoa: ${appointment.specialtyName}, Bác sĩ: ${appointment.doctorName}, ` +
         `Thời gian: ${appointment.slotStart} ngày ${appointment.date}.`;
 

@@ -43,7 +43,6 @@ INSERT INTO doctor_schedule_exceptions (doctor_id,exception_date,reason,created_
 -- 3. Hoạt chất, bệnh nhân
 INSERT INTO active_ingredients (id,name) VALUES
 (1,'Paracetamol'),(2,'Amoxicillin'),(3,'Loratadine'),(4,'Omeprazole'),(5,'Natri clorid');
-    Đã có	BE nhận { fullName, dateOfBirth, gender, phone, address, emergencyContactName, emergencyContactPhone, note, forceCreate } (chạy transaction, tự sinh patient_code, ghi access_logs + audit_logs). Bảng patients không có cột relationship trong liên hệ khẩn cấp và không có cột email riê
 INSERT INTO patients (id,patient_code,user_id,full_name,date_of_birth,gender,phone,address,created_by) VALUES
 (1,'BN000001',7,'Nguyễn Văn An','1990-03-12','male','0900000101','Cầu Giấy, Hà Nội',2),
 (2,'BN000002',8,'Trần Thị Bích','1985-07-25','female','0900000102','Đống Đa, Hà Nội',2),
@@ -145,8 +144,8 @@ INSERT INTO dispensing_items (id,dispensing_id,prescription_item_id,batch_id,qua
 INSERT INTO stock_transactions (batch_id,txn_type,qty_delta,dispensing_item_id,created_by) VALUES
 (1,'dispense',-10,1,6),(6,'dispense',-1,2,6);
 
-INSERT INTO invoices (id,invoice_code,patient_id,record_id,subtotal,discount,total,status,created_by) VALUES
-(1,'HD000001',1,1,170000,0,170000,'paid',2);
+INSERT INTO invoices (id,invoice_code,patient_id,record_id,subtotal,discount,total,patient_payable,status,created_by) VALUES
+(1,'HD000001',1,1,170000,0,170000,170000,'paid',2);
 INSERT INTO invoice_items (invoice_id,item_type,service_id,medicine_id,description,quantity,unit_price,line_total) VALUES
 (1,'service',1,NULL,'Khám nội tổng quát',1,150000,150000),
 (1,'medicine',NULL,1,'Paracetamol 500',10,1000,10000),

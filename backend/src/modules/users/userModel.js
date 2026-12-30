@@ -1,3 +1,9 @@
+/**
+ * Tạo tài khoản người dùng mới trong bảng users
+ * @param {Object} executor - Pool hoặc connection transaction để thực thi SQL
+ * @param {Object} data - Thông tin tài khoản (roleId, username, email, phone, passwordHash, fullName, isActive, mustChangePassword)
+ * @returns {Promise<number>} ID bản ghi user vừa tạo
+ */
 export const create = async (executor, {
     roleId,
     username,
@@ -70,6 +76,11 @@ export const findForLoginByIdentifierForUpdate = async (executor, identifier) =>
     return first;
 };
 
+/**
+ * Reset bộ đếm đăng nhập sai và mở khóa tạm thời cho tài khoản trên bảng users
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {number} userId - Mã tài khoản
+ */
 export const resetFailedLogins = async (executor, userId) => {
     await executor.execute(
         `UPDATE users
@@ -80,6 +91,13 @@ export const resetFailedLogins = async (executor, userId) => {
     );
 };
 
+/**
+ * Cập nhật số lần đăng nhập thất bại và thời điểm hết khóa tạm thời trên bảng users
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {number} userId - Mã tài khoản
+ * @param {number} failedLogins - Tổng số lần đăng nhập sai liên tiếp
+ * @param {Date|string|null} lockedUntil - Thời điểm mở khóa (hoặc null nếu chưa khóa)
+ */
 export const updateFailedLogins = async (executor, userId, failedLogins, lockedUntil) => {
     await executor.execute(
         `UPDATE users
@@ -90,6 +108,11 @@ export const updateFailedLogins = async (executor, userId, failedLogins, lockedU
     );
 };
 
+/**
+ * Ghi nhận đăng nhập thành công: reset failed_logins, xóa locked_until và cập nhật last_login_at
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {number} userId - Mã tài khoản
+ */
 export const recordSuccessfulLogin = async (executor, userId) => {
     await executor.execute(
         `UPDATE users
@@ -101,6 +124,12 @@ export const recordSuccessfulLogin = async (executor, userId) => {
     );
 };
 
+/**
+ * Lấy thông tin cơ bản của tài khoản đang hoạt động (chưa xóa mềm, is_active = 1) theo ID
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {number} userId - Mã tài khoản
+ * @returns {Promise<Object|null>} Thông tin tài khoản kèm mã vai trò hoặc null
+ */
 export const findActiveById = async (executor, userId) => {
     const [users] = await executor.execute(
         `SELECT
@@ -123,6 +152,12 @@ export const findActiveById = async (executor, userId) => {
     return users[0] || null;
 };
 
+/**
+ * Lấy password_hash và thông tin cơ bản của tài khoản đang hoạt động theo ID (khóa FOR UPDATE để đổi mật khẩu)
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {number} userId - Mã tài khoản
+ * @returns {Promise<Object|null>} Bản ghi chứa password_hash, username, email, full_name hoặc null
+ */
 export const findActivePasswordById = async (executor, userId) => {
     const [users] = await executor.execute(
         `SELECT password_hash, username, email, full_name
@@ -138,6 +173,12 @@ export const findActivePasswordById = async (executor, userId) => {
     return users[0] || null;
 };
 
+/**
+ * Cập nhật mật khẩu mới cho tài khoản trên bảng users và tắt cờ must_change_password
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {number} userId - Mã tài khoản
+ * @param {string} passwordHash - Chuỗi mật khẩu đã băm bằng bcrypt
+ */
 export const updatePassword = async (executor, userId, passwordHash) => {
     await executor.execute(
         `UPDATE users
@@ -148,6 +189,12 @@ export const updatePassword = async (executor, userId, passwordHash) => {
     );
 };
 
+/**
+ * Tìm tài khoản đang hoạt động theo email (dùng cho luồng quên mật khẩu / OTP)
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {string} email - Địa chỉ email cần tra cứu
+ * @returns {Promise<Object|null>} Thông tin user hoặc null
+ */
 export const findActiveByEmail = async (executor, email) => {
     const [users] = await executor.execute(
         `SELECT id, username, email, full_name
@@ -162,6 +209,14 @@ export const findActiveByEmail = async (executor, email) => {
     return users[0] || null;
 };
 
+/**
+ * Cập nhật mật khẩu mới, đặt trạng thái bắt buộc đổi mật khẩu (nếu có) và reset khóa đăng nhập sai
+ * @param {Object} executor - Pool hoặc connection transaction
+ * @param {number} userId - Mã tài khoản
+ * @param {string} passwordHash - Mật khẩu đã băm
+ * @param {Object} [options] - Tùy chọn
+ * @param {boolean} [options.mustChangePassword=false] - Có ép đổi mật khẩu ở lần đăng nhập kế tiếp không
+ */
 export const updatePasswordAndResetLogin = async (
     executor,
     userId,

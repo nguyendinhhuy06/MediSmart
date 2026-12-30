@@ -1,5 +1,8 @@
 import * as notificationModel from './notificationModel.js';
 
+/**
+ * Tạo đối tượng lỗi HTTP kèm statusCode để errorMiddleware trả về đúng mã trạng thái.
+ */
 const createHttpError = (message, statusCode) =>
     Object.assign(new Error(message), { statusCode });
 
@@ -36,6 +39,7 @@ export const markOneAsRead = async (userId, notificationId) => {
         throw createHttpError('Không tìm thấy thông báo', 404);
     }
 
+    // Chỉ cập nhật DB nếu thông báo hiện tại chưa được đánh dấu đã đọc
     if (!notif.is_read) {
         await notificationModel.markOneAsRead(notificationId, userId);
     }

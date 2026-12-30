@@ -34,6 +34,7 @@ const state = {
     accessDeniedOrNotFound: false
 };
 
+/** Chuyển chuỗi ngày/giờ ISO sang định dạng YYYY-MM-DD theo múi giờ Việt Nam. */
 function toVnDateIso(isoStr) {
     if (!isoStr) return '';
     try {
@@ -48,6 +49,7 @@ function toVnDateIso(isoStr) {
     }
 }
 
+/** Lấy tiêu đề chẩn đoán chính (ưu tiên mã ICD-10 chính) để hiển thị trên thẻ lượt khám. */
 function getDiagnosisTitle(rec) {
     const diags = Array.isArray(rec.diagnoses) ? rec.diagnoses : [];
     const primary = diags.find((d) => d.isPrimary) || diags[0];
@@ -57,6 +59,7 @@ function getDiagnosisTitle(rec) {
     return rec.conclusion || rec.chiefComplaint || `Hồ sơ khám BA-${rec.id}`;
 }
 
+/** Khởi tạo trang Hồ sơ khám bệnh (chỉ xem) cho bệnh nhân. */
 export async function initRecordsPage() {
     const allowed = await initPatientShell({ activePage: 'records' });
     if (!allowed) return;
@@ -65,6 +68,7 @@ export async function initRecordsPage() {
     await loadRecordsData();
 }
 
+/** Gắn sự kiện cho ô tìm kiếm và các bộ lọc chuyên khoa, khoảng ngày. */
 function bindFilterEvents() {
     document.getElementById('recordSearchInput')?.addEventListener('input', (e) => {
         state.searchQuery = e.target.value;
@@ -91,6 +95,7 @@ function bindFilterEvents() {
     });
 }
 
+/** Tải danh sách hồ sơ khám, thông tin dị ứng/bệnh nền, cấu hình phòng khám (và chi tiết nếu có ?id= trên URL). */
 async function loadRecordsData() {
     const listArea = document.getElementById('recordsListArea');
     const detailArea = document.getElementById('recordsDetailPanel');
@@ -175,6 +180,7 @@ async function loadRecordsData() {
     }
 }
 
+/** Hiển thị trạng thái thống nhất khi hồ sơ không tồn tại hoặc không thuộc quyền truy cập của người dùng. */
 function renderUnifiedForbiddenOrNotFound() {
     const mainWrap = document.getElementById('recordsContentWrapper');
     const target = mainWrap || document.getElementById('recordsDetailPanel');
@@ -189,6 +195,7 @@ function renderUnifiedForbiddenOrNotFound() {
     });
 }
 
+/** Render thẻ cảnh báo Dị ứng & Bệnh nền ở đầu trang hồ sơ khám. */
 function renderHealthAlertCard(container) {
     if (!container) return;
 
@@ -235,6 +242,7 @@ function renderHealthAlertCard(container) {
     refreshIcons(container);
 }
 
+/** Tạo danh sách lựa chọn chuyên khoa cho bộ lọc dựa trên các hồ sơ hiện có. */
 function populateSpecialtyFilter() {
     const select = document.getElementById('recordSpecialtyFilter');
     if (!select) return;
@@ -247,6 +255,7 @@ function populateSpecialtyFilter() {
     select.value = state.specialtyFilter;
 }
 
+/** Lọc danh sách lượt khám theo chuyên khoa, khoảng ngày và từ khóa tìm kiếm. */
 function getFilteredRecords() {
     const q = state.searchQuery.trim().toLowerCase();
     return state.records.filter((r) => {
@@ -270,6 +279,7 @@ function getFilteredRecords() {
     });
 }
 
+/** Render danh sách thẻ lượt khám ở cột trái kèm nút phân trang "Tải thêm". */
 function renderVisitList() {
     const listArea = document.getElementById('recordsListArea');
     if (!listArea) return;
@@ -401,6 +411,7 @@ function renderVisitList() {
 
 let lastDetailRecordId = null;
 
+/** Đóng panel chi tiết hồ sơ ở chế độ mobile và trả focus về thẻ lượt khám tương ứng. */
 function closeMobileDetailPanel() {
     const panel = document.getElementById('recordsDetailPanel');
     state.mobileDetailOpen = false;
@@ -413,6 +424,7 @@ function closeMobileDetailPanel() {
     }
 }
 
+// Đóng panel chi tiết mobile khi nhấn phím Escape
 if (typeof document !== 'undefined') {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && state.mobileDetailOpen) {
@@ -422,6 +434,13 @@ if (typeof document !== 'undefined') {
     });
 }
 
+/**
+ * Tải chi tiết một hồ sơ khám từ GET /api/patients/me/records/:id và hiển thị sang panel chi tiết.
+ * @param {number} recordId - ID hồ sơ khám.
+ * @param {HTMLElement|null} [_triggerEl=null] - Phần tử kích hoạt.
+ * @param {Object} [options]
+ * @param {boolean} [options.openMobile=true] - Có mở panel toàn màn hình trên mobile hay không.
+ */
 async function openRecordDetail(recordId, _triggerEl = null, { openMobile = true } = {}) {
     lastDetailRecordId = recordId;
     const detailArea = document.getElementById('recordsDetailPanel');
@@ -445,6 +464,7 @@ async function openRecordDetail(recordId, _triggerEl = null, { openMobile = true
     }
 }
 
+/** Trả về badge HTML hiển thị trạng thái cấp phát đơn thuốc. */
 function renderDispenseBadge(status) {
     if (status === 'dispensed') return '<span class="badge badge-success">Đã cấp thuốc</span>';
     if (status === 'partially_dispensed') return '<span class="badge badge-info">Đã cấp một phần</span>';
@@ -452,6 +472,7 @@ function renderDispenseBadge(status) {
     return '<span class="badge badge-warning">Chờ cấp thuốc</span>';
 }
 
+/** Trả về badge HTML hiển thị trạng thái thanh toán hóa đơn. */
 function renderInvoiceBadge(status) {
     if (status === 'paid') return '<span class="badge badge-success">Đã thanh toán</span>';
     if (status === 'partial') return '<span class="badge badge-info">Thanh toán một phần</span>';
@@ -460,6 +481,7 @@ function renderInvoiceBadge(status) {
     return '<span class="badge badge-warning">Chưa thanh toán</span>';
 }
 
+/** Render đầy đủ 4 phần chi tiết hồ sơ khám: sinh tồn & kết luận, đơn thuốc, cận lâm sàng, hóa đơn và nút in. */
 function renderDetailPanel() {
     const panel = document.getElementById('recordsDetailPanel');
     if (!panel) return;
@@ -708,6 +730,7 @@ function renderDetailPanel() {
     document.getElementById('btnCloseMobileDetail')?.addEventListener('click', closeMobileDetailPanel);
 }
 
+// Tự động khởi tạo trang Hồ sơ khám bệnh khi DOM sẵn sàng
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', initRecordsPage);
 }

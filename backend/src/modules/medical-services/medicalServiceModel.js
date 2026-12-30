@@ -1,7 +1,8 @@
 import pool from '../../config/database.js';
 
 /**
- * Lấy danh sách dịch vụ khám & cận lâm sàng
+ * Lấy danh sách dịch vụ khám & cận lâm sàng.
+ * Bảng tác động: services.
  */
 export const findAll = async (
     { category = null, includeInactive = false, q = null } = {},
@@ -37,7 +38,8 @@ export const findAll = async (
 };
 
 /**
- * Tìm chi tiết dịch vụ theo ID (hỗ trợ FOR UPDATE khi cần đổi giá trong transaction)
+ * Tìm chi tiết dịch vụ theo ID (hỗ trợ FOR UPDATE khi cần đổi giá trong transaction).
+ * Bảng tác động: services.
  */
 export const findById = async (serviceId, executor = pool, forUpdate = false) => {
     const lockClause = forUpdate ? 'FOR UPDATE' : '';
@@ -54,7 +56,8 @@ export const findById = async (serviceId, executor = pool, forUpdate = false) =>
 };
 
 /**
- * Lấy lịch sử thay đổi giá của 1 dịch vụ (mới nhất xếp trước)
+ * Lấy lịch sử thay đổi giá của 1 dịch vụ (mới nhất xếp trước).
+ * Bảng tác động: service_price_history, users.
  */
 export const listPriceHistory = async (serviceId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -76,7 +79,8 @@ export const listPriceHistory = async (serviceId, executor = pool) => {
 };
 
 /**
- * Tạo dịch vụ mới
+ * Tạo dịch vụ mới kèm cấu hình BHYT và trạng thái hoạt động.
+ * Bảng tác động: services.
  */
 export const create = async (
     executor,
@@ -100,7 +104,8 @@ export const create = async (
 };
 
 /**
- * Cập nhật thông tin / giá dịch vụ
+ * Cập nhật thông tin / giá dịch vụ và các cờ BHYT theo danh sách trường được truyền.
+ * Bảng tác động: services.
  */
 export const updateById = async (executor, serviceId, fields) => {
     const columnMap = {
@@ -145,7 +150,8 @@ export const updateById = async (executor, serviceId, fields) => {
 };
 
 /**
- * Ghi nhận lịch sử thay đổi giá dịch vụ (bảng append-only không cho sửa/xóa bởi trigger)
+ * Ghi nhận lịch sử thay đổi giá dịch vụ (bảng append-only không cho sửa/xóa bởi trigger).
+ * Bảng tác động: service_price_history.
  */
 export const createPriceHistory = async (
     executor,
@@ -160,7 +166,8 @@ export const createPriceHistory = async (
 };
 
 /**
- * Xóa mềm dịch vụ để bảo toàn dữ liệu lịch sử khám và hóa đơn cũ
+ * Xóa mềm dịch vụ (gán deleted_at và is_active = 0) để bảo toàn dữ liệu lịch sử khám và hóa đơn cũ.
+ * Bảng tác động: services.
  */
 export const softDeleteById = async (executor, serviceId) => {
     const [result] = await executor.execute(

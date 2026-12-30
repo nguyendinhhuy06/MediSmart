@@ -7,6 +7,10 @@ import { register } from '../auth.js';
 import { Toast } from '../components/toast.js';
 import { refreshIcons } from '../app.js';
 
+/**
+ * Khởi tạo trang Đăng ký tài khoản bệnh nhân: thiết lập toggle mật khẩu, đánh giá độ mạnh,
+ * kiểm tra hợp lệ các trường đầu vào và gọi API POST /api/auth/register.
+ */
 export function initRegister() {
     const registerForm = document.getElementById('registerForm');
     const fullNameInput = document.getElementById('fullName');
@@ -56,6 +60,7 @@ export function initRegister() {
         dateOfBirthInput.max = getTodayVnDate();
     }
 
+    /** Gắn sự kiện bật/tắt hiển thị ký tự mật khẩu cho nút con mắt. */
     function setupPasswordToggle(button, input) {
         if (!button || !input) return;
         button.addEventListener('click', () => {
@@ -69,11 +74,13 @@ export function initRegister() {
     setupPasswordToggle(togglePasswordBtn, passwordInput);
     setupPasswordToggle(toggleConfirmPasswordBtn, confirmPasswordInput);
 
+    /** Xóa trạng thái và thông báo lỗi của một trường nhập liệu. */
     function clearFieldError(input, errorEl) {
         if (input) input.classList.remove('error');
         if (errorEl) errorEl.innerHTML = '';
     }
 
+    /** Hiển thị thông báo lỗi dưới trường nhập liệu và gắn icon cảnh báo. */
     function showFieldError(input, errorEl, message) {
         if (input) input.classList.add('error');
         if (errorEl) {
@@ -95,6 +102,7 @@ export function initRegister() {
     if (confirmPasswordInput) confirmPasswordInput.addEventListener('input', () => clearFieldError(confirmPasswordInput, confirmPasswordError));
     if (agreeTermsInput) agreeTermsInput.addEventListener('change', () => clearFieldError(agreeTermsInput, agreeTermsError));
 
+    /** Đánh giá độ mạnh mật khẩu theo 4 tiêu chí và cập nhật UI các điều kiện bắt buộc. */
     function evaluatePassword(pwd) {
         const hasLength = pwd.length >= 8;
         const hasUpper = /[A-Z]/.test(pwd);
@@ -122,6 +130,7 @@ export function initRegister() {
         return score;
     }
 
+    /** Cập nhật biểu tượng đạt/chưa đạt cho từng dòng yêu cầu mật khẩu. */
     function updateReqItem(element, isMet) {
         if (!element) return;
         const icon = element.querySelector('i, svg');
@@ -132,6 +141,7 @@ export function initRegister() {
         refreshIcons(element);
     }
 
+    /** Đặt lại thanh đo độ mạnh mật khẩu về trạng thái chưa nhập. */
     function resetStrengthBar() {
         [step1, step2, step3, step4].forEach(s => {
             if (s) s.className = 'strength-step';
@@ -142,6 +152,7 @@ export function initRegister() {
         }
     }
 
+    /** Cập nhật màu sắc và nhãn mức độ mạnh của mật khẩu lên thanh tiến trình 4 nấc. */
     function updateStrengthUI(score) {
         resetStrengthBar();
 
@@ -190,6 +201,7 @@ export function initRegister() {
         });
     }
 
+    // Kiểm tra hợp lệ toàn bộ form đăng ký và gửi POST /api/auth/register
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
@@ -339,6 +351,7 @@ export function initRegister() {
     refreshIcons();
 }
 
+// Khởi chạy trang Đăng ký khi DOM sẵn sàng
 document.addEventListener('DOMContentLoaded', () => {
     initRegister();
 });

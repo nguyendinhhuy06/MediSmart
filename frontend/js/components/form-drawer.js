@@ -9,6 +9,11 @@
 import { confirmDialog } from './modal.js';
 import { escapeHtml } from '../utils/helpers.js';
 
+/**
+ * Lớp FormDrawer tạo ngăn kéo (drawer) bên phải chứa biểu mẫu thêm/chỉnh sửa dữ liệu.
+ * Hỗ trợ kiểm tra hợp lệ theo schema field, hiển thị lỗi từng trường từ server,
+ * theo dõi trạng thái `isDirty` và xác nhận trước khi đóng nếu có thay đổi chưa lưu.
+ */
 export class FormDrawer {
     /**
      * @param {Object} config
@@ -41,6 +46,10 @@ export class FormDrawer {
         this.boundKeyDown = this._handleKeyDown.bind(this);
     }
 
+    /**
+     * Mở drawer biểu mẫu, lưu phần tử đang focus trước đó, render DOM
+     * và khóa cuộn trang nền.
+     */
     open() {
         this.previousActive = document.activeElement;
         this._render();
@@ -55,6 +64,9 @@ export class FormDrawer {
         });
     }
 
+    /**
+     * Tạo cấu trúc DOM cho backdrop và khung aside của drawer, sau đó gắn sự kiện.
+     */
     _render() {
         const backdrop = document.createElement('div');
         backdrop.className = 'modal-backdrop admin-drawer-backdrop';
@@ -94,6 +106,12 @@ export class FormDrawer {
         this._bindEvents();
     }
 
+    /**
+     * Render HTML cho một trường biểu mẫu dựa vào cấu hình `field.type`
+     * (`select`, `textarea`, `checkbox` hoặc `input` thông thường).
+     * @param {Object} field - Cấu hình trường dữ liệu.
+     * @returns {string} Chuỗi HTML của nhóm trường (`form-group`).
+     */
     _renderField(field) {
         const val = this.initialValues[field.name] ?? field.defaultValue ?? '';
         const inputId = `${this.id}_${field.name}`;
@@ -162,6 +180,10 @@ export class FormDrawer {
         `;
     }
 
+    /**
+     * Gắn các trình lắng nghe sự kiện đóng drawer, theo dõi thay đổi dữ liệu (`isDirty`)
+     * và xử lý submit form bất đồng bộ.
+     */
     _bindEvents() {
         const form = this.drawerEl.querySelector('.admin-drawer-form');
         this.drawerEl.querySelectorAll('[data-drawer-close]').forEach((btn) => {
@@ -189,6 +211,7 @@ export class FormDrawer {
             e.preventDefault();
             if (this.isSubmitting) return;
 
+            // Validate toàn bộ trước khi gọi callback onSubmit
             const values = this.getValues();
             const errors = this.validate(values);
             if (Object.keys(errors).length > 0) {
@@ -216,6 +239,10 @@ export class FormDrawer {
         });
     }
 
+    /**
+     * Thu thập và chuẩn hóa giá trị hiện tại của tất cả các trường trong form.
+     * @returns {Object} Đối tượng chứa cặp `field.name: value`.
+     */
     getValues() {
         const form = this.drawerEl.querySelector('.admin-drawer-form');
         const values = {};
@@ -233,6 +260,12 @@ export class FormDrawer {
         return values;
     }
 
+    /**
+     * Kiểm tra hợp lệ dữ liệu theo rule khai báo trên từng field
+     * (`required`, `minLength`, `maxLength`, `min`/`max` cho number, `pattern` và hàm `validate` tùy chỉnh).
+     * @param {Object} values - Giá trị hiện tại của form.
+     * @returns {Record<string, string>} Map tên trường và thông báo lỗi (rỗng nếu hợp lệ).
+     */
     validate(values) {
         const errors = {};
         for (const field of this.fields) {
@@ -283,6 +316,10 @@ export class FormDrawer {
         return errors;
     }
 
+    /**
+     * Hiển thị lỗi kiểm tra hợp lệ lên từng trường tương ứng và focus vào trường lỗi đầu tiên.
+     * @param {Record<string, string>} [errors={}] - Map tên trường và thông báo lỗi.
+     */
     setFieldErrors(errors = {}) {
         this.clearAllErrors();
         let firstInvalid = null;
@@ -298,6 +335,10 @@ export class FormDrawer {
         firstInvalid?.focus();
     }
 
+    /**
+     * Xóa trạng thái lỗi và thông báo lỗi của một trường cụ thể.
+     * @param {string} name - Tên thuộc tính `name` của trường.
+     */
     clearFieldError(name) {
         const errEl = this.drawerEl?.querySelector(`[data-field-error="${CSS.escape(name)}"]`);
         const inputEl = this.drawerEl?.querySelector(`[name="${CSS.escape(name)}"]`);
@@ -305,6 +346,10 @@ export class FormDrawer {
         if (inputEl) inputEl.classList.remove('is-invalid');
     }
 
+    /**
+     * Hiển thị hoặc ẩn thông báo lỗi chung ở đầu phần thân form.
+     * @param {string} message - Nội dung lỗi tổng quát (chuỗi rỗng để ẩn).
+     */
     setFormError(message) {
         const box = this.drawerEl?.querySelector('.admin-drawer-form-error');
         if (!box) return;
@@ -312,12 +357,19 @@ export class FormDrawer {
         box.style.display = message ? 'block' : 'none';
     }
 
+    /**
+     * Xóa toàn bộ thông báo lỗi chung và lỗi của tất cả các trường trong drawer.
+     */
     clearAllErrors() {
         this.setFormError('');
         this.drawerEl?.querySelectorAll('[data-field-error]').forEach((el) => { el.textContent = ''; });
         this.drawerEl?.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
     }
 
+    /**
+     * Cập nhật trạng thái đang gửi biểu mẫu (vô hiệu hóa nút submit và đổi nhãn).
+     * @param {boolean} submitting - Cờ đang xử lý submit.
+     */
     _setSubmitting(submitting) {
         this.isSubmitting = submitting;
         const submitBtn = this.drawerEl?.querySelector('[data-drawer-submit]');
@@ -326,6 +378,10 @@ export class FormDrawer {
         submitBtn.textContent = submitting ? 'Đang lưu...' : this.submitText;
     }
 
+    /**
+     * Đóng drawer khi nhấn phím Escape (tránh xung đột nếu có modal xác nhận đang mở).
+     * @param {KeyboardEvent} e - Sự kiện bàn phím.
+     */
     _handleKeyDown(e) {
         if (e.key === 'Escape') {
             if (document.querySelector('.modal.show, .modal--confirm.show')) return;
@@ -334,6 +390,11 @@ export class FormDrawer {
         }
     }
 
+    /**
+     * Yêu cầu đóng drawer: nếu người dùng đã chỉnh sửa dữ liệu (`isDirty`),
+     * bật hộp thoại xác nhận trước khi hủy bỏ thay đổi.
+     * @returns {Promise<void>}
+     */
     async requestClose() {
         if (this.isSubmitting) return;
         if (this.isDirty) {
@@ -349,6 +410,10 @@ export class FormDrawer {
         this.close(false);
     }
 
+    /**
+     * Gỡ DOM drawer khỏi trang, khôi phục cuộn trang và trả focus về phần tử cũ.
+     * @param {boolean} [saved=false] - Cho biết drawer đóng sau khi lưu thành công hay hủy.
+     */
     close(saved = false) {
         document.removeEventListener('keydown', this.boundKeyDown);
         document.body.style.overflow = '';
@@ -365,6 +430,11 @@ export class FormDrawer {
     }
 }
 
+/**
+ * Hàm tiện ích khởi tạo và mở nhanh một `FormDrawer`.
+ * @param {Object} config - Cấu hình truyền vào `FormDrawer`.
+ * @returns {FormDrawer} Thể hiện drawer vừa mở.
+ */
 export function openFormDrawer(config) {
     const drawer = new FormDrawer(config);
     drawer.open();

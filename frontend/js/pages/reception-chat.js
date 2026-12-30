@@ -17,7 +17,7 @@ const POLL_MS = 4000;
 
 const MODE_MAP = {
     waiting_staff: { label: 'Chờ tiếp nhận', variant: 'danger' },
-    staff_active: { label: 'Đang hỗ trợ', variant: 'primary' },
+    staff: { label: 'Đang hỗ trợ', variant: 'primary' },
     callback_pending: { label: 'Chờ gọi lại', variant: 'warning' },
     bot: { label: 'Bot AI', variant: 'neutral' },
     closed: { label: 'Đã đóng', variant: 'success' }
@@ -30,6 +30,7 @@ let modeFilter = 'all';
 let pollTimer = null;
 let isSending = false;
 
+/** Chuyển chuỗi thời gian ISO sang định dạng dd/mm HH:mm theo múi giờ Việt Nam. */
 function formatVnTime(iso) {
     if (!iso) return '—';
     try {
@@ -46,6 +47,7 @@ function formatVnTime(iso) {
     }
 }
 
+/** Render bố cục 2 cột (danh sách hàng chờ chat bên trái, khung hội thoại bên phải) và gắn sự kiện. */
 function renderShell() {
     const root = document.getElementById('receptionChatRoot');
     if (!root) return;
@@ -58,7 +60,7 @@ function renderShell() {
                     <select id="chatModeFilter" class="form-select" style="width:auto;min-height:36px;font-size:13px;">
                         <option value="all">Tất cả cần hỗ trợ</option>
                         <option value="waiting_staff">Chờ tiếp nhận</option>
-                        <option value="staff_active">Đang hỗ trợ</option>
+                        <option value="staff">Đang hỗ trợ</option>
                         <option value="callback_pending">Chờ gọi lại</option>
                     </select>
                 </div>
@@ -80,11 +82,13 @@ function renderShell() {
         </div>
     `;
 
+    // Lọc theo trạng thái hội thoại
     document.getElementById('chatModeFilter')?.addEventListener('change', (e) => {
         modeFilter = e.target.value;
         loadConversations();
     });
 
+    // Chọn hội thoại từ danh sách bên trái để xem chi tiết tin nhắn
     document.getElementById('staffChatList')?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-conv-id]');
         if (!btn) return;
@@ -93,6 +97,7 @@ function renderShell() {
         loadSelectedMessages();
     });
 
+    // Gửi tin nhắn phản hồi của nhân viên qua POST /api/ai/conversations/:id/staff-messages
     document.getElementById('staffChatComposer')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (isSending || !selectedConvId) return;
@@ -117,6 +122,7 @@ function renderShell() {
     });
 }
 
+/** Render danh sách các hội thoại đang chờ hỗ trợ / đang hỗ trợ ở cột trái. */
 function renderList() {
     const listEl = document.getElementById('staffChatList');
     const countEl = document.getElementById('chatQueueCount');
@@ -149,6 +155,7 @@ function renderList() {
         .join('');
 }
 
+/** Render tiêu đề, nút thao tác (Nhận, Kết thúc, Trả lại AI) và nội dung tin nhắn của hội thoại đang chọn. */
 function renderSelectedConversation() {
     const headEl = document.getElementById('staffChatDetailHead');
     const msgsEl = document.getElementById('staffChatMsgs');
@@ -166,24 +173,30 @@ function renderSelectedConversation() {
     const title = conv.contactName || conv.userFullName || `Khách #${conv.id}`;
     const isMine = conv.assignedStaffId && Number(conv.assignedStaffId) === Number(me?.id);
     const canClaim = conv.mode === 'waiting_staff' || conv.mode === 'callback_pending';
-    const canReply = conv.mode === 'staff_active' && (isMine || me?.role === 'admin');
-    const canClose = conv.mode === 'staff_active' || conv.mode === 'waiting_staff' || conv.mode === 'callback_pending';
+    const canReply = conv.mode === 'staff' && (isMine || me?.role === 'admin');
+    const canClose = conv.mode === 'staff' || conv.mode === 'waiting_staff' || conv.mode === 'callback_pending';
 
     if (headEl) {
         headEl.innerHTML = `
             <div>
-                <strong>#${conv.id} — ${escapeHtml(title)}</strong>
+                <strong id="staffConvHeadTitle"></strong>
                 <span style="margin-left:6px;">${renderStatusBadge(conv.mode, { customMap: MODE_MAP })}</span>
-                <div class="text-muted" style="font-size:12px;">
-                    ${conv.contactPhone ? `SĐT: ${escapeHtml(conv.contactPhone)} • ` : ''}${conv.assignedStaffName ? `Lễ tân: ${escapeHtml(conv.assignedStaffName)}` : 'Chưa có lễ tân nhận'}
-                </div>
+                <div class="text-muted" id="staffConvHeadMeta" style="font-size:12px;"></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 ${canClaim ? `<button type="button" class="btn btn-sm btn-primary" id="btnClaimConv">Nhận hội thoại</button>` : ''}
-                ${canClose ? `<button type="button" class="btn btn-sm btn-outline" id="btnCloseConv">Đóng / Trả lại AI</button>` : ''}
+                ${canClose ? `<button type="button" class="btn btn-sm btn-outline" id="btnCloseEndConv">Kết thúc</button>` : ''}
+                ${conv.mode === 'staff' ? `<button type="button" class="btn btn-sm btn-outline" id="btnReturnBotConv">Trả lại AI</button>` : ''}
             </div>
         `;
+        const headTitleEl = document.getElementById('staffConvHeadTitle');
+        if (headTitleEl) headTitleEl.textContent = `#${conv.id} — ${title}`;
+        const headMetaEl = document.getElementById('staffConvHeadMeta');
+        if (headMetaEl) {
+            headMetaEl.textContent = `${conv.contactPhone ? `SĐT: ${conv.contactPhone} • ` : ''}${conv.assignedStaffName ? `Lễ tân: ${conv.assignedStaffName}` : 'Chưa có lễ tân nhận'}`;
+        }
 
+        // Nhận tiếp quản hội thoại qua POST /api/ai/conversations/:id/claim
         document.getElementById('btnClaimConv')?.addEventListener('click', async () => {
             const btn = document.getElementById('btnClaimConv');
             if (btn) btn.disabled = true;
@@ -198,54 +211,78 @@ function renderSelectedConversation() {
             }
         });
 
-        document.getElementById('btnCloseConv')?.addEventListener('click', async () => {
-            const btn = document.getElementById('btnCloseConv');
+        // Kết thúc phiên hỗ trợ hoặc trả hội thoại về cho bot AI qua POST /api/ai/conversations/:id/close
+        const handleCloseOrReturn = async (returnToBot) => {
+            const btn = document.getElementById(returnToBot ? 'btnReturnBotConv' : 'btnCloseEndConv');
             if (btn) btn.disabled = true;
             try {
-                await api.post(`/ai/conversations/${conv.id}/close`, { returnToBot: true });
-                Toast.info('Đã đóng phiên hỗ trợ trực tiếp.');
+                await api.post(`/ai/conversations/${conv.id}/close`, { returnToBot });
+                Toast.info(returnToBot ? 'Đã trả hội thoại về trợ lý AI.' : 'Đã kết thúc phiên hỗ trợ.');
                 await loadConversations();
                 await loadSelectedMessages();
             } catch (err) {
-                Toast.error(err?.message || 'Không thể đóng hội thoại.');
+                Toast.error(err?.message || 'Không thể cập nhật hội thoại.');
                 if (btn) btn.disabled = false;
             }
-        });
+        };
+
+        document.getElementById('btnCloseEndConv')?.addEventListener('click', () => handleCloseOrReturn(false));
+        document.getElementById('btnReturnBotConv')?.addEventListener('click', () => handleCloseOrReturn(true));
     }
 
     if (msgsEl) {
+        msgsEl.textContent = '';
         if (!selectedMessages.length) {
-            msgsEl.innerHTML = '<div class="text-muted" style="text-align:center;margin:auto;">Chưa có tin nhắn.</div>';
+            const emptyEl = document.createElement('div');
+            emptyEl.className = 'text-muted';
+            emptyEl.style.cssText = 'text-align:center;margin:auto;';
+            emptyEl.textContent = 'Chưa có tin nhắn.';
+            msgsEl.appendChild(emptyEl);
         } else {
-            msgsEl.innerHTML = selectedMessages
-                .map((m) => {
-                    const role = m.role || 'assistant';
-                    const cls =
-                        role === 'user'
-                            ? 'staff-chat-bubble--user'
-                            : role === 'staff'
-                              ? 'staff-chat-bubble--staff'
-                              : role === 'system'
-                                ? 'staff-chat-bubble--system'
-                                : 'staff-chat-bubble--assistant';
-                    const who =
-                        role === 'user'
-                            ? 'Khách'
-                            : role === 'staff'
-                              ? m.senderName || 'Lễ tân'
-                              : role === 'system'
-                                ? 'Hệ thống'
-                                : 'Trợ lý AI';
-                    return `
-                        <div class="staff-chat-bubble ${cls}">
-                            <div style="font-size:11px;opacity:0.8;margin-bottom:2px;">
-                                <strong>${escapeHtml(who)}</strong> • ${escapeHtml(formatVnTime(m.createdAt))}
-                            </div>
-                            <div>${escapeHtml(m.content || '')}</div>
-                        </div>
-                    `;
-                })
-                .join('');
+            const frag = document.createDocumentFragment();
+            for (const m of selectedMessages) {
+                const role = m.role || 'assistant';
+                const cls =
+                    role === 'user'
+                        ? 'staff-chat-bubble--user'
+                        : role === 'staff'
+                          ? 'staff-chat-bubble--staff'
+                          : role === 'system'
+                            ? 'staff-chat-bubble--system'
+                            : 'staff-chat-bubble--assistant';
+                const who =
+                    role === 'user'
+                        ? 'Khách'
+                        : role === 'staff'
+                          ? m.senderName || 'Lễ tân'
+                          : role === 'system'
+                            ? 'Hệ thống'
+                            : 'Trợ lý AI';
+
+                const bubble = document.createElement('div');
+                bubble.className = `staff-chat-bubble ${cls}`;
+                if (m.safetyFlag === 'emergency') {
+                    bubble.style.border = '2px solid var(--danger)';
+                    bubble.style.background = '#FEF2F2';
+                    bubble.style.color = '#991B1B';
+                }
+
+                const meta = document.createElement('div');
+                meta.style.cssText = 'font-size:11px;opacity:0.85;margin-bottom:2px;';
+                const whoStrong = document.createElement('strong');
+                whoStrong.textContent = m.safetyFlag === 'emergency' ? `[KHẨN CẤP 115] ${who}` : who;
+                meta.appendChild(whoStrong);
+                meta.appendChild(document.createTextNode(` • ${formatVnTime(m.createdAt)}`));
+
+                const contentEl = document.createElement('div');
+                contentEl.style.whiteSpace = 'pre-line';
+                contentEl.textContent = m.content || '';
+
+                bubble.appendChild(meta);
+                bubble.appendChild(contentEl);
+                frag.appendChild(bubble);
+            }
+            msgsEl.appendChild(frag);
             msgsEl.scrollTop = msgsEl.scrollHeight;
         }
     }
@@ -255,6 +292,7 @@ function renderSelectedConversation() {
     }
 }
 
+/** Gọi GET /api/ai/staff/conversations để tải danh sách hội thoại cần hỗ trợ. */
 async function loadConversations() {
     try {
         const qs = modeFilter !== 'all' ? `?mode=${encodeURIComponent(modeFilter)}` : '';
@@ -267,6 +305,7 @@ async function loadConversations() {
     }
 }
 
+/** Gọi GET /api/ai/conversations/:id/messages để tải lịch sử tin nhắn của hội thoại đang chọn. */
 async function loadSelectedMessages() {
     if (!selectedConvId) return;
     try {
@@ -278,6 +317,7 @@ async function loadSelectedMessages() {
     }
 }
 
+// Khởi tạo trang Hỗ trợ Chat trực tuyến và thiết lập polling 4 giây một lần
 document.addEventListener('DOMContentLoaded', async () => {
     const shell = await initStaffShell({
         allowedRoles: ['receptionist', 'admin'],

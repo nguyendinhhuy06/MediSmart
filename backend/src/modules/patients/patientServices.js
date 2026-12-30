@@ -14,15 +14,27 @@ import * as auditLogModel from '../logs/auditLogModel.js';
 import * as clinicSettingServices from '../clinic-settings/clinicSettingServices.js';
 import { normalizeAppointmentDateTime } from './patientValidators.js';
 
+/**
+ * Tạo đối tượng lỗi HTTP kèm statusCode để errorMiddleware xử lý đồng nhất.
+ */
 const createHttpError = (message, statusCode) =>
     Object.assign(new Error(message), { statusCode });
 
+/**
+ * Sinh mã bệnh nhân duy nhất dạng BN + timestamp base36 + hex ngẫu nhiên.
+ */
 const genPatientCode = () =>
     `BN${Date.now().toString(36).toUpperCase()}${randomBytes(3).toString('hex').toUpperCase()}`;
 
+/**
+ * Sinh mã lịch hẹn duy nhất dạng APT-XXXXNNNN.
+ */
 const genAppointmentCode = () =>
     `APT-${Date.now().toString(36).slice(-4).toUpperCase()}${randomInt(1000, 10000)}`;
 
+/**
+ * Chuẩn hóa chuỗi đầu vào: cắt khoảng trắng thừa, trả null nếu rỗng (tùy chọn lowercase).
+ */
 const toNullableTrimmed = (value, lowercase = false) => {
     if (value === null || value === undefined || value === '') return null;
     const trimmed = String(value).trim();
@@ -525,6 +537,9 @@ export const getMyAppointments = async (userId, { status = null, patientId = nul
     return rows.map(formatPatientAppointment);
 };
 
+/**
+ * Chuẩn hóa bản ghi lịch hẹn bệnh nhân từ DB sang định dạng camelCase cho API.
+ */
 const formatPatientAppointment = (row) => ({
     id: row.id,
     appointmentCode: row.appointment_code,
@@ -770,6 +785,9 @@ export const rescheduleMyAppointment = async (userId, appointmentId, data) => {
     return formatPatientAppointment(updated);
 };
 
+/**
+ * Parse an toàn cột JSON (hỗ trợ trường hợp driver trả về chuỗi JSON hoặc object).
+ */
 const parseJsonField = (raw) => {
     if (!raw) return null;
     if (typeof raw === 'object') return raw;
@@ -1090,6 +1108,7 @@ export const createMyAppointment = async (userId, data) => {
     try {
         await connection.beginTransaction();
 
+        // Nếu đặt theo chuyên khoa mà không chỉ định bác sĩ, duyệt lần lượt các bác sĩ đang hoạt động để tìm slot trống
         let candidateDoctors = [];
         if (requestedDoctorId) {
             const doc = await appointmentModel.findActiveDoctorById(requestedDoctorId, connection);
@@ -1555,6 +1574,9 @@ const generateSecureTempPassword = (userInputs = []) => {
     return `Ms@${randomBytes(6).toString('base64url')}9!`;
 };
 
+/**
+ * Chuẩn hóa số điện thoại để so sánh (loại bỏ khoảng trắng, dấu chấm và gạch ngang).
+ */
 const normalizePhoneCompare = (phone) => String(phone || '').replace(/[\s.-]/g, '').trim();
 
 /**

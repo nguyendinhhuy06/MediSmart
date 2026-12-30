@@ -25,6 +25,7 @@ let speechWatchdogTimer = null;
 let cachedViVoice = null;
 let voicesEvaluated = false;
 
+/** Mở khóa hoặc khôi phục AudioContext trên trình duyệt để phát chuông báo gọi số. */
 function ensureAudioUnlocked() {
     try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -41,6 +42,7 @@ function ensureAudioUnlocked() {
     }
 }
 
+/** Lấy chuỗi giờ:phút:giây hiện tại theo múi giờ Việt Nam (Asia/Ho_Chi_Minh). */
 function getVnTimeHms() {
     const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Ho_Chi_Minh',
@@ -54,6 +56,7 @@ function getVnTimeHms() {
     return `${map.hour}:${map.minute}:${map.second}`;
 }
 
+/** Phát âm thanh chuông báo nhẹ gồm 2 nốt bằng Web Audio API trước khi đọc số thứ tự. */
 function playGentleChime() {
     try {
         const ctx = ensureAudioUnlocked();
@@ -79,6 +82,7 @@ function playGentleChime() {
     } catch (e) {}
 }
 
+/** Hiển thị hoặc ẩn thông báo trạng thái giọng đọc trên màn hình chờ. */
 function showVoiceNotice(message) {
     const el = document.getElementById('pubQueueVoiceNotice');
     if (!el) return;
@@ -91,6 +95,7 @@ function showVoiceNotice(message) {
     el.style.display = 'block';
 }
 
+/** Kiểm tra người dùng có đang bật tùy chọn âm thanh gọi số hay không. */
 function isSoundEnabled() {
     return Boolean(document.getElementById('pubQueueSoundToggle')?.checked);
 }
@@ -138,6 +143,7 @@ function pickVietnameseVoice() {
     }
 }
 
+/** Xóa bộ đếm thời gian watchdog bảo vệ khi đọc giọng nói. */
 function clearSpeechWatchdog() {
     if (speechWatchdogTimer) {
         clearTimeout(speechWatchdogTimer);
@@ -145,6 +151,7 @@ function clearSpeechWatchdog() {
     }
 }
 
+/** Dừng toàn bộ hàng đợi đọc giọng nói và hủy phát âm hiện tại. */
 function stopAllSpeech() {
     speechQueue.length = 0;
     isSpeaking = false;
@@ -156,6 +163,7 @@ function stopAllSpeech() {
     } catch (e) {}
 }
 
+/** Xử lý tuần tự từng câu thông báo trong hàng đợi speechQueue qua SpeechSynthesis API. */
 function processSpeechQueue() {
     if (!isSoundEnabled()) {
         stopAllSpeech();
@@ -208,12 +216,14 @@ function processSpeechQueue() {
     }
 }
 
+/** Đưa một câu thông báo gọi số vào hàng đợi phát âm thanh. */
 function enqueueSpeech(text, { withChime = true } = {}) {
     if (!isSoundEnabled() || !text) return;
     speechQueue.push({ text, withChime });
     processSpeechQueue();
 }
 
+/** Tạo nội dung câu đọc tiếng Việt mời bệnh nhân theo số thứ tự và phòng khám. */
 function buildCallAnnouncementText(current, room) {
     const rawNum = current?.ticketNumber ?? current?.ticketCode ?? '';
     const cleanNum = String(rawNum).replace(/^#/, '').trim();
@@ -221,6 +231,10 @@ function buildCallAnnouncementText(current, room) {
     return `Xin mời bệnh nhân số ${cleanNum}, vào ${roomName}`;
 }
 
+/**
+ * Render danh sách bảng gọi số theo từng phòng khám và tự động phát âm thanh cho các số mới được gọi.
+ * @param {Array<Object>} boards - Danh sách bảng hiển thị của từng bác sĩ/phòng khám.
+ */
 function renderBoards(boards = []) {
     const container = document.getElementById('pubQueueBoards');
     if (!container) return;
@@ -230,7 +244,7 @@ function renderBoards(boards = []) {
     for (const b of boards) {
         const roomKey = String(b.doctorId);
         const curSig = b.current?.ticketCode
-            ? `${b.current.ticketCode}:${b.current.calledAt || ''}`
+            ? `${b.current.ticketCode}:${b.current.calledAt || ''}:${b.current.callCount ?? 0}`
             : '';
 
         if (!hasLoadedInitialDisplay) {
@@ -290,6 +304,11 @@ function renderBoards(boards = []) {
     `).join('');
 }
 
+/**
+ * Gom danh sách lượt hàng chờ phẳng từ API /queues/display thành từng bảng theo bác sĩ/phòng khám.
+ * @param {Array<Object>} items - Danh sách item hàng chờ từ BE.
+ * @returns {Array<Object>} Mảng bảng hiển thị theo phòng.
+ */
 function buildBoardsFromDisplayItems(items = []) {
     const map = new Map();
     for (const item of items) {
@@ -325,6 +344,7 @@ function buildBoardsFromDisplayItems(items = []) {
     return Array.from(map.values());
 }
 
+/** Gọi GET /api/queues/display để cập nhật bảng gọi số công khai và thời gian cập nhật. */
 async function fetchDisplay() {
     const banner = document.getElementById('pubQueueReconnectBanner');
     const updatedEl = document.getElementById('pubQueueUpdatedAt');
@@ -350,6 +370,7 @@ async function fetchDisplay() {
     }
 }
 
+/** Bắt đầu chu kỳ polling cập nhật bảng gọi số mỗi 6 giây (chỉ chạy khi tab đang hiển thị). */
 function startPolling() {
     stopPolling();
     if (document.hidden) return;
@@ -359,6 +380,7 @@ function startPolling() {
     }, POLL_MS);
 }
 
+/** Dừng chu kỳ polling bảng gọi số. */
 function stopPolling() {
     if (pollTimer) {
         clearInterval(pollTimer);
@@ -366,6 +388,7 @@ function stopPolling() {
     }
 }
 
+// Khởi tạo màn hình gọi số công khai, gắn sự kiện bật tiếng, toàn màn hình và visibilitychange
 document.addEventListener('DOMContentLoaded', () => {
     const soundToggle = document.getElementById('pubQueueSoundToggle');
     if (soundToggle) {

@@ -9,6 +9,10 @@ import { refreshIcons } from '../app.js';
 
 const RESET_CTX_KEY = 'medismart_reset_ctx';
 
+/**
+ * Khởi tạo trang Đặt lại mật khẩu: đọc email + OTP đã xác minh từ sessionStorage/URL,
+ * đánh giá độ mạnh mật khẩu mới và gửi POST /api/auth/reset-password.
+ */
 export function initResetPassword() {
     const resetFormContainer = document.getElementById('resetFormContainer');
     const invalidTokenContainer = document.getElementById('invalidTokenContainer');
@@ -54,6 +58,7 @@ export function initResetPassword() {
         }
     }
 
+    // Nếu thiếu email hoặc OTP không đủ 6 chữ số thì hiển thị màn hình liên kết không hợp lệ
     if (!email || !/^\d{6}$/.test(otp)) {
         if (resetFormContainer) resetFormContainer.style.display = 'none';
         if (invalidTokenContainer) invalidTokenContainer.style.display = 'block';
@@ -61,6 +66,7 @@ export function initResetPassword() {
         return;
     }
 
+    /** Gắn sự kiện bật/tắt ẩn hiện mật khẩu cho ô nhập mật khẩu mới và xác nhận. */
     function setupToggle(btn, input) {
         if (!btn || !input) return;
         btn.addEventListener('click', () => {
@@ -74,11 +80,13 @@ export function initResetPassword() {
     setupToggle(toggleNewPassword, newPasswordInput);
     setupToggle(toggleConfirmNewPassword, confirmNewPasswordInput);
 
+    /** Xóa thông báo và trạng thái lỗi của ô nhập liệu. */
     function clearFieldError(input, errorEl) {
         if (input) input.classList.remove('error');
         if (errorEl) errorEl.innerHTML = '';
     }
 
+    /** Hiển thị thông báo lỗi cho ô nhập liệu. */
     function showFieldError(input, errorEl, message) {
         if (input) input.classList.add('error');
         if (errorEl) {
@@ -90,6 +98,7 @@ export function initResetPassword() {
         }
     }
 
+    /** Cập nhật icon trạng thái đạt/chưa đạt cho từng yêu cầu mật khẩu. */
     function updateReqItem(element, isMet) {
         if (!element) return;
         const icon = element.querySelector('i, svg');
@@ -100,6 +109,7 @@ export function initResetPassword() {
         refreshIcons(element);
     }
 
+    /** Đánh giá độ mạnh mật khẩu mới theo 4 tiêu chí và cập nhật thanh tiến trình. */
     function evaluatePassword(pwd) {
         const hasLength = pwd.length >= 8;
         const hasUpper = /[A-Z]/.test(pwd);
@@ -175,6 +185,7 @@ export function initResetPassword() {
         });
     }
 
+    // Xử lý submit biểu mẫu đặt lại mật khẩu qua API auth.resetPassword
     if (resetForm) {
         resetForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -246,6 +257,7 @@ export function initResetPassword() {
     }
 }
 
+// Khởi chạy trang Đặt lại mật khẩu khi DOM sẵn sàng
 document.addEventListener('DOMContentLoaded', () => {
     initResetPassword();
 });

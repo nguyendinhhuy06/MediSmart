@@ -12,6 +12,7 @@ import * as notificationModel from '../notifications/notificationModel.js';
 import * as clinicSettingServices from '../clinic-settings/clinicSettingServices.js';
 import { extractBookingDateTime } from './appointmentValidators.js';
 
+// Danh sách các khung giờ khám tiêu chuẩn trong ngày tại phòng khám
 export const STANDARD_SLOTS = [
     { start: '08:00', label: '08:00 - 09:00' },
     { start: '09:00', label: '09:00 - 10:00' },
@@ -1415,7 +1416,8 @@ export const listPublicQueueDisplay = async (filters) => {
         specialtyName: row.specialty_name,
         status: row.status,
         priority: Number(row.priority || 0),
-        calledAt: row.called_at
+        calledAt: row.called_at,
+        callCount: Number(row.call_count || 0)
     }));
 
     return {
@@ -1495,16 +1497,19 @@ export const updateQueueTicketStatus = async (ticketId, body, currentUser) => {
             );
         }
 
-        if (ticket.status === nextStatus) {
+        const isRecall = ticket.status === 'called' && nextStatus === 'called';
+        if (ticket.status === nextStatus && !isRecall) {
             return;
         }
 
-        const allowedNext = QUEUE_ALLOWED_TRANSITIONS[ticket.status] || [];
-        if (!allowedNext.includes(nextStatus)) {
-            throw createHttpError(
-                `Không thể chuyển trạng thái phiếu hàng chờ từ '${ticket.status}' sang '${nextStatus}'`,
-                400
-            );
+        if (!isRecall) {
+            const allowedNext = QUEUE_ALLOWED_TRANSITIONS[ticket.status] || [];
+            if (!allowedNext.includes(nextStatus)) {
+                throw createHttpError(
+                    `Không thể chuyển trạng thái phiếu hàng chờ từ '${ticket.status}' sang '${nextStatus}'`,
+                    400
+                );
+            }
         }
 
         await appointmentModel.updateQueueTicketStatus(ticketId, nextStatus, connection);
@@ -1513,7 +1518,7 @@ export const updateQueueTicketStatus = async (ticketId, body, currentUser) => {
             changedBy: currentUser.id,
             oldStatus: ticket.status,
             newStatus: nextStatus,
-            reason
+            reason: isRecall ? reason || 'Gọi lại bệnh nhân' : reason
         });
 
         // Đồng bộ trạng thái sang bảng appointments nếu phiếu được check-in từ lịch hẹn

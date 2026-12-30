@@ -90,6 +90,7 @@ export function promptReason({
         const cancelBtn = modal.querySelector('#reasonCancelBtn');
         const closeBtn = modal.querySelector('#reasonCloseBtn');
 
+        // Dọn dẹp modal/backdrop, gỡ listener phím tắt và trả focus về phần tử trước đó
         const cleanup = (result) => {
             document.removeEventListener('keydown', onKeyDown, true);
             backdrop.remove();
@@ -110,6 +111,7 @@ export function promptReason({
 
         document.addEventListener('keydown', onKeyDown, true);
 
+        // Cập nhật bộ đếm ký tự và xóa lỗi cũ khi người dùng đang nhập lý do
         input.addEventListener('input', () => {
             countEl.textContent = `${input.value.length}/${Number(maxLength)}`;
             if (errorEl.textContent) {
@@ -118,6 +120,7 @@ export function promptReason({
             }
         });
 
+        // Kiểm tra bắt buộc nhập và độ dài tối thiểu trước khi trả về chuỗi lý do
         form.addEventListener('submit', (e) => {
             e.preventDefault();
             const val = input.value.trim();
@@ -144,6 +147,7 @@ export function promptReason({
     });
 }
 
+/** Đối tượng export hộp thoại nhập lý do dùng chung. */
 export const ReasonDialog = {
     prompt: promptReason
 };

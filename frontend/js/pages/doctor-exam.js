@@ -36,6 +36,9 @@ const state = {
     autoSaveTimer: null
 };
 
+/**
+ * Chuyển đổi bản ghi hồ sơ bệnh án từ Backend sang cấu trúc dữ liệu phục vụ giao diện Khám bệnh
+ */
 function mapBeRecordToExam(rec, existingLocal = null) {
     const vitalsRaw = rec?.vitals || {};
     const diagnoses = Array.isArray(rec?.diagnoses) ? rec.diagnoses : [];
@@ -95,6 +98,9 @@ function mapBeRecordToExam(rec, existingLocal = null) {
     };
 }
 
+/**
+ * Chuyển đổi dữ liệu đơn thuốc từ Backend sang định dạng hiển thị trên tab Kê đơn
+ */
 function mapBePrescriptionToUi(rx) {
     if (!rx) return null;
     const items = Array.isArray(rx.items) ? rx.items : [];
@@ -117,6 +123,9 @@ function mapBePrescriptionToUi(rx) {
     };
 }
 
+/**
+ * Tạo payload PATCH /api/exams/:id từ dữ liệu biểu mẫu khám hiện tại trên giao diện
+ */
 function buildBeExamPatchPayload(localPayload) {
     const planParts = [];
     if (localPayload.treatmentPlan?.trim()) planParts.push(localPayload.treatmentPlan.trim());
@@ -139,6 +148,9 @@ function buildBeExamPatchPayload(localPayload) {
     };
 }
 
+/**
+ * Đánh dấu biểu mẫu có thay đổi chưa lưu và đặt lịch tự động lưu nháp sau 1.2 giây
+ */
 function markDirty(val = true) {
     state.isDirty = Boolean(val);
     if (state.isDirty && state.exam && state.exam.examStatus !== 'confirmed') {
@@ -149,6 +161,9 @@ function markDirty(val = true) {
     }
 }
 
+/**
+ * Tự động lưu nháp hồ sơ khám ở chế độ nền (silent) khi bác sĩ ngừng nhập liệu
+ */
 async function autoSaveDraftSilent() {
     if (!state.exam || state.exam.examStatus === 'confirmed' || !state.isDirty) return;
     try {
@@ -163,6 +178,9 @@ async function autoSaveDraftSilent() {
     }
 }
 
+/**
+ * Chuyển mảng đối tượng dị ứng/bệnh nền thành chuỗi phân cách bằng dấu phẩy
+ */
 function formatTagsCsv(list = []) {
     return (Array.isArray(list) ? list : [])
         .map((x) => (typeof x === 'string' ? x : x?.name || ''))
@@ -170,10 +188,16 @@ function formatTagsCsv(list = []) {
         .join(', ');
 }
 
+/**
+ * Tách chuỗi phân cách bằng dấu phẩy thành mảng tên dị ứng/bệnh nền đã làm sạch
+ */
 function parseCsvTags(str) {
     return String(str || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
+/**
+ * Lấy tên hiển thị ưu tiên của bệnh nhân từ hồ sơ chi tiết hoặc phiếu khám
+ */
 function resolveExamPatientName() {
     const pName = state.patient?.fullName;
     if (pName && pName !== 'Bệnh nhân') return pName;
@@ -182,6 +206,9 @@ function resolveExamPatientName() {
     return 'Không tìm thấy hồ sơ';
 }
 
+/**
+ * Render thẻ thông tin hành chính và tiền sử bệnh của bệnh nhân ở đầu trang khám
+ */
 function renderPatientInfoCard() {
     const box = document.getElementById('examPatientInfoCard');
     if (!box || !state.patient) return;
@@ -203,6 +230,9 @@ function renderPatientInfoCard() {
     `;
 }
 
+/**
+ * Render banner cảnh báo dị ứng & bệnh nền và gắn drawer cho phép bác sĩ xác nhận/chỉnh sửa
+ */
 function renderAllergySection() {
     const box = document.getElementById('examAllergyArea');
     const rxBox = document.getElementById('rxAllergyBannerArea');
@@ -308,6 +338,9 @@ function renderAllergySection() {
     });
 }
 
+/**
+ * Thu thập toàn bộ giá trị từ các ô nhập liệu của biểu mẫu khám lâm sàng và sinh tồn
+ */
 function collectExamFormPayload() {
     const orderedServices = Array.isArray(state.exam?.orderedServices) ? state.exam.orderedServices : [];
     const servicesTotal = orderedServices.reduce((s, it) => s + Number(it.price || 0) * Number(it.quantity || 1), 0);
@@ -346,6 +379,9 @@ function collectExamFormPayload() {
     };
 }
 
+/**
+ * Tính chỉ số BMI và phân loại thể trạng từ cân nặng (kg) và chiều cao (cm)
+ */
 function computeBmiInfo(weightRaw, heightRaw) {
     const w = Number(weightRaw);
     const h = Number(heightRaw);
@@ -364,6 +400,9 @@ function computeBmiInfo(weightRaw, heightRaw) {
     return { text: `${val} (${label})`, abnormal };
 }
 
+/**
+ * Kiểm tra tính hợp lệ (khoảng giá trị sinh lý và huyết áp tâm thu > tâm trương) của các chỉ số sinh tồn
+ */
 function validateVitalInputs() {
     const fields = [
         { id: 'vitalPulse', label: 'Nhịp tim', min: 20, max: 260 },
@@ -390,6 +429,9 @@ function validateVitalInputs() {
     return '';
 }
 
+/**
+ * Tính lại BMI và hiển thị cảnh báo ngưỡng sinh tồn bất thường theo thời gian thực
+ */
 function updateVitalWarnings() {
     const wVal = document.getElementById('vitalWeight')?.value;
     const hVal = document.getElementById('vitalHeight')?.value;
@@ -424,6 +466,9 @@ function updateVitalWarnings() {
     return warnings;
 }
 
+/**
+ * Render danh sách thẻ mã bệnh ICD-10 đã chọn kèm nút chọn chẩn đoán chính hoặc xóa
+ */
 function renderIcdTags() {
     const tagsEl = document.getElementById('examIcdTags');
     const diagInput = document.getElementById('examDiagnosis');
@@ -452,6 +497,9 @@ function renderIcdTags() {
     }
 }
 
+/**
+ * Render danh sách dịch vụ cận lâm sàng đã chỉ định và tính tổng chi phí dịch vụ
+ */
 function renderOrderedServices() {
     const listEl = document.getElementById('examOrderedServicesList');
     const totalEl = document.getElementById('examServicesTotal');
@@ -478,6 +526,9 @@ function renderOrderedServices() {
     if (totalEl) totalEl.textContent = formatCurrency(total);
 }
 
+/**
+ * Kiểm tra an toàn đơn thuốc (dị ứng, trùng hoạt chất, thuốc ngừng dùng/ngoài danh mục) và hiển thị cảnh báo
+ */
 function renderRxSafetyBox() {
     const box = document.getElementById('rxSafetyWarningBox');
     if (!box) return { hasWarnings: false };
@@ -505,6 +556,9 @@ function renderRxSafetyBox() {
     return safety;
 }
 
+/**
+ * Render danh sách thuốc đang kê trong đơn tạm và cập nhật lại hộp cảnh báo an toàn đơn thuốc
+ */
 function renderRxItemsTable() {
     const listEl = document.getElementById('rxItemsList');
     if (!listEl) return;
@@ -533,6 +587,9 @@ function renderRxItemsTable() {
     renderRxSafetyBox();
 }
 
+/**
+ * Mở modal xem trước toàn bộ hồ sơ khám và đơn thuốc trước khi hoàn tất hoặc in phiếu
+ */
 function openPreviewModal() {
     if (!state.exam) return;
     const payload = state.exam.examStatus === 'confirmed' ? state.exam : { ...state.exam, ...collectExamFormPayload() };
@@ -590,6 +647,9 @@ function openPreviewModal() {
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closePreview(); });
 }
 
+/**
+ * Render toàn bộ không gian làm việc Khám bệnh 5 bước (Hồ sơ khám & Kê đơn thuốc)
+ */
 function renderExamWorkspace() {
     const root = document.getElementById('staffPageContent');
     if (!root || !state.exam) return;
@@ -870,6 +930,9 @@ function renderExamWorkspace() {
     bindWorkspaceEvents();
 }
 
+/**
+ * Gắn toàn bộ sự kiện chuyển bước, tìm ICD-10, chỉ định dịch vụ, lưu nháp, hoàn tất khám và kê đơn thuốc
+ */
 function bindWorkspaceEvents() {
     document.querySelectorAll('[data-exam-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {

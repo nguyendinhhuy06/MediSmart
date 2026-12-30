@@ -12,7 +12,9 @@ import * as loginLogModel from '../logs/loginLogModel.js';
 import * as passwordResetTokenModel from './passwordResetTokenModel.js';
 import * as auditLogModel from '../logs/auditLogModel.js';
 
-// Helper tạo Error kèm HTTP statusCode để global error handler xử lý
+/**
+ * Helper tạo đối tượng Error kèm HTTP statusCode để global error handler xử lý
+ */
 const createHttpError = (message, statusCode) =>
     Object.assign(new Error(message), { statusCode });
 
@@ -35,11 +37,15 @@ const runInTransaction = async (operation) => {
     }
 };
 
-// Sinh mã bệnh nhân duy nhất dạng BN + timestamp base36 + 3 byte ngẫu nhiên
+/**
+ * Sinh mã bệnh nhân duy nhất dạng BN + timestamp base36 + 3 byte ngẫu nhiên
+ */
 const genPatientCode = () =>
     `BN${Date.now().toString(36).toUpperCase()}${randomBytes(3).toString('hex').toUpperCase()}`;
 
-// Phân tích tên constraint từ lỗi ER_DUP_ENTRY của MySQL để báo lỗi đúng trường bị trùng
+/**
+ * Phân tích tên constraint từ lỗi ER_DUP_ENTRY của MySQL để trả thông báo trùng đúng trường
+ */
 const getDuplicateConstraintMessage = (error) => {
     const rawMsg = String(error.message || '');
     const keyMatch = rawMsg.match(/key\s+['"`]([^'"`]+)['"`]/i);
@@ -208,6 +214,7 @@ export const login = async (data, metadata) => {
         const passwordMatch = await bcrypt.compare(password, user.password_hash);
 
         if (!passwordMatch) {
+            // Tăng bộ đếm sai mật khẩu; đạt 5 lần sẽ khóa tạm 5 phút và ghi log tương ứng
             const failedLogins = (user.failed_logins ?? 0) + 1;
             const shouldLock = failedLogins >= 5;
 
@@ -365,6 +372,7 @@ export const forgotPassword = async (email) => {
         throw createHttpError('Lỗi khi gửi email xác minh', 500);
     }
 
+    // Xóa các OTP cũ khác sau khi email mới đã gửi thành công
     await runInTransaction((connection) =>
         passwordResetTokenModel.deleteOtherTokens(connection, user.id, tokenId)
     );

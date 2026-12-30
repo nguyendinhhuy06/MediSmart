@@ -1,3 +1,6 @@
+/**
+ * Controller xử lý các request HTTP cho module Hồ sơ khám bệnh (medical-records).
+ */
 import * as medicalRecordServices from './medicalRecordServices.js';
 import { parsePositiveIntId } from '../../shared/commonValidators.js';
 import {
@@ -15,6 +18,7 @@ import {
  */
 export const searchIcd10Codes = async (req, res, next) => {
     try {
+        // Kiểm tra tính hợp lệ của query tìm kiếm mã ICD-10
         const parsed = validateSearchIcd10Query(req.query);
         if (parsed.error) {
             return res.status(400).json({ success: false, message: parsed.error });
@@ -32,6 +36,7 @@ export const searchIcd10Codes = async (req, res, next) => {
  */
 export const getPatientClinicalSummary = async (req, res, next) => {
     try {
+        // Kiểm tra định dạng mã bệnh nhân từ URL params
         const patientId = parsePositiveIntId(req.params.patientId);
         if (!patientId) {
             return res.status(400).json({ success: false, message: 'Mã bệnh nhân không hợp lệ' });
@@ -49,6 +54,7 @@ export const getPatientClinicalSummary = async (req, res, next) => {
  */
 export const listMedicalRecords = async (req, res, next) => {
     try {
+        // Validate bộ lọc danh sách hồ sơ (patientId, doctorId, status, khoảng ngày, limit)
         const parsed = validateListRecordsQuery(req.query);
         if (parsed.error) {
             return res.status(400).json({ success: false, message: parsed.error });
@@ -66,6 +72,7 @@ export const listMedicalRecords = async (req, res, next) => {
  */
 export const createMedicalRecord = async (req, res, next) => {
     try {
+        // Kiểm tra dữ liệu đầu vào theo vai trò người tạo (doctor hoặc admin)
         const errors = validateCreateRecord(req.body, req.user);
         if (errors.length > 0) {
             return res.status(400).json({
@@ -108,6 +115,7 @@ export const getMedicalRecordById = async (req, res, next) => {
  */
 export const updateMedicalRecord = async (req, res, next) => {
     try {
+        // Kiểm tra mã hồ sơ và thông tin cập nhật (kèm revisionReason nếu hồ sơ đã xác nhận)
         const recordId = parsePositiveIntId(req.params.id);
         if (!recordId) {
             return res.status(400).json({ success: false, message: 'Mã hồ sơ khám không hợp lệ' });
@@ -143,6 +151,7 @@ export const updateMedicalRecord = async (req, res, next) => {
  */
 export const confirmMedicalRecord = async (req, res, next) => {
     try {
+        // Kiểm tra định dạng mã hồ sơ cần xác nhận hoàn tất
         const recordId = parsePositiveIntId(req.params.id);
         if (!recordId) {
             return res.status(400).json({ success: false, message: 'Mã hồ sơ khám không hợp lệ' });
@@ -164,6 +173,7 @@ export const confirmMedicalRecord = async (req, res, next) => {
  */
 export const addDiagnosisToRecord = async (req, res, next) => {
     try {
+        // Validate mã hồ sơ và payload chẩn đoán ICD-10
         const recordId = parsePositiveIntId(req.params.id);
         if (!recordId) {
             return res.status(400).json({ success: false, message: 'Mã hồ sơ khám không hợp lệ' });
@@ -194,6 +204,7 @@ export const addDiagnosisToRecord = async (req, res, next) => {
  */
 export const deleteDiagnosis = async (req, res, next) => {
     try {
+        // Kiểm tra mã dòng chẩn đoán cần xóa khỏi hồ sơ nháp
         const diagnosisId = parsePositiveIntId(req.params.id);
         if (!diagnosisId) {
             return res.status(400).json({ success: false, message: 'Mã chẩn đoán không hợp lệ' });
@@ -231,6 +242,7 @@ export const listLabOrdersForRecord = async (req, res, next) => {
  */
 export const createLabOrder = async (req, res, next) => {
     try {
+        // Kiểm tra mã hồ sơ và payload tạo chỉ định cận lâm sàng
         const recordId = parsePositiveIntId(req.params.id);
         if (!recordId) {
             return res.status(400).json({ success: false, message: 'Mã hồ sơ khám không hợp lệ' });
@@ -261,6 +273,7 @@ export const createLabOrder = async (req, res, next) => {
  */
 export const updateLabOrderResult = async (req, res, next) => {
     try {
+        // Kiểm tra mã chỉ định cận lâm sàng và dữ liệu kết quả/hủy
         const labOrderId = parsePositiveIntId(req.params.id);
         if (!labOrderId) {
             return res.status(400).json({ success: false, message: 'Mã chỉ định cận lâm sàng không hợp lệ' });

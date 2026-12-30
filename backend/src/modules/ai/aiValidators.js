@@ -132,7 +132,9 @@ export const validateUpdateKnowledge = (rawBody = {}) => {
     return errors;
 };
 
+// Danh sách các trạng thái hợp lệ của phiên hội thoại AI / hỗ trợ trực tuyến
 export const CHAT_MODES = ['bot', 'waiting_staff', 'staff', 'callback_pending', 'closed'];
+// Biểu thức kiểm tra số điện thoại Việt Nam (bắt đầu bằng 0 hoặc +84)
 const VN_PHONE_REGEX = /^(0|\+84)[0-9]{8,10}$/;
 
 /**

@@ -16,6 +16,7 @@ import {
  */
 export const listDoctors = async (req, res, next) => {
     try {
+        // Hỗ trợ cả camelCase (specialtyId) và snake_case (specialty_id) trên query
         const rawSpec = req.query.specialtyId ?? req.query.specialty_id;
         let specialtyId = null;
         if (rawSpec !== undefined && rawSpec !== '') {
@@ -401,6 +402,7 @@ export const listAffectedAppointments = async (req, res, next) => {
             endDate = req.query.endDate.trim();
         }
 
+        // Tham số checkSchedule=1 giúp lọc chỉ các lịch hẹn rơi ra ngoài lịch làm việc tuần hiện tại
         const checkSchedule =
             req.query.checkSchedule === '1' || req.query.checkSchedule === 'true';
 

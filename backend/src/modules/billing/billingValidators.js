@@ -4,9 +4,13 @@ import {
     isRealCalendarDate
 } from '../../shared/commonValidators.js';
 
+/** Danh sách trạng thái hợp lệ của hóa đơn */
 export const INVOICE_STATUSES = ['unpaid', 'partial', 'paid', 'cancelled', 'refunded'];
+/** Loại dòng hàng trong hóa đơn (dịch vụ hoặc thuốc) */
 export const INVOICE_ITEM_TYPES = ['service', 'medicine'];
+/** Phương thức thanh toán trực tiếp được hỗ trợ tại quầy */
 export const PAYMENT_METHODS = ['cash', 'bank_transfer'];
+/** Các loại điều chỉnh hóa đơn (hủy, hoàn tiền, giảm giá bổ sung, hiệu chỉnh) */
 export const ADJUSTMENT_TYPES = ['cancel', 'refund', 'discount', 'correction'];
 
 /**
@@ -118,6 +122,7 @@ export const validateCreateInvoice = (rawBody = {}) => {
         errors.push('Tham số bhytFiveYearExempt phải là kiểu boolean');
     }
 
+    // Nếu áp dụng miễn cùng chi trả 5 năm liên tục thì bắt buộc phải có lý do giải trình
     if (body.bhytFiveYearExempt === true) {
         if (typeof body.bhytFiveYearReason !== 'string' || !body.bhytFiveYearReason.trim()) {
             errors.push('Xác nhận miễn cùng chi trả 5 năm liên tục bắt buộc phải nhập lý do (bhytFiveYearReason)');
@@ -126,6 +131,7 @@ export const validateCreateInvoice = (rawBody = {}) => {
         }
     }
 
+    // Cho phép lập hóa đơn từ mảng items truyền tay hoặc tự động gom từ hồ sơ khám (recordId)
     const hasItemsArray = Array.isArray(body.items) && body.items.length > 0;
     const willAutoImport = hasRecordId && (body.autoImportFromRecord === true || !hasItemsArray);
 
@@ -218,6 +224,7 @@ export const validateCreateAdjustment = (rawBody = {}) => {
         errors.push('Lý do điều chỉnh không được vượt quá 255 ký tự');
     }
 
+    // Riêng loại điều chỉnh 'discount' bắt buộc truyền amount > 0
     const hasAmount = body.amount !== undefined && body.amount !== null && body.amount !== '';
     if (body.adjType === 'discount') {
         const amt = Number(body.amount);

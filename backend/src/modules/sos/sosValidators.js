@@ -4,12 +4,18 @@ import {
     isRealCalendarDate
 } from '../../shared/commonValidators.js';
 
+// Biểu thức chính quy kiểm tra số điện thoại Việt Nam (bắt đầu bằng 0 hoặc +84)
 const VN_PHONE_REGEX = /^(0|\+84)[0-9]{8,10}$/;
 
+/**
+ * Các trạng thái hợp lệ của yêu cầu cấp cứu SOS.
+ */
 export const SOS_STATUSES = ['new', 'processing', 'contacted', 'closed'];
 
 /**
- * Validate dữ liệu gửi yêu cầu SOS khẩn cấp (POST /api/emergency-requests)
+ * Kiểm tra hợp lệ dữ liệu gửi yêu cầu SOS khẩn cấp (POST /api/emergency-requests).
+ * @param {object} [rawBody={}] - Payload yêu cầu SOS từ người dùng hoặc khách vãng lai.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCreateSosRequest = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -47,7 +53,9 @@ export const validateCreateSosRequest = (rawBody = {}) => {
 };
 
 /**
- * Validate tham số lọc danh sách yêu cầu SOS (GET /api/emergency-requests)
+ * Kiểm tra và chuẩn hóa tham số lọc danh sách yêu cầu SOS (GET /api/emergency-requests).
+ * @param {object} [query={}] - Query params lọc theo trạng thái, nhân viên phụ trách, quá hạn, ngày và từ khóa.
+ * @returns {object} Bộ lọc đã chuẩn hóa hoặc `{ error }`.
  */
 export const validateListSosQuery = (query = {}) => {
     let status = null;
@@ -106,7 +114,9 @@ export const validateListSosQuery = (query = {}) => {
 };
 
 /**
- * Validate dữ liệu cập nhật trạng thái / phân công xử lý SOS (PATCH /api/emergency-requests/:id/status)
+ * Kiểm tra hợp lệ dữ liệu cập nhật trạng thái / phân công xử lý SOS (PATCH /api/emergency-requests/:id/status).
+ * @param {object} [rawBody={}] - Payload trạng thái mới, người phụ trách và ghi chú xử lý.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateUpdateSosStatus = (rawBody = {}) => {
     const body = ensureObject(rawBody);

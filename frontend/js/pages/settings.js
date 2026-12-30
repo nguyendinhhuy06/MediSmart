@@ -28,6 +28,7 @@ const state = {
     error: null
 };
 
+/** Khởi tạo trang Cấu hình Hệ thống & Tri thức AI cho Admin (kèm cảnh báo khi rời trang có thay đổi chưa lưu). */
 export async function initSettingsPage() {
     if (!(await initAdminShell({ activePage: 'settings' }))) return;
 
@@ -41,6 +42,7 @@ export async function initSettingsPage() {
     await loadSettings();
 }
 
+/** Tải đồng thời cấu hình phòng khám (GET /clinic-settings) và danh sách tri thức AI (GET /clinic-knowledge). */
 async function loadSettings() {
     state.loading = true;
     state.error = null;
@@ -66,6 +68,11 @@ async function loadSettings() {
     }
 }
 
+/**
+ * Render HTML biểu mẫu cấu hình chung: thông tin phòng khám, giờ làm việc, SOS, slot, BHYT.
+ * @param {Object} s - Đối tượng cấu hình phòng khám.
+ * @returns {string} Chuỗi HTML biểu mẫu.
+ */
 function renderGeneralFormHtml(s) {
     const activeDays = Array.isArray(s.workingWeekdays) ? s.workingWeekdays.map(Number) : [1, 2, 3, 4, 5, 6];
     return `
@@ -161,6 +168,7 @@ function renderGeneralFormHtml(s) {
     `;
 }
 
+/** Render HTML tab quản lý các mục tri thức phòng khám cho Trợ lý AI. */
 function renderAiKnowledgeHtml() {
     const items = state.knowledgeList || [];
     return `
@@ -210,6 +218,7 @@ function renderAiKnowledgeHtml() {
     `;
 }
 
+/** Render toàn bộ trang Cấu hình hệ thống (loading, lỗi hoặc 2 tab cấu hình) và gắn sự kiện lưu. */
 function renderPage() {
     const root = document.getElementById('adminPageContent');
     if (!root) return;
@@ -284,6 +293,7 @@ function renderPage() {
             state.isDirty = true;
         });
         document.getElementById('btnResetSettings')?.addEventListener('click', loadSettings);
+        // Gửi PATCH /api/clinic-settings để lưu cấu hình phòng khám
         form?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const errEl = document.getElementById('settingsFormError');
@@ -326,6 +336,7 @@ function renderPage() {
             }
         });
     } else {
+        // Gửi POST /api/clinic-knowledge để thêm mục tri thức AI mới
         document.getElementById('addKnowledgeForm')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const topic = document.getElementById('knowTopicInput')?.value.trim();
@@ -347,6 +358,7 @@ function renderPage() {
             }
         });
 
+        // Bật/tắt trạng thái hoạt động của từng mục tri thức AI qua PATCH /api/clinic-knowledge/:id
         root.querySelectorAll('[data-toggle-know]').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 const id = Number(btn.dataset.toggleKnow);

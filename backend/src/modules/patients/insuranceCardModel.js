@@ -1,7 +1,8 @@
 import pool from '../../config/database.js';
 
 /**
- * Lấy danh sách thẻ BHYT còn hiệu lực (chưa xóa mềm) của một bệnh nhân
+ * Lấy danh sách thẻ BHYT còn hiệu lực (chưa xóa mềm) của một bệnh nhân, ưu tiên thẻ đã xác nhận.
+ * Bảng tác động: patient_insurance_cards, users.
  */
 export const listByPatientId = async (patientId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -36,7 +37,8 @@ export const listByPatientId = async (patientId, executor = pool) => {
 };
 
 /**
- * Tìm và khóa tất cả thẻ BHYT chưa xóa của bệnh nhân để kiểm tra trùng hạn an toàn trong transaction
+ * Tìm và khóa tất cả thẻ BHYT chưa xóa của bệnh nhân để kiểm tra trùng hạn an toàn trong transaction.
+ * Bảng tác động: patient_insurance_cards.
  */
 export const lockCardsByPatientId = async (patientId, executor) => {
     const [rows] = await executor.execute(
@@ -66,7 +68,8 @@ export const lockCardsByPatientId = async (patientId, executor) => {
 };
 
 /**
- * Tìm chi tiết 1 thẻ BHYT theo ID
+ * Tìm chi tiết 1 thẻ BHYT theo ID kèm tên người xác minh.
+ * Bảng tác động: patient_insurance_cards, users.
  */
 export const findById = async (cardId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -98,7 +101,8 @@ export const findById = async (cardId, executor = pool) => {
 };
 
 /**
- * Tìm thẻ BHYT đã xác nhận và còn hạn vào ngày khám visitDate (dùng khi lập hóa đơn)
+ * Tìm thẻ BHYT đã xác nhận và còn hạn vào ngày khám visitDate (dùng khi lập hóa đơn).
+ * Bảng tác động: patient_insurance_cards.
  */
 export const findValidVerifiedCardForDate = async (patientId, visitDate, executor = pool) => {
     const [rows] = await executor.execute(
@@ -126,7 +130,8 @@ export const findValidVerifiedCardForDate = async (patientId, visitDate, executo
 };
 
 /**
- * Tạo bản ghi thẻ BHYT mới
+ * Tạo bản ghi thẻ BHYT mới cho bệnh nhân.
+ * Bảng tác động: patient_insurance_cards.
  */
 export const create = async (
     executor,
@@ -170,7 +175,8 @@ export const create = async (
 };
 
 /**
- * Cập nhật trạng thái xác minh thẻ BHYT
+ * Cập nhật trạng thái xác minh thẻ BHYT (verified / rejected) cùng người và thời điểm xác minh.
+ * Bảng tác động: patient_insurance_cards.
  */
 export const updateVerification = async (
     executor,

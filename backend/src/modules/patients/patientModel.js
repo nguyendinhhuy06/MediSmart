@@ -1,7 +1,8 @@
 import pool from '../../config/database.js';
 
 /**
- * Tạo mới hồ sơ bệnh nhân (dùng trong transaction đăng ký tài khoản hoặc lễ tân tạo hộ)
+ * Tạo mới hồ sơ bệnh nhân (dùng trong transaction đăng ký tài khoản hoặc lễ tân tạo hộ).
+ * Bảng tác động: patients.
  */
 export const create = async (executor, {
     patientCode,
@@ -24,7 +25,8 @@ export const create = async (executor, {
 };
 
 /**
- * Tìm hồ sơ bệnh nhân đang hoạt động theo ID (LEFT JOIN users vì hồ sơ tại quầy có thể user_id = NULL)
+ * Tìm hồ sơ bệnh nhân đang hoạt động theo ID (LEFT JOIN users vì hồ sơ tại quầy có thể user_id = NULL).
+ * Bảng tác động: patients, users.
  */
 export const findById = async (patientId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -55,7 +57,8 @@ export const findById = async (patientId, executor = pool) => {
 };
 
 /**
- * Nhân viên (receptionist / doctor / admin) tìm kiếm danh sách bệnh nhân theo mã BN, họ tên, SĐT
+ * Nhân viên (receptionist / doctor / admin) tìm kiếm danh sách bệnh nhân theo mã BN, họ tên, SĐT.
+ * Bảng tác động: patients, users, patient_allergies.
  */
 export const listForStaff = async (
     { q = null, phone = null, limit = 50 } = {},
@@ -103,7 +106,8 @@ export const listForStaff = async (
 
 /**
  * Khách vãng lai đặt lịch: chỉ khớp lại hồ sơ cũ khi TRÙNG CẢ SĐT VÀ HỌ TÊN
- * (tránh gắn nhầm hồ sơ khi bố/mẹ dùng chung SĐT đặt lịch cho con)
+ * (tránh gắn nhầm hồ sơ khi bố/mẹ dùng chung SĐT đặt lịch cho con).
+ * Bảng tác động: patients.
  */
 export const findByPhoneAndFullName = async (phone, fullName, executor = pool) => {
     const [rows] = await executor.execute(
@@ -120,7 +124,8 @@ export const findByPhoneAndFullName = async (phone, fullName, executor = pool) =
 };
 
 /**
- * Tìm hồ sơ bệnh nhân đang hoạt động theo user_id
+ * Tìm hồ sơ bệnh nhân đang hoạt động theo user_id.
+ * Bảng tác động: patients, users.
  */
 export const findByUserId = async (userId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -151,7 +156,8 @@ export const findByUserId = async (userId, executor = pool) => {
 };
 
 /**
- * Lấy danh sách dị ứng còn hiệu lực của bệnh nhân
+ * Lấy danh sách dị ứng còn hiệu lực của bệnh nhân.
+ * Bảng tác động: patient_allergies.
  */
 export const listAllergiesByPatientId = async (patientId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -173,7 +179,8 @@ export const listAllergiesByPatientId = async (patientId, executor = pool) => {
 };
 
 /**
- * Lấy danh sách bệnh nền / tiền sử còn hiệu lực của bệnh nhân
+ * Lấy danh sách bệnh nền / tiền sử còn hiệu lực của bệnh nhân.
+ * Bảng tác động: patient_conditions.
  */
 export const listConditionsByPatientId = async (patientId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -193,7 +200,8 @@ export const listConditionsByPatientId = async (patientId, executor = pool) => {
 };
 
 /**
- * Tìm dị ứng còn hiệu lực trùng tên của bệnh nhân (chống khai báo trùng)
+ * Tìm dị ứng còn hiệu lực trùng tên của bệnh nhân (chống khai báo trùng).
+ * Bảng tác động: patient_allergies.
  */
 export const findActiveAllergyByName = async (patientId, allergen, executor = pool) => {
     const [rows] = await executor.execute(
@@ -209,7 +217,8 @@ export const findActiveAllergyByName = async (patientId, allergen, executor = po
 };
 
 /**
- * Thêm một dị ứng cho bệnh nhân
+ * Thêm một dị ứng cho bệnh nhân.
+ * Bảng tác động: patient_allergies.
  */
 export const createAllergy = async (executor, {
     patientId,
@@ -229,7 +238,8 @@ export const createAllergy = async (executor, {
 };
 
 /**
- * Lấy chi tiết một dị ứng theo ID
+ * Lấy chi tiết một dị ứng theo ID.
+ * Bảng tác động: patient_allergies.
  */
 export const findAllergyById = async (allergyId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -244,7 +254,8 @@ export const findAllergyById = async (allergyId, executor = pool) => {
 };
 
 /**
- * Cập nhật thông tin một dị ứng thuộc đúng hồ sơ bệnh nhân
+ * Cập nhật thông tin một dị ứng thuộc đúng hồ sơ bệnh nhân.
+ * Bảng tác động: patient_allergies.
  */
 export const updateAllergy = async (patientId, allergyId, fields, executor = pool) => {
     const columnMap = {
@@ -278,7 +289,8 @@ export const updateAllergy = async (patientId, allergyId, fields, executor = poo
 };
 
 /**
- * Xóa mềm một dị ứng thuộc đúng hồ sơ bệnh nhân (chống xóa nhầm dị ứng của người khác)
+ * Xóa mềm một dị ứng thuộc đúng hồ sơ bệnh nhân (chống xóa nhầm dị ứng của người khác).
+ * Bảng tác động: patient_allergies.
  */
 export const softDeleteAllergy = async (patientId, allergyId, executor = pool) => {
     const [result] = await executor.execute(
@@ -293,7 +305,8 @@ export const softDeleteAllergy = async (patientId, allergyId, executor = pool) =
 };
 
 /**
- * Tìm bệnh nền còn hiệu lực trùng tên của bệnh nhân (chống khai báo trùng)
+ * Tìm bệnh nền còn hiệu lực trùng tên của bệnh nhân (chống khai báo trùng).
+ * Bảng tác động: patient_conditions.
  */
 export const findActiveConditionByName = async (patientId, conditionName, executor = pool) => {
     const [rows] = await executor.execute(
@@ -309,7 +322,8 @@ export const findActiveConditionByName = async (patientId, conditionName, execut
 };
 
 /**
- * Thêm một bệnh nền / tiền sử bệnh cho bệnh nhân
+ * Thêm một bệnh nền / tiền sử bệnh cho bệnh nhân.
+ * Bảng tác động: patient_conditions.
  */
 export const createCondition = async (executor, {
     patientId,
@@ -327,7 +341,8 @@ export const createCondition = async (executor, {
 };
 
 /**
- * Lấy chi tiết một bệnh nền theo ID
+ * Lấy chi tiết một bệnh nền theo ID.
+ * Bảng tác động: patient_conditions.
  */
 export const findConditionById = async (conditionId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -342,7 +357,8 @@ export const findConditionById = async (conditionId, executor = pool) => {
 };
 
 /**
- * Xóa mềm một bệnh nền thuộc đúng hồ sơ bệnh nhân (chống xóa nhầm bệnh nền của người khác)
+ * Xóa mềm một bệnh nền thuộc đúng hồ sơ bệnh nhân (chống xóa nhầm bệnh nền của người khác).
+ * Bảng tác động: patient_conditions.
  */
 export const softDeleteCondition = async (patientId, conditionId, executor = pool) => {
     const [result] = await executor.execute(
@@ -357,7 +373,8 @@ export const softDeleteCondition = async (patientId, conditionId, executor = poo
 };
 
 /**
- * Lấy danh sách hồ sơ người thân đang gắn với tài khoản chủ (account_user_id)
+ * Lấy danh sách hồ sơ người thân đang gắn với tài khoản chủ (account_user_id).
+ * Bảng tác động: patient_relations, patients.
  */
 export const listRelationsByAccountUserId = async (accountUserId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -383,7 +400,8 @@ export const listRelationsByAccountUserId = async (accountUserId, executor = poo
 };
 
 /**
- * Kiểm tra tài khoản này đã có người thân trùng họ tên + ngày sinh chưa (chống tạo trùng)
+ * Kiểm tra tài khoản này đã có người thân trùng họ tên + ngày sinh chưa (chống tạo trùng).
+ * Bảng tác động: patient_relations, patients.
  */
 export const findLinkedRelativeByNameAndDob = async (
     accountUserId,
@@ -406,7 +424,8 @@ export const findLinkedRelativeByNameAndDob = async (
 };
 
 /**
- * Tạo liên kết giữa tài khoản chủ và hồ sơ người thân
+ * Tạo liên kết giữa tài khoản chủ và hồ sơ người thân.
+ * Bảng tác động: patient_relations.
  */
 export const createRelation = async (executor, { accountUserId, patientId, relationship }) => {
     const [result] = await executor.execute(
@@ -418,7 +437,8 @@ export const createRelation = async (executor, { accountUserId, patientId, relat
 };
 
 /**
- * Lấy chi tiết một liên kết người thân theo ID
+ * Lấy chi tiết một liên kết người thân theo ID.
+ * Bảng tác động: patient_relations, patients.
  */
 export const findRelationById = async (relationId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -445,7 +465,8 @@ export const findRelationById = async (relationId, executor = pool) => {
 };
 
 /**
- * Gỡ liên kết người thân thuộc đúng tài khoản chủ (giữ nguyên hồ sơ y tế trong bảng patients)
+ * Gỡ liên kết người thân thuộc đúng tài khoản chủ (giữ nguyên hồ sơ y tế trong bảng patients).
+ * Bảng tác động: patient_relations.
  */
 export const deleteRelationByIdAndUser = async (relationId, accountUserId, executor = pool) => {
     const [result] = await executor.execute(
@@ -458,7 +479,8 @@ export const deleteRelationByIdAndUser = async (relationId, accountUserId, execu
 };
 
 /**
- * Cập nhật một phần thông tin hồ sơ bệnh nhân theo ID
+ * Cập nhật một phần thông tin hồ sơ bệnh nhân theo ID.
+ * Bảng tác động: patients.
  */
 export const updateById = async (executor, patientId, fields) => {
     const columnMap = {
@@ -495,7 +517,8 @@ export const updateById = async (executor, patientId, fields) => {
 };
 
 /**
- * Tìm hồ sơ bệnh nhân nghi trùng theo (họ tên + ngày sinh) hoặc (SĐT + họ tên)
+ * Tìm hồ sơ bệnh nhân nghi trùng theo (họ tên + ngày sinh) hoặc (SĐT + họ tên).
+ * Bảng tác động: patients.
  */
 export const findPotentialDuplicates = async (
     { fullName = null, dateOfBirth = null, phone = null } = {},
@@ -540,7 +563,8 @@ export const findPotentialDuplicates = async (
 };
 
 /**
- * Khóa dòng hồ sơ bệnh nhân theo ID (FOR UPDATE) trong transaction để tránh cấp tài khoản trùng
+ * Khóa dòng hồ sơ bệnh nhân theo ID (FOR UPDATE) trong transaction để tránh cấp tài khoản trùng.
+ * Bảng tác động: patients.
  */
 export const findByIdForUpdate = async (executor, patientId) => {
     const [rows] = await executor.execute(
@@ -564,7 +588,8 @@ export const findByIdForUpdate = async (executor, patientId) => {
 };
 
 /**
- * Khóa dòng hồ sơ bệnh nhân theo user_id (FOR UPDATE) trong transaction
+ * Khóa dòng hồ sơ bệnh nhân theo user_id (FOR UPDATE) trong transaction.
+ * Bảng tác động: patients.
  */
 export const findByUserIdForUpdate = async (executor, userId) => {
     const [rows] = await executor.execute(
@@ -588,7 +613,8 @@ export const findByUserIdForUpdate = async (executor, userId) => {
 };
 
 /**
- * Đếm dữ liệu phát sinh gắn với 1 hồ sơ bệnh nhân (chỉ cho chuyển liên kết khi tổng = 0)
+ * Đếm dữ liệu phát sinh gắn với 1 hồ sơ bệnh nhân (chỉ cho chuyển liên kết khi tổng = 0).
+ * Bảng tác động: appointments, queue_tickets, medical_records, prescriptions, invoices, patient_allergies, patient_conditions, patient_relations.
  */
 export const countPatientActivity = async (executor, patientId) => {
     const [rows] = await executor.execute(
@@ -617,7 +643,8 @@ export const countPatientActivity = async (executor, patientId) => {
 };
 
 /**
- * Gỡ user_id và xóa mềm hồ sơ trống mới đăng ký (thực hiện TRƯỚC khi gán user_id sang hồ sơ cũ vì uq_patients_user)
+ * Gỡ user_id và xóa mềm hồ sơ trống mới đăng ký (thực hiện TRƯỚC khi gán user_id sang hồ sơ cũ vì uq_patients_user).
+ * Bảng tác động: patients.
  */
 export const unlinkAndSoftDeleteEmptyProfile = async (executor, patientId) => {
     await executor.execute(
@@ -631,7 +658,8 @@ export const unlinkAndSoftDeleteEmptyProfile = async (executor, patientId) => {
 };
 
 /**
- * Gán user_id cho hồ sơ bệnh nhân (đã kiểm tra user_id IS NULL với FOR UPDATE)
+ * Gán user_id cho hồ sơ bệnh nhân (đã kiểm tra user_id IS NULL với FOR UPDATE).
+ * Bảng tác động: patients.
  */
 export const assignUserId = async (executor, patientId, userId) => {
     const [result] = await executor.execute(
@@ -646,7 +674,8 @@ export const assignUserId = async (executor, patientId, userId) => {
 };
 
 /**
- * Kiểm tra đã tồn tại liên kết người thân giữa tài khoản và hồ sơ bệnh nhân chưa
+ * Kiểm tra đã tồn tại liên kết người thân giữa tài khoản và hồ sơ bệnh nhân chưa.
+ * Bảng tác động: patient_relations.
  */
 export const existsRelation = async (executor, accountUserId, patientId) => {
     const [rows] = await executor.execute(
@@ -661,7 +690,8 @@ export const existsRelation = async (executor, accountUserId, patientId) => {
 };
 
 /**
- * Tạo liên kết người thân trong bảng patient_relations
+ * Tạo liên kết người thân trong bảng patient_relations.
+ * Bảng tác động: patient_relations.
  */
 export const createRelationLink = async (executor, { accountUserId, patientId, relationship }) => {
     const [result] = await executor.execute(

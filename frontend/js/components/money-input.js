@@ -5,6 +5,12 @@
 
 import { escapeHtml, formatCurrency } from '../utils/helpers.js';
 
+/**
+ * Phân tích và kiểm tra hợp lệ chuỗi giá trị tiền VND từ ô nhập liệu.
+ * Chấp nhận dấu phân tách nghìn (`.`, `,`, khoảng trắng) và ký hiệu `₫`/`đ`, chặn số âm.
+ * @param {string|number|null|undefined} raw - Giá trị thô người dùng nhập.
+ * @returns {{valid: boolean, value: number, error: string}} Kết quả kiểm tra và giá trị số nguyên không âm.
+ */
 export function parseVndValue(raw) {
     if (raw === null || raw === undefined) return { valid: false, value: 0, error: 'Vui lòng nhập số tiền.' };
     const str = String(raw).trim();
@@ -21,7 +27,21 @@ export function parseVndValue(raw) {
     return { valid: true, value: num, error: '' };
 }
 
+/**
+ * Component ô nhập số tiền VND có kiểm tra số âm, hiển thị xem trước định dạng tiền tệ
+ * và thông báo lỗi trực tiếp ngay dưới ô nhập.
+ */
 export class MoneyInput {
+    /**
+     * Khởi tạo component MoneyInput và render ngay nếu tìm thấy container.
+     * @param {Object} [options={}] - Cấu hình component.
+     * @param {HTMLElement|string} options.container - Phần tử chứa hoặc CSS selector.
+     * @param {string} [options.id] - ID của thẻ input.
+     * @param {string} [options.label='Số tiền (VND)'] - Nhãn hiển thị.
+     * @param {string|number} [options.value=''] - Giá trị khởi tạo.
+     * @param {boolean} [options.required=false] - Đánh dấu trường bắt buộc.
+     * @param {Function|null} [options.onChange=null] - Callback gọi mỗi khi giá trị thay đổi.
+     */
     constructor({ container, id = `money_${Date.now()}`, label = 'Số tiền (VND)', value = '', required = false, onChange = null } = {}) {
         this.container = typeof container === 'string' ? document.querySelector(container) : container;
         this.id = id;
@@ -32,6 +52,9 @@ export class MoneyInput {
         if (this.container) this.render();
     }
 
+    /**
+     * Render HTML của ô nhập tiền tệ VND và gắn sự kiện `input` để kiểm tra & cập nhật preview.
+     */
     render() {
         this.container.innerHTML = `
             <div class="form-group money-input-wrap">
@@ -70,6 +93,10 @@ export class MoneyInput {
         });
     }
 
+    /**
+     * Lấy và phân tích giá trị số tiền hiện tại trong ô nhập.
+     * @returns {{valid: boolean, value: number, error: string}} Kết quả parse VND.
+     */
     getValue() {
         const input = document.getElementById(this.id);
         return parseVndValue(input ? input.value : this.value);

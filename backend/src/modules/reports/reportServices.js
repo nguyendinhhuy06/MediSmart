@@ -3,7 +3,8 @@ import * as logServices from '../logs/logServices.js';
 import { createHttpError } from '../../shared/dbHelpers.js';
 
 /**
- * Dashboard tổng quan Admin (KPI + cảnh báo vận hành + 8 hoạt động gần nhất)
+ * Dashboard tổng quan Admin (KPI + cảnh báo vận hành + 8 hoạt động gần nhất).
+ * @returns {Promise<object>} Dữ liệu KPI, cảnh báo và nhật ký hoạt động gần đây.
  */
 export const getAdminDashboardOverview = async () => {
     const [summary, recentActivities] = await Promise.all([
@@ -41,7 +42,9 @@ export const getAdminDashboardOverview = async () => {
 };
 
 /**
- * Báo cáo thống kê lượt khám
+ * Báo cáo thống kê lượt khám theo ngày, chuyên khoa và bác sĩ.
+ * @param {object} range - Khoảng ngày `{ from, to }`.
+ * @returns {Promise<object>} Tổng lượt khám và phân rã theo ngày/chuyên khoa/bác sĩ.
  */
 export const getVisitsReport = async ({ from, to }) => {
     const { byDate, bySpecialty, byDoctor } = await reportModel.getVisitsReport({ from, to });
@@ -66,7 +69,9 @@ export const getVisitsReport = async ({ from, to }) => {
 };
 
 /**
- * Báo cáo thống kê lịch hẹn & tỷ lệ hủy
+ * Báo cáo thống kê lịch hẹn, kênh đặt & tỷ lệ hủy/vắng mặt.
+ * @param {object} range - Khoảng ngày `{ from, to }`.
+ * @returns {Promise<object>} Thống kê lịch hẹn và `cancellationRatePercent`.
  */
 export const getAppointmentsReport = async ({ from, to }) => {
     const { byStatus, bySource, byDate } = await reportModel.getAppointmentsReport({ from, to });
@@ -93,7 +98,9 @@ export const getAppointmentsReport = async ({ from, to }) => {
 };
 
 /**
- * Báo cáo thống kê doanh thu (tiền thực thu trừ hoàn tiền, không tính hóa đơn hủy, gom theo ngày VN UTC+7)
+ * Báo cáo thống kê doanh thu (tiền thực thu trừ hoàn tiền, không tính hóa đơn hủy, gom theo ngày VN UTC+7).
+ * @param {object} range - Khoảng ngày `{ from, to }`.
+ * @returns {Promise<object>} Tổng thu, tổng hoàn, doanh thu thuần, phân rã theo phương thức, loại dịch vụ và ngày.
  */
 export const getRevenueReport = async ({ from, to }) => {
     const {
@@ -158,7 +165,8 @@ export const getRevenueReport = async ({ from, to }) => {
 };
 
 /**
- * Báo cáo tồn kho dược & hạn dùng lô thuốc
+ * Báo cáo tồn kho dược & hạn dùng lô thuốc.
+ * @returns {Promise<object>} Tổng hợp tồn kho, danh sách thuốc dưới định mức và lô sắp/đã hết hạn.
  */
 export const getInventoryReport = async () => {
     const { medicineStocks, alertBatches, usableStockValue } =
@@ -220,7 +228,8 @@ export const getInventoryReport = async () => {
 };
 
 /**
- * Lấy ngày hiện tại (YYYY-MM-DD) theo múi giờ Việt Nam cho Dashboard vận hành trong ngày
+ * Lấy ngày hiện tại (`YYYY-MM-DD`) theo múi giờ Việt Nam (`Asia/Ho_Chi_Minh`) cho Dashboard vận hành trong ngày.
+ * @returns {string} Ngày hiện tại dạng `YYYY-MM-DD`.
  */
 const getTodayVnDate = () =>
     new Intl.DateTimeFormat('en-CA', {
@@ -231,7 +240,8 @@ const getTodayVnDate = () =>
     }).format(new Date());
 
 /**
- * Dashboard tổng quan Lễ tân / Thu ngân (lịch hẹn, hàng chờ, công nợ/thu tiền trong ngày, danh sách chờ và SOS)
+ * Dashboard tổng quan Lễ tân / Thu ngân (lịch hẹn, hàng chờ, công nợ/thu tiền trong ngày, danh sách chờ và SOS).
+ * @returns {Promise<object>} Dữ liệu KPI, cảnh báo SOS, lịch hẹn sắp tới và yêu cầu SOS đang mở.
  */
 export const getReceptionistDashboardOverview = async () => {
     const todayStr = getTodayVnDate();
@@ -307,7 +317,11 @@ export const getReceptionistDashboardOverview = async () => {
 };
 
 /**
- * Dashboard tổng quan ca khám trong ngày của Bác sĩ (GET /api/doctor/dashboard)
+ * Dashboard tổng quan ca khám trong ngày của Bác sĩ (GET /api/doctor/dashboard).
+ * Nếu là `doctor` tự động lấy theo tài khoản đang đăng nhập; nếu là `admin` bắt buộc truyền `requestedDoctorId`.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @param {number|null} [requestedDoctorId=null] - ID bác sĩ cần xem (dành cho Admin).
+ * @returns {Promise<object>} Thống kê ca khám, hàng chờ sắp tới và hồ sơ nháp gần đây.
  */
 export const getDoctorDashboardOverview = async (currentUser, requestedDoctorId = null) => {
     let targetDoctorId = requestedDoctorId;
@@ -376,8 +390,9 @@ export const getDoctorDashboardOverview = async (currentUser, requestedDoctorId 
 };
 
 /**
- * Dashboard tổng quan Dược sĩ (GET /api/pharmacist/dashboard)
- * Tận dụng getInventoryReport để đồng bộ cảnh báo tồn thấp và lô sắp/đã hết hạn
+ * Dashboard tổng quan Dược sĩ (GET /api/pharmacist/dashboard).
+ * Tận dụng `getInventoryReport` để đồng bộ cảnh báo tồn thấp và lô sắp/đã hết hạn.
+ * @returns {Promise<object>} KPI cấp phát/tồn kho, đơn chờ cấp phát, thuốc tồn thấp và lô cảnh báo hạn dùng.
  */
 export const getPharmacistDashboardOverview = async () => {
     const todayStr = getTodayVnDate();

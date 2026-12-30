@@ -15,6 +15,7 @@ import { initApp, refreshIcons } from '../app.js';
 import { openModal } from '../components/modal.js';
 import { Toast } from '../components/toast.js';
 
+// Trạng thái dùng chung của trang Tổng quan Quản trị (dữ liệu KPI, biểu đồ, bảng lịch hẹn)
 const state = {
     overview: null,
     revenueSeries: null,
@@ -35,6 +36,9 @@ const state = {
     }
 };
 
+/**
+ * Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Việt Nam (Asia/Ho_Chi_Minh), hỗ trợ cộng/trừ ngày
+ */
 function getVnDateStr(offsetDays = 0) {
     const now = new Date();
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -50,6 +54,9 @@ function getVnDateStr(offsetDays = 0) {
     return dt.toISOString().slice(0, 10);
 }
 
+/**
+ * Tính ngày đầu tiên của khoảng 6 tháng gần nhất (YYYY-MM-DD) để truy vấn biểu đồ doanh thu
+ */
 function getSixMonthsStartStr() {
     const todayStr = getVnDateStr(0);
     const [y, m] = todayStr.split('-').map(Number);
@@ -57,6 +64,9 @@ function getSixMonthsStartStr() {
     return dt.toISOString().slice(0, 10);
 }
 
+/**
+ * Định dạng thời gian theo chuẩn Việt Nam (dd/mm/yyyy HH:mm)
+ */
 function formatDateTimeVn(val) {
     if (!val) return '—';
     const d = new Date(val);
@@ -71,6 +81,9 @@ function formatDateTimeVn(val) {
     }).format(d);
 }
 
+/**
+ * Khởi tạo trang Admin Dashboard: kiểm tra quyền admin, dựng giao diện chào mừng, gắn sự kiện và tải dữ liệu song song
+ */
 export async function initDashboard() {
     if (!(await requireAuth(['admin']))) {
         return;
@@ -94,6 +107,9 @@ export async function initDashboard() {
     ]);
 }
 
+/**
+ * Hiển thị lời chào theo thời gian trong ngày và ngày tháng hiện tại
+ */
 function renderWelcomeSection() {
     const user = getUserDisplay();
     const greetingEl = document.getElementById('welcomeGreeting');
@@ -110,6 +126,9 @@ function renderWelcomeSection() {
     }
 }
 
+/**
+ * Gọi API GET /api/dashboard/overview để lấy KPI, cảnh báo và nhật ký hoạt động gần đây
+ */
 async function loadOverview() {
     state.loading.overview = true;
     try {
@@ -132,6 +151,9 @@ async function loadOverview() {
     }
 }
 
+/**
+ * Render 4 thẻ KPI tổng quan (bệnh nhân, lịch hẹn, lượt khám hoàn thành, doanh thu)
+ */
 function renderKpiCards() {
     const container = document.getElementById('kpiContainer');
     if (!container || !state.overview) return;
@@ -202,6 +224,9 @@ function renderKpiCards() {
     refreshIcons(container);
 }
 
+/**
+ * Hiển thị trạng thái lỗi kèm nút thử lại khi tải KPI tổng quan thất bại
+ */
 function renderKpiError(message) {
     const container = document.getElementById('kpiContainer');
     if (!container) return;
@@ -217,6 +242,9 @@ function renderKpiError(message) {
     document.getElementById('retryKpiBtn')?.addEventListener('click', loadOverview);
 }
 
+/**
+ * Tải song song dữ liệu báo cáo doanh thu 6 tháng và lượt khám 7 ngày từ Backend
+ */
 async function loadChartsData() {
     state.loading.charts = true;
 
@@ -285,6 +313,9 @@ async function loadChartsData() {
     }
 }
 
+/**
+ * Khởi tạo và vẽ biểu đồ đường doanh thu & biểu đồ cột lượt khám bằng Chart.js
+ */
 function renderCharts() {
     if (typeof Chart === 'undefined') {
         console.warn('[Dashboard] Chart.js chưa được nạp.');
@@ -393,6 +424,9 @@ function renderCharts() {
     }
 }
 
+/**
+ * Gọi API GET /api/appointments và lọc cục bộ theo từ khóa tìm kiếm để hiển thị bảng lịch hẹn
+ */
 async function loadAppointments() {
     state.loading.appointments = true;
 
@@ -425,6 +459,9 @@ async function loadAppointments() {
     }
 }
 
+/**
+ * Render bảng danh sách lịch hẹn kèm phân trang và các nút xem chi tiết / xác nhận nhanh
+ */
 function renderAppointmentsTable() {
     const tbody = document.getElementById('appointmentsTableBody');
     const paginationEl = document.getElementById('tablePagination');
@@ -556,6 +593,9 @@ function renderAppointmentsTable() {
     if (paginationEl) refreshIcons(paginationEl);
 }
 
+/**
+ * Hiển thị thông báo lỗi và nút thử lại khi tải danh sách lịch hẹn thất bại
+ */
 function renderAppointmentsError(message) {
     const tbody = document.getElementById('appointmentsTableBody');
     if (!tbody) return;
@@ -570,6 +610,9 @@ function renderAppointmentsError(message) {
     document.getElementById('retryApptsBtn')?.addEventListener('click', loadAppointments);
 }
 
+/**
+ * Tổng hợp và render danh sách cảnh báo vận hành (SOS quá hạn, thuốc hết hạn/sắp hết hạn, tồn kho thấp)
+ */
 function renderAlerts() {
     const container = document.getElementById('alertsContainer');
     if (!container || !state.overview) return;
@@ -650,12 +693,18 @@ function renderAlerts() {
     refreshIcons(container);
 }
 
+/**
+ * Hiển thị thông báo lỗi tại khu vực cảnh báo vận hành
+ */
 function renderAlertsError(message) {
     const container = document.getElementById('alertsContainer');
     if (!container) return;
     container.innerHTML = `<div style="padding: 16px; color: var(--danger); font-size: 13px;">Lỗi tải cảnh báo: ${escapeHtml(message || '')}</div>`;
 }
 
+/**
+ * Render luồng hoạt động hệ thống gần đây (tối đa 6 bản ghi mới nhất)
+ */
 function renderActivities() {
     const container = document.getElementById('recentActivityFeed');
     if (!container || !state.overview) return;
@@ -689,12 +738,18 @@ function renderActivities() {
     }).join('');
 }
 
+/**
+ * Hiển thị thông báo lỗi tại khu vực nhật ký hoạt động gần đây
+ */
 function renderActivitiesError(message) {
     const container = document.getElementById('recentActivityFeed');
     if (!container) return;
     container.innerHTML = `<div style="padding: 16px; color: var(--danger); font-size: 13px;">Lỗi tải nhật ký hoạt động: ${escapeHtml(message || '')}</div>`;
 }
 
+/**
+ * Gắn toàn bộ sự kiện tìm kiếm (debounce), lọc trạng thái, phân trang và thao tác trên bảng lịch hẹn
+ */
 function setupEventListeners() {
     const searchInput = document.getElementById('appointmentSearchInput');
     if (searchInput) {
@@ -772,6 +827,9 @@ function setupEventListeners() {
     }
 }
 
+/**
+ * Mở modal xem thông tin chi tiết của một lịch hẹn được chọn
+ */
 function showAppointmentDetail(item) {
     const modalBody = document.getElementById('viewApptModalBody');
     if (!modalBody) return;
@@ -837,6 +895,9 @@ function showAppointmentDetail(item) {
     openModal('viewApptModal');
 }
 
+/**
+ * Gọi API PATCH /api/appointments/:id/confirm để xác nhận nhanh lịch hẹn đang chờ và tải lại dữ liệu
+ */
 async function quickConfirmAppointment(id) {
     try {
         await api.patch(`/appointments/${id}/confirm`, {});

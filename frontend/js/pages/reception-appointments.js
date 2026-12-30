@@ -20,6 +20,12 @@ import { APPOINTMENT_STATUSES } from '../utils/constants.js';
 import { escapeHtml, formatCurrency, formatDate } from '../utils/helpers.js';
 import { toVnDateStr } from '../utils/reports.js';
 
+/**
+ * Tải thông tin dị ứng/bệnh nền của bệnh nhân được chọn và render banner cảnh báo tương ứng.
+ * @param {HTMLElement} box - Vùng chứa hiển thị banner bệnh nhân.
+ * @param {Object} patient - Đối tượng bệnh nhân vừa chọn từ PatientPicker.
+ * @param {Function} getCurrentId - Hàm trả về patientId đang chọn để tránh race condition.
+ */
 async function renderSelectedPatientBanner(box, patient, getCurrentId) {
     if (!box || !patient) return;
     const renderHeader = (bannerHtml) => {
@@ -79,6 +85,7 @@ const state = {
     activeDrawer: null
 };
 
+/** Đóng drawer đặt lịch / đổi lịch / walk-in đang mở và gỡ listener phím Escape. */
 function closeActiveDrawer() {
     if (!state.activeDrawer) return;
     const { backdrop, drawer, onKeyDown } = state.activeDrawer;
@@ -89,6 +96,7 @@ function closeActiveDrawer() {
     state.activeDrawer = null;
 }
 
+/** Lọc danh sách lịch hẹn theo ngày, chuyên khoa, bác sĩ và trạng thái hiện tại. */
 function getFilteredAppointments() {
     return state.appointments.filter((a) => {
         if (!state.allDates && state.dateFilter && a.date !== state.dateFilter) return false;
@@ -99,6 +107,7 @@ function getFilteredAppointments() {
     });
 }
 
+/** Render các thẻ KPI tổng hợp lịch hẹn và banner cảnh báo các lịch cần đổi giờ do bác sĩ nghỉ. */
 function renderSummaryAndRescheduleBanner() {
     const filtered = getFilteredAppointments();
     const countPending = state.appointments.filter((a) => a.status === 'pending').length;
@@ -158,6 +167,7 @@ function renderSummaryAndRescheduleBanner() {
     }
 }
 
+/** Cập nhật lại banner tóm tắt và đổ dữ liệu lịch hẹn đã lọc vào DataTable. */
 function refreshTable() {
     renderSummaryAndRescheduleBanner();
     const rows = getFilteredAppointments().map((a) => {
@@ -171,6 +181,7 @@ function refreshTable() {
     state.table?.setData(rows);
 }
 
+/** Tải đồng thời lịch hẹn, chuyên khoa, bác sĩ và bệnh nhân từ Backend API. */
 async function loadData() {
     state.table?.setLoading(true);
     try {
@@ -223,6 +234,7 @@ async function loadData() {
     }
 }
 
+/** Xác nhận lịch hẹn đang chờ (chuyển trạng thái sang confirmed qua PATCH /appointments/:id/status). */
 async function handleConfirmAppt(apptId) {
     try {
         const res = await api.patch(`/appointments/${apptId}/status`, { status: 'confirmed' });
@@ -233,6 +245,7 @@ async function handleConfirmAppt(apptId) {
     }
 }
 
+/** Từ chối lịch hẹn đang chờ kèm lý do bắt buộc qua POST /appointments/:id/cancel. */
 async function handleRejectAppt(apptId) {
     const reason = await promptReason({
         title: 'Từ chối lịch hẹn chờ xác nhận',
@@ -250,6 +263,7 @@ async function handleRejectAppt(apptId) {
     }
 }
 
+/** Hủy lịch hẹn do phòng khám thực hiện kèm lý do qua POST /appointments/:id/cancel. */
 async function handleCancelByClinic(apptId) {
     const reason = await promptReason({
         title: 'Hủy lịch hẹn (Phòng khám thực hiện)',
@@ -267,6 +281,7 @@ async function handleCancelByClinic(apptId) {
     }
 }
 
+/** Đánh dấu bệnh nhân vắng mặt (no_show) kèm lý do qua PATCH /appointments/:id/status. */
 async function handleNoShow(apptId) {
     const reason = await promptReason({
         title: 'Đánh dấu vắng mặt (No-show)',
@@ -284,6 +299,12 @@ async function handleNoShow(apptId) {
     }
 }
 
+/**
+ * Mở drawer đặt lịch hẹn thay bệnh nhân hoặc đổi giờ/bác sĩ cho một lịch hẹn hiện có.
+ * @param {Object} [options]
+ * @param {'book'|'reschedule'} [options.mode='book'] - Chế độ đặt mới hoặc đổi lịch.
+ * @param {Object|null} [options.appt=null] - Lịch hẹn cần đổi giờ khi mode='reschedule'.
+ */
 function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
     closeActiveDrawer();
     const backdrop = document.createElement('div');
@@ -385,6 +406,7 @@ function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
         }
     };
 
+    // Tải danh sách khung giờ trống theo bác sĩ & ngày (loại trừ chính lịch hiện tại nếu đang đổi lịch)
     const loadSlots = async () => {
         const did = Number(docSel?.value);
         const date = dateInput?.value;
@@ -414,6 +436,7 @@ function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
     docSel?.addEventListener('change', loadSlots);
     dateInput?.addEventListener('change', loadSlots);
 
+    // Gửi POST /appointments (đặt hộ) hoặc PATCH /appointments/:id (đổi lịch)
     document.getElementById('recBookingForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedPatient) {
@@ -463,6 +486,7 @@ function openBookingOrRescheduleDrawer({ mode = 'book', appt = null } = {}) {
     });
 }
 
+/** Mở drawer tiếp nhận khách đến trực tiếp (Walk-in) và cấp số hàng chờ qua POST /queues. */
 function openWalkInDrawer() {
     closeActiveDrawer();
     const backdrop = document.createElement('div');
@@ -561,6 +585,7 @@ function openWalkInDrawer() {
     });
 }
 
+/** Khởi tạo trang Điều phối Lịch hẹn & Tiếp nhận cho Lễ tân / Admin. */
 async function initReceptionAppointmentsPage() {
     if (!(await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'appointments' }))) return;
 
@@ -697,6 +722,7 @@ async function initReceptionAppointmentsPage() {
         refreshTable();
     });
 
+    // Gắn sự kiện ủy quyền (event delegation) cho các nút thao tác trên bảng và banner đổi lịch
     root.addEventListener('click', (e) => {
         const confirmBtn = e.target.closest('[data-appt-confirm]');
         if (confirmBtn) return handleConfirmAppt(Number(confirmBtn.dataset.apptConfirm));
@@ -721,6 +747,7 @@ async function initReceptionAppointmentsPage() {
     await loadData();
 }
 
+// Tự động khởi tạo trang khi DOM sẵn sàng
 if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', initReceptionAppointmentsPage);
 }

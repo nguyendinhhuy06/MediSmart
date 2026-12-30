@@ -3,6 +3,10 @@
  * Quản lý dialog/modal: open, close, confirm dialog với Promise
  */
 
+/**
+ * Mở một modal tĩnh theo ID và hiển thị lớp phủ backdrop, đồng thời khóa cuộn trang.
+ * @param {string} id - Thuộc tính `id` của phần tử `.modal` cần mở.
+ */
 export function openModal(id) {
     const modal = document.getElementById(id);
     const backdrop = document.querySelector('.modal-backdrop') || createBackdrop();
@@ -14,6 +18,10 @@ export function openModal(id) {
     }
 }
 
+/**
+ * Đóng một modal theo ID và chỉ ẩn backdrop khi không còn modal nào khác đang mở.
+ * @param {string} id - Thuộc tính `id` của phần tử `.modal` cần đóng.
+ */
 export function closeModal(id) {
     const modal = document.getElementById(id);
     const backdrop = document.querySelector('.modal-backdrop');
@@ -30,6 +38,9 @@ export function closeModal(id) {
     }
 }
 
+/**
+ * Đóng toàn bộ các modal đang hiển thị và khôi phục trạng thái cuộn trang.
+ */
 export function closeAllModals() {
     document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
     const backdrop = document.querySelector('.modal-backdrop');
@@ -37,6 +48,10 @@ export function closeAllModals() {
     document.body.style.overflow = '';
 }
 
+/**
+ * Tạo (nếu chưa có) và trả về phần tử `.modal-backdrop` dùng chung cho các modal tĩnh.
+ * @returns {HTMLElement} Phần tử backdrop.
+ */
 function createBackdrop() {
     let backdrop = document.querySelector('.modal-backdrop');
     if (!backdrop) {
@@ -50,6 +65,16 @@ function createBackdrop() {
 
 /**
  * Hiển thị Confirm Dialog dưới dạng Promise
+ */
+/**
+ * Hiển thị hộp thoại xác nhận động (Confirm Dialog) trả về Promise<boolean>.
+ * @param {Object} [options={}] - Cấu hình hộp thoại xác nhận.
+ * @param {string} [options.title='Xác nhận thao tác'] - Tiêu đề hộp thoại.
+ * @param {string} [options.message='Bạn có chắc chắn muốn thực hiện hành động này?'] - Nội dung câu hỏi xác nhận.
+ * @param {string} [options.confirmText='Đồng ý'] - Nhãn nút xác nhận.
+ * @param {string} [options.cancelText='Hủy bỏ'] - Nhãn nút hủy.
+ * @param {'danger'|'warning'|'success'} [options.type='danger'] - Kiểu icon và màu nút xác nhận.
+ * @returns {Promise<boolean>} `true` nếu người dùng đồng ý, `false` nếu hủy hoặc đóng.
  */
 export function confirmDialog({
     title = 'Xác nhận thao tác',
@@ -126,6 +151,10 @@ export function confirmDialog({
     });
 }
 
+/**
+ * Khởi tạo hệ thống Modal tĩnh: tạo backdrop và đăng ký event delegation
+ * cho các nút mở (`data-toggle="modal"`), nút đóng (`data-dismiss="modal"`, `.modal-close`) và phím Escape.
+ */
 export function initModal() {
     createBackdrop();
 
@@ -150,6 +179,7 @@ export function initModal() {
     });
 }
 
+/** Đối tượng gom các hàm quản lý Modal để export và gắn global fallback. */
 export const Modal = {
     init: initModal,
     open: openModal,

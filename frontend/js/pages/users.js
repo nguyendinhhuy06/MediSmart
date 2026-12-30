@@ -37,6 +37,7 @@ const state = {
     table: null
 };
 
+/** Khởi tạo trang Quản lý Tài khoản & Vai trò cho Admin (DataTable + ma trận phân quyền). */
 export async function initUsersPage() {
     if (!(await initAdminShell({ activePage: 'users' }))) return;
 
@@ -182,6 +183,7 @@ export async function initUsersPage() {
 let activeMoreMenu = null;
 let activeMoreTrigger = null;
 
+/** Đóng menu thao tác mở rộng (`⋯`) của dòng tài khoản và gỡ các listener liên quan. */
 function closeMoreMenu() {
     if (activeMoreMenu) {
         activeMoreMenu.remove();
@@ -195,12 +197,14 @@ function closeMoreMenu() {
     document.removeEventListener('keydown', onKeyCloseMenu);
 }
 
+/** Đóng menu thao tác khi người dùng click ra ngoài vùng menu. */
 function onDocClickCloseMenu(e) {
     if (activeMoreMenu && !activeMoreMenu.contains(e.target) && e.target !== activeMoreTrigger) {
         closeMoreMenu();
     }
 }
 
+/** Đóng menu thao tác khi nhấn Escape và trả focus về nút mở menu. */
 function onKeyCloseMenu(e) {
     if (e.key === 'Escape') {
         const trigger = activeMoreTrigger;
@@ -209,6 +213,11 @@ function onKeyCloseMenu(e) {
     }
 }
 
+/**
+ * Mở menu ngữ cảnh chứa các thao tác: đổi vai trò, đặt lại mật khẩu, khóa/mở khóa và xóa tài khoản.
+ * @param {HTMLElement} triggerBtn - Nút `⋯` được bấm.
+ * @param {Object} user - Thông tin tài khoản của dòng tương ứng.
+ */
 function toggleMoreMenu(triggerBtn, user) {
     if (activeMoreTrigger === triggerBtn) {
         closeMoreMenu();
@@ -270,6 +279,7 @@ function toggleMoreMenu(triggerBtn, user) {
     }, 0);
 }
 
+/** Gọi GET /api/users để tải danh sách tài khoản vào DataTable. */
 async function loadUsers() {
     state.table?.setLoading(true);
     try {
@@ -284,6 +294,12 @@ async function loadUsers() {
     }
 }
 
+/**
+ * Hiển thị modal mật khẩu tạm thời chỉ xem một lần sau khi tạo tài khoản hoặc đặt lại mật khẩu.
+ * @param {Object} user - Thông tin người dùng.
+ * @param {string} tempPassword - Mật khẩu tạm hệ thống vừa sinh.
+ * @param {string} [title='Mật khẩu tạm thời'] - Tiêu đề modal.
+ */
 function showOneTimePasswordModal(user, tempPassword, title = 'Mật khẩu tạm thời') {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop modal-backdrop--confirm show';
@@ -345,6 +361,10 @@ function showOneTimePasswordModal(user, tempPassword, title = 'Mật khẩu tạ
     modal.querySelector('#otpDoneBtn')?.addEventListener('click', close);
 }
 
+/**
+ * Mở drawer tạo tài khoản nhân viên mới (POST /users) hoặc cập nhật thông tin tài khoản (PATCH /users/:id).
+ * @param {Object|null} user - Tài khoản cần sửa, null nếu tạo mới.
+ */
 function openUserDrawer(user) {
     const isEdit = Boolean(user);
     const fields = [
@@ -405,6 +425,10 @@ function openUserDrawer(user) {
     });
 }
 
+/**
+ * Mở drawer đổi vai trò tài khoản (yêu cầu nhập lý do và xác nhận hai bước trước khi PATCH /users/:id).
+ * @param {Object} user - Tài khoản cần đổi vai trò.
+ */
 function openRoleChangeDrawer(user) {
     openFormDrawer({
         title: `Đổi vai trò: ${user.fullName}`,
@@ -451,6 +475,10 @@ function openRoleChangeDrawer(user) {
     });
 }
 
+/**
+ * Khóa hoặc mở khóa tài khoản người dùng; nếu khóa tài khoản bác sĩ đang có lịch hẹn thì cảnh báo và đánh dấu cần đổi giờ.
+ * @param {Object} user - Tài khoản cần khóa/mở khóa.
+ */
 async function handleToggleLock(user) {
     const isLocked = user.status === 'locked';
     if (!isLocked) {
@@ -521,6 +549,10 @@ async function handleToggleLock(user) {
     }
 }
 
+/**
+ * Đặt lại mật khẩu cho tài khoản (POST /users/:id/reset-password) và hiển thị mật khẩu tạm một lần.
+ * @param {Object} user - Tài khoản cần đặt lại mật khẩu.
+ */
 async function handleResetPassword(user) {
     const ok = await confirmDialog({
         title: `Đặt lại mật khẩu cho "${user.fullName}"`,
@@ -542,6 +574,10 @@ async function handleResetPassword(user) {
     }
 }
 
+/**
+ * Xóa tài khoản chưa phát sinh dữ liệu hoạt động (DELETE /users/:id).
+ * @param {Object} user - Tài khoản cần xóa.
+ */
 async function handleDeleteUser(user) {
     if (!user.canDelete) {
         Toast.warning(user.deleteBlockedReason || 'Tài khoản đã có hoạt động, chỉ được khóa.');

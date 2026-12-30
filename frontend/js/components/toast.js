@@ -5,7 +5,17 @@
 
 import { refreshIcons } from '../app.js';
 
+/**
+ * Hiển thị một thông báo Toast nổi trên màn hình và tự động ẩn sau `duration` ms.
+ * Tạm dừng đếm ngược tự động đóng khi người dùng rê chuột vào toast.
+ * @param {Object} [options={}] - Cấu hình thông báo Toast.
+ * @param {'success'|'error'|'warning'|'info'} [options.type='info'] - Loại thông báo quyết định màu sắc và icon.
+ * @param {string} [options.title=''] - Tiêu đề ngắn của thông báo.
+ * @param {string} [options.message=''] - Nội dung chi tiết của thông báo.
+ * @param {number} [options.duration=4000] - Thời gian tự đóng tính bằng mili-giây.
+ */
 export function show({ type = 'info', title = '', message = '', duration = 4000 } = {}) {
+    // Tạo container chứa các toast nếu chưa có trong DOM
     let container = document.querySelector('.toast-container') || document.getElementById('toastContainer');
     if (!container) {
         container = document.createElement('div');
@@ -57,22 +67,43 @@ export function show({ type = 'info', title = '', message = '', duration = 4000 
     toast.addEventListener('mouseenter', () => clearTimeout(timer));
 }
 
+/**
+ * Hiển thị Toast thông báo thành công.
+ * @param {string} msg - Nội dung thông báo.
+ * @param {string} [title='Thành công'] - Tiêu đề Toast.
+ */
 export function success(msg, title = 'Thành công') {
     show({ type: 'success', title, message: msg });
 }
 
+/**
+ * Hiển thị Toast thông báo lỗi (thời gian hiển thị 6000ms).
+ * @param {string} msg - Nội dung lỗi.
+ * @param {string} [title='Lỗi'] - Tiêu đề Toast.
+ */
 export function error(msg, title = 'Lỗi') {
     show({ type: 'error', title, message: msg, duration: 6000 });
 }
 
+/**
+ * Hiển thị Toast cảnh báo.
+ * @param {string} msg - Nội dung cảnh báo.
+ * @param {string} [title='Cảnh báo'] - Tiêu đề Toast.
+ */
 export function warning(msg, title = 'Cảnh báo') {
     show({ type: 'warning', title, message: msg });
 }
 
+/**
+ * Hiển thị Toast thông tin chung.
+ * @param {string} msg - Nội dung thông tin.
+ * @param {string} [title='Thông tin'] - Tiêu đề Toast.
+ */
 export function info(msg, title = 'Thông tin') {
     show({ type: 'info', title, message: msg });
 }
 
+/** Đối tượng gom các hàm Toast để export và gắn global fallback. */
 export const Toast = {
     show,
     success,

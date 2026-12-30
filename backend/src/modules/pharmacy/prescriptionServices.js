@@ -13,7 +13,9 @@ import * as auditLogModel from '../logs/auditLogModel.js';
 import * as notificationModel from '../notifications/notificationModel.js';
 
 /**
- * Xác định danh sách patient_id thuộc quyền của tài khoản bệnh nhân (bản thân + người thân)
+ * Xác định danh sách `patient_id` thuộc quyền truy cập của tài khoản bệnh nhân (bản thân + người thân).
+ * @param {number} userId - ID tài khoản bệnh nhân đang đăng nhập.
+ * @returns {Promise<Array<number>>} Mảng `patient_id` được phép xem.
  */
 const resolveAllowedPatientIdsForUser = async (userId) => {
     const [myPatient, relations] = await Promise.all([
@@ -33,7 +35,9 @@ const resolveAllowedPatientIdsForUser = async (userId) => {
 };
 
 /**
- * Chuẩn hóa đối tượng tóm tắt đơn thuốc
+ * Chuẩn hóa đối tượng tóm tắt đơn thuốc trả về cho API.
+ * @param {object} row - Bản ghi đơn thuốc từ DB.
+ * @returns {object} Đối tượng đơn thuốc dạng camelCase.
  */
 const formatPrescriptionSummary = (row) => ({
     id: row.id,
@@ -53,7 +57,9 @@ const formatPrescriptionSummary = (row) => ({
 });
 
 /**
- * Chuẩn hóa 1 dòng thuốc trong đơn
+ * Chuẩn hóa 1 dòng thuốc trong đơn kèm số lượng đã cấp phát và còn lại theo đơn vị cơ sở.
+ * @param {object} row - Bản ghi `prescription_items` từ DB.
+ * @returns {object} Đối tượng dòng thuốc dạng camelCase.
  */
 const formatPrescriptionItem = (row) => ({
     id: row.id,
@@ -76,7 +82,10 @@ const formatPrescriptionItem = (row) => ({
 });
 
 /**
- * Kiểm tra quyền bác sĩ phụ trách hồ sơ / đơn thuốc hoặc admin
+ * Kiểm tra quyền bác sĩ phụ trách hồ sơ / đơn thuốc hoặc admin.
+ * @param {number} doctorId - ID bác sĩ phụ trách hồ sơ/đơn thuốc.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @param {object} executor - Kết nối DB/transaction.
  */
 const assertDoctorOwnsOrAdmin = async (doctorId, currentUser, executor) => {
     if (currentUser.role === 'admin') return;
@@ -90,8 +99,13 @@ const assertDoctorOwnsOrAdmin = async (doctorId, currentUser, executor) => {
 };
 
 /**
- * Chuẩn hóa danh sách dòng thuốc từ DB (tự tra giá chuẩn, đơn vị quy đổi, quantity_base)
- * và đối chiếu cảnh báo dị ứng hoạt chất + trùng hoạt chất cho bệnh nhân
+ * Chuẩn hóa danh sách dòng thuốc từ DB (tự tra giá chuẩn, đơn vị quy đổi, `quantity_base`)
+ * và đối chiếu cảnh báo dị ứng hoạt chất + trùng hoạt chất cho bệnh nhân.
+ * @param {number} patientId - ID bệnh nhân.
+ * @param {Array<object>} rawItems - Mảng dòng thuốc từ request.
+ * @param {string|null} allergyOverrideReason - Lý do xác nhận vượt cảnh báo dị ứng (nếu có).
+ * @param {object} connection - Kết nối transaction.
+ * @returns {Promise<{ preparedItems: Array<object>, allergyWarnings: Array<object>, duplicateIngredientWarnings: Array<object> }>} Dữ liệu dòng thuốc đã chuẩn hóa và các cảnh báo lâm sàng.
  */
 const preparePrescriptionItemsAndCheckAllergies = async (
     patientId,
@@ -222,7 +236,11 @@ const preparePrescriptionItemsAndCheckAllergies = async (
 };
 
 /**
- * Tra cứu danh sách đơn thuốc theo vai trò & bộ lọc (GET /api/prescriptions)
+ * Tra cứu danh sách đơn thuốc theo vai trò & bộ lọc (GET /api/prescriptions).
+ * Bệnh nhân chỉ xem đơn đã phát hành của bản thân/người thân; dược sĩ không xem đơn nháp; bác sĩ xem đơn của mình hoặc đơn đã phát hành.
+ * @param {object} filters - Bộ lọc truy vấn.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @returns {Promise<Array<object>>} Danh sách đơn thuốc đã chuẩn hóa.
  */
 export const listPrescriptions = async (filters, currentUser) => {
     const queryFilters = { ...filters };
@@ -267,7 +285,10 @@ export const listPrescriptions = async (filters, currentUser) => {
 };
 
 /**
- * Xem chi tiết 1 đơn thuốc kèm danh sách dòng thuốc (GET /api/prescriptions/:id)
+ * Xem chi tiết 1 đơn thuốc kèm danh sách dòng thuốc (GET /api/prescriptions/:id).
+ * @param {number} prescriptionId - ID đơn thuốc.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @returns {Promise<object>} Chi tiết đơn thuốc và danh sách thuốc.
  */
 export const getPrescriptionById = async (prescriptionId, currentUser) => {
     const presc = await prescriptionModel.findDetailById(prescriptionId);
@@ -311,8 +332,11 @@ export const getPrescriptionById = async (prescriptionId, currentUser) => {
 };
 
 /**
- * Bác sĩ kê đơn thuốc mới từ hồ sơ khám (POST /api/prescriptions)
- * Tự kiểm tra dị ứng hoạt chất, quy đổi quantity_base và chụp giá sale_price tại thời điểm kê
+ * Bác sĩ kê đơn thuốc mới từ hồ sơ khám (POST /api/prescriptions).
+ * Tự kiểm tra dị ứng hoạt chất, quy đổi `quantity_base`, chụp giá `sale_price` tại thời điểm kê và ghi `access_logs`.
+ * @param {object} body - Payload kê đơn thuốc.
+ * @param {object} currentUser - Thông tin bác sĩ/admin thực hiện.
+ * @returns {Promise<object>} Chi tiết đơn thuốc vừa tạo kèm danh sách cảnh báo.
  */
 export const createPrescription = async (body, currentUser) => {
     const recordId = Number(body.recordId);
@@ -384,7 +408,11 @@ export const createPrescription = async (body, currentUser) => {
 };
 
 /**
- * Chỉnh sửa đơn thuốc khi đang ở trạng thái bản nháp draft (PATCH /api/prescriptions/:id)
+ * Chỉnh sửa đơn thuốc khi đang ở trạng thái bản nháp `draft` (PATCH /api/prescriptions/:id).
+ * @param {number} prescriptionId - ID đơn thuốc.
+ * @param {object} body - Payload cập nhật danh sách thuốc, ghi chú hoặc lý do vượt dị ứng.
+ * @param {object} currentUser - Thông tin bác sĩ/admin thực hiện.
+ * @returns {Promise<object>} Chi tiết đơn thuốc sau cập nhật kèm cảnh báo.
  */
 export const updatePrescription = async (prescriptionId, body, currentUser) => {
     const { allergyWarnings, duplicateIngredientWarnings } = await runInTransaction(
@@ -466,7 +494,12 @@ export const updatePrescription = async (prescriptionId, body, currentUser) => {
 };
 
 /**
- * Phát hành đơn thuốc chính thức (POST /api/prescriptions/:id/issue — chuyển draft -> issued)
+ * Phát hành đơn thuốc chính thức (POST /api/prescriptions/:id/issue — chuyển `draft` -> `issued`).
+ * Ghi `access_logs`, `audit_logs` và gửi thông báo tới tài khoản bệnh nhân (nếu có).
+ * @param {number} prescriptionId - ID đơn thuốc.
+ * @param {object} currentUser - Thông tin bác sĩ/admin phát hành.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<object>} Chi tiết đơn thuốc sau khi phát hành.
  */
 export const issuePrescription = async (prescriptionId, currentUser, ipAddress = null) => {
     await runInTransaction(async (connection) => {
@@ -533,7 +566,9 @@ export const issuePrescription = async (prescriptionId, currentUser, ipAddress =
 // =====================================================================
 
 /**
- * Chuẩn hóa 1 dòng lô thuốc đã cấp phát trong phiếu cấp phát
+ * Chuẩn hóa 1 dòng lô thuốc đã cấp phát trong phiếu cấp phát.
+ * @param {object} row - Bản ghi `dispensing_items` từ DB.
+ * @returns {object} Đối tượng dòng cấp phát dạng camelCase.
  */
 const formatDispensingItemRow = (row) => ({
     id: row.id,
@@ -551,7 +586,10 @@ const formatDispensingItemRow = (row) => ({
 });
 
 /**
- * Chuẩn hóa đối tượng phiếu cấp phát kèm danh sách lô thuốc đã xuất
+ * Chuẩn hóa đối tượng phiếu cấp phát kèm danh sách lô thuốc đã xuất.
+ * @param {object} row - Bản ghi `medicine_dispensing` từ DB.
+ * @param {Array<object>} [items=[]] - Danh sách dòng lô thuốc thuộc phiếu.
+ * @returns {object} Đối tượng phiếu cấp phát dạng camelCase.
  */
 const formatDispensingRow = (row, items = []) => {
     const formattedItems = items.map(formatDispensingItemRow);
@@ -574,7 +612,9 @@ const formatDispensingRow = (row, items = []) => {
 };
 
 /**
- * Tính lại trạng thái đơn thuốc (issued / partially_dispensed / dispensed) từ số lượng đã cấp phát
+ * Tính lại trạng thái đơn thuốc (`issued` / `partially_dispensed` / `dispensed`) từ số lượng đã cấp phát.
+ * @param {Array<object>} items - Danh sách dòng thuốc của đơn kèm `quantity_base` và `dispensed_base`.
+ * @returns {'issued'|'partially_dispensed'|'dispensed'} Trạng thái mới của đơn thuốc.
  */
 const computeNextPrescriptionStatus = (items) => {
     let anyDispensed = false;
@@ -593,8 +633,14 @@ const computeNextPrescriptionStatus = (items) => {
 };
 
 /**
- * Tạo phiếu cấp phát thuốc từ đơn thuốc (POST /api/prescriptions/:id/dispensings)
- * Hỗ trợ cấp phát nhiều lần, tự động phân bổ theo lô hết hạn sớm nhất (FEFO) và ghi stock_transactions ('dispense')
+ * Tạo phiếu cấp phát thuốc từ đơn thuốc (POST /api/prescriptions/:id/dispensings).
+ * Hỗ trợ cấp phát nhiều lần, tự động phân bổ theo lô hết hạn sớm nhất (FEFO), ghi `stock_transactions` (`dispense`)
+ * và chặn cấp phát nếu hồ sơ khám đã lập hóa đơn.
+ * @param {number} prescriptionId - ID đơn thuốc.
+ * @param {object} body - Payload cấp phát (tùy chọn `items` và `note`).
+ * @param {object} currentUser - Thông tin dược sĩ/admin thực hiện.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<object>} Chi tiết phiếu cấp phát vừa tạo.
  */
 export const createDispensing = async (prescriptionId, body, currentUser, ipAddress = null) => {
     const note = toNullableTrimmed(body.note);
@@ -819,7 +865,10 @@ export const createDispensing = async (prescriptionId, body, currentUser, ipAddr
 };
 
 /**
- * Lấy lịch sử các lần cấp phát của một đơn thuốc (GET /api/prescriptions/:id/dispensings)
+ * Lấy lịch sử các lần cấp phát của một đơn thuốc (GET /api/prescriptions/:id/dispensings).
+ * @param {number} prescriptionId - ID đơn thuốc.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @returns {Promise<Array<object>>} Danh sách phiếu cấp phát kèm các dòng lô đã xuất.
  */
 export const listDispensingsByPrescriptionId = async (prescriptionId, currentUser) => {
     // Tận dụng getPrescriptionById để kiểm tra tồn tại & phân quyền sở hữu
@@ -839,7 +888,9 @@ export const listDispensingsByPrescriptionId = async (prescriptionId, currentUse
 };
 
 /**
- * Xem chi tiết 1 phiếu cấp phát kèm danh sách các lô thuốc đã xuất (GET /api/dispensings/:id)
+ * Xem chi tiết 1 phiếu cấp phát kèm danh sách các lô thuốc đã xuất (GET /api/dispensings/:id).
+ * @param {number} dispensingId - ID phiếu cấp phát.
+ * @returns {Promise<object>} Chi tiết phiếu cấp phát.
  */
 export const getDispensingById = async (dispensingId) => {
     const row = await prescriptionModel.findDispensingDetailById(dispensingId);
@@ -853,8 +904,13 @@ export const getDispensingById = async (dispensingId) => {
 
 /**
  * Hủy phiếu cấp phát theo nghiệp vụ (POST /api/dispensings/:id/cancel):
- * Ghi bút toán kho đối ứng ('adjust', qty_delta dương) để hoàn tồn qua trigger, không xóa log,
- * đồng thời cập nhật lại trạng thái đơn thuốc cha
+ * Ghi bút toán kho đối ứng (`adjust`, `qty_delta` dương) để hoàn tồn qua trigger, không xóa log,
+ * đồng thời tính lại trạng thái đơn thuốc cha.
+ * @param {number} dispensingId - ID phiếu cấp phát.
+ * @param {object} body - Payload chứa `reason` hủy phiếu.
+ * @param {object} currentUser - Thông tin dược sĩ/admin thực hiện.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<object>} Chi tiết phiếu cấp phát sau khi hủy.
  */
 export const cancelDispensing = async (dispensingId, body, currentUser, ipAddress = null) => {
     const reason = body.reason.trim();

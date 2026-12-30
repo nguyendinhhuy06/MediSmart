@@ -9,7 +9,12 @@ import { confirmDialog } from './modal.js';
 
 let isInitialized = false;
 
+/** Ngưỡng chiều rộng màn hình (px) phân chia chế độ mobile/tablet và desktop. */
 export const MOBILE_BP = 1024;
+/**
+ * Kiểm tra viewport hiện tại có đang ở chế độ màn hình nhỏ (<= `MOBILE_BP`) hay không.
+ * @returns {boolean}
+ */
 export const isMobile = () => window.innerWidth <= MOBILE_BP;
 
 /**
@@ -180,6 +185,7 @@ export function initSidebar() {
     }
 }
 
+/** Đối tượng gom các phương thức điều khiển Sidebar để export và gắn global fallback. */
 export const Sidebar = {
     init: initSidebar,
     renderMenu: renderSidebarMenu,

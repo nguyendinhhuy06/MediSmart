@@ -1,8 +1,12 @@
 import { ensureObject } from '../../shared/commonValidators.js';
 
+// Nhóm dịch vụ hợp lệ và biểu thức chính quy kiểm tra mã code dịch vụ
 export const SERVICE_CATEGORIES = ['consultation', 'lab', 'procedure', 'other'];
 const CODE_REGEX = /^[A-Za-z0-9_.-]{2,30}$/;
 
+/**
+ * Kiểm tra giá tiền không âm hợp lệ (không nhận boolean/null/rỗng và nằm trong giới hạn DECIMAL(12,2)).
+ */
 const isValidNonNegativePrice = (val) => {
     if (typeof val === 'boolean' || val === null || val === '') return false;
     const num = Number(val);
@@ -58,6 +62,7 @@ export const validateCreateService = (data = {}) => {
     return errors;
 };
 
+// Danh sách các trường được phép cập nhật qua PATCH /api/services/:id
 const ALLOWED_UPDATE_SERVICE_FIELDS = ['code', 'name', 'category', 'price', 'isActive', 'bhytCovered', 'bhytPrice', 'bhytPayRate'];
 
 /**

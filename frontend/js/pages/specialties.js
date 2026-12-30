@@ -18,6 +18,7 @@ const state = {
     table: null
 };
 
+/** Khởi tạo trang Quản lý Chuyên khoa cho Admin (DataTable + nút thêm/sửa/ngừng chuyên khoa). */
 export async function initSpecialtiesPage() {
     if (!(await initAdminShell({ activePage: 'specialties' }))) return;
 
@@ -107,6 +108,7 @@ export async function initSpecialtiesPage() {
     await loadData();
 }
 
+/** Gọi GET /api/specialties?includeInactive=1 để tải danh sách chuyên khoa. */
 async function loadData() {
     state.table.setLoading(true);
     try {
@@ -121,6 +123,10 @@ async function loadData() {
     }
 }
 
+/**
+ * Mở drawer thêm mới hoặc chỉnh sửa thông tin chuyên khoa.
+ * @param {Object|null} spec - Đối tượng chuyên khoa khi sửa, null khi tạo mới.
+ */
 function openSpecialtyDrawer(spec) {
     const isEdit = Boolean(spec);
 
@@ -175,6 +181,10 @@ function openSpecialtyDrawer(spec) {
     });
 }
 
+/**
+ * Ngừng hoạt động hoặc kích hoạt lại chuyên khoa (chặn ngừng nếu vẫn còn bác sĩ đang hoạt động thuộc khoa).
+ * @param {Object} spec - Chuyên khoa cần đổi trạng thái.
+ */
 async function handleToggleSpecialty(spec) {
     const isActive = Boolean(spec.isActive);
     if (isActive) {

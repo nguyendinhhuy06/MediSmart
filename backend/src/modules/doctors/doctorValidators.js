@@ -7,13 +7,20 @@ import {
     checkOptionalPhoneField
 } from '../../shared/commonValidators.js';
 
+/** Biểu thức kiểm tra định dạng giờ HH:MM (00:00 - 23:59) */
 const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+/**
+ * Chuyển đổi chuỗi giờ HH:MM sang tổng số phút tính từ 00:00 để so sánh khoảng thời gian
+ */
 const toMinutes = (hhmm) => {
     const [h, m] = hhmm.split(':').map(Number);
     return h * 60 + m;
 };
 
+/**
+ * Kiểm tra các trường chuyên môn tùy chọn của hồ sơ bác sĩ (số CCHN, học vị, giới thiệu, thời lượng slot, trạng thái)
+ */
 const checkDoctorFields = (body, errors) => {
     if (body.licenseNo !== undefined && body.licenseNo !== null && body.licenseNo !== '') {
         if (typeof body.licenseNo !== 'string' || body.licenseNo.trim().length > 40) {
@@ -264,6 +271,7 @@ export const validateSyncSchedules = (data = {}) => {
         }
     }
 
+    // Kiểm tra chồng chéo thời gian giữa các ca đang kích hoạt trong cùng một thứ
     const byWeekday = new Map();
     for (let i = 0; i < body.schedules.length; i += 1) {
         const item = ensureObject(body.schedules[i]);

@@ -1,3 +1,6 @@
+/**
+ * Tạo bản ghi mã OTP đặt lại mật khẩu mới (hiệu lực 10 phút) trong bảng password_reset_tokens
+ */
 export const create = async (executor, userId, tokenHash) => {
     const [result] = await executor.execute(
         `INSERT INTO password_reset_tokens
@@ -9,6 +12,9 @@ export const create = async (executor, userId, tokenHash) => {
     return result.insertId;
 };
 
+/**
+ * Xóa các token OTP cũ khác của cùng người dùng sau khi gửi OTP mới thành công (bảng password_reset_tokens)
+ */
 export const deleteOtherTokens = async (executor, userId, tokenId) => {
     await executor.execute(
         `DELETE FROM password_reset_tokens
@@ -18,6 +24,9 @@ export const deleteOtherTokens = async (executor, userId, tokenId) => {
     );
 };
 
+/**
+ * Xóa một bản ghi token OTP theo ID (dùng để dọn dẹp khi gửi email thất bại)
+ */
 export const deleteById = async (executor, tokenId) => {
     await executor.execute(
         `DELETE FROM password_reset_tokens
@@ -26,6 +35,9 @@ export const deleteById = async (executor, tokenId) => {
     );
 };
 
+/**
+ * Tìm và khóa dòng OTP hợp lệ mới nhất của user (chưa hết hạn, chưa dùng, số lần thử < 5) bằng FOR UPDATE
+ */
 export const findLatestValidForUpdate = async (executor, userId) => {
     const [tokens] = await executor.execute(
         `SELECT id, token_hash, attempts
@@ -43,6 +55,9 @@ export const findLatestValidForUpdate = async (executor, userId) => {
     return tokens[0] || null;
 };
 
+/**
+ * Tăng số lần nhập sai OTP; nếu đạt ngưỡng 5 lần thì vô hiệu hóa token bằng cách gán used_at = NOW()
+ */
 export const recordFailedAttempt = async (executor, tokenId) => {
     await executor.execute(
         `UPDATE password_reset_tokens
@@ -53,6 +68,9 @@ export const recordFailedAttempt = async (executor, tokenId) => {
     );
 };
 
+/**
+ * Đánh dấu mã OTP đã được sử dụng thành công (bảng password_reset_tokens)
+ */
 export const markUsed = async (executor, tokenId) => {
     await executor.execute(
         `UPDATE password_reset_tokens

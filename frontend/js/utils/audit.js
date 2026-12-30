@@ -10,6 +10,7 @@ export const MOCK_AUDIT_LOGS_KEY = 'medismart_mock_audit_logs'; // MOCK ONLY –
 export const MOCK_AUDIT_SEED_VER_KEY = 'medismart_mock_audit_seed_ver'; // MOCK ONLY – xóa khi nối backend
 export const AUDIT_SEED_VER = 1;
 
+/** Tập hợp tên khóa nhạy cảm tuyệt đối không lưu thô vào audit log. */
 export const SENSITIVE_AUDIT_KEYS = new Set([
     'password',
     'passwordHash',
@@ -30,6 +31,7 @@ export const SENSITIVE_AUDIT_KEYS = new Set([
     'soapNote'
 ]);
 
+/** Nhóm các mã hành động thuộc loại nhật ký truy cập (`access`). */
 const ACCESS_ACTIONS = new Set([
     'LOGIN_SUCCESS',
     'LOGIN_FAILED',
@@ -39,6 +41,11 @@ const ACCESS_ACTIONS = new Set([
     'VIEW_AUDIT_LOG'
 ]);
 
+/**
+ * Kiểm tra tên trường dữ liệu có thuộc nhóm thông tin nhạy cảm (mật khẩu, token, hồ sơ y tế...) hay không.
+ * @param {string} key - Tên thuộc tính cần kiểm tra.
+ * @returns {boolean} `true` nếu là khóa nhạy cảm.
+ */
 export function isSensitiveAuditKey(key) {
     if (!key) return false;
     const normalized = String(key).trim();
@@ -55,6 +62,11 @@ export function isSensitiveAuditKey(key) {
     );
 }
 
+/**
+ * Loại bỏ đệ quy các trường nhạy cảm khỏi snapshot trước khi lưu vào audit log.
+ * @param {*} snapshot - Dữ liệu snapshot trước/sau thao tác.
+ * @returns {*} Bản sao đã lọc bỏ trường nhạy cảm.
+ */
 export function sanitizeAuditSnapshot(snapshot) {
     if (snapshot === null || snapshot === undefined) return null;
     if (typeof snapshot !== 'object') return snapshot;
@@ -70,6 +82,11 @@ export function sanitizeAuditSnapshot(snapshot) {
 
 /**
  * Che trường nhạy cảm khi hiển thị bản ghi cũ lỡ chứa dữ liệu nhạy cảm
+ */
+/**
+ * Che trường nhạy cảm khi hiển thị bản ghi cũ lỡ chứa dữ liệu nhạy cảm.
+ * @param {*} snapshot - Dữ liệu snapshot cần che.
+ * @returns {*} Bản sao với giá trị nhạy cảm được thay bằng `'đã thay đổi'`.
  */
 export function maskSensitiveSnapshotForDisplay(snapshot) {
     if (snapshot === null || snapshot === undefined) return null;
@@ -121,6 +138,11 @@ export function computeAuditDiff(before, after) {
     return changes;
 }
 
+/**
+ * Tạo bộ dữ liệu mẫu (32 bản ghi) cho nhật ký thao tác & truy cập phục vụ kiểm thử UI
+ * lọc, phân trang và tìm kiếm theo tác nhân.
+ * @returns {Array<Object>} Danh sách bản ghi audit log mẫu.
+ */
 function buildSeededAuditLogs() {
     const now = Date.now();
     const minsAgo = (m) => new Date(now - m * 60 * 1000).toISOString();
@@ -520,6 +542,10 @@ function buildSeededAuditLogs() {
     ];
 }
 
+/**
+ * Đảm bảo dữ liệu seed nhật ký kiểm toán đã được khởi tạo và hợp nhất vào `localStorage`.
+ * @returns {Array<Object>} Danh sách audit log hiện có (tối đa 500 bản ghi).
+ */
 export function ensureSeededAuditLogs() {
     if (typeof localStorage === 'undefined') return [];
     try {
@@ -544,6 +570,10 @@ export function ensureSeededAuditLogs() {
     }
 }
 
+/**
+ * Lấy danh sách audit log đang lưu trong `localStorage`.
+ * @returns {Array<Object>} Danh sách bản ghi audit log.
+ */
 export function getStoredAuditLogs() {
     if (typeof localStorage === 'undefined') return [];
     try {
@@ -553,6 +583,11 @@ export function getStoredAuditLogs() {
     }
 }
 
+/**
+ * Đẩy một bản ghi audit mới vào đầu danh sách trong `localStorage` (giữ tối đa 500 bản ghi).
+ * @param {Object} record - Bản ghi audit đã chuẩn hóa.
+ * @returns {Object} Chính bản ghi vừa lưu.
+ */
 function appendAuditRecord(record) {
     if (typeof localStorage !== 'undefined') {
         try {
@@ -565,7 +600,19 @@ function appendAuditRecord(record) {
 }
 
 /**
- * Ghi một bản ghi audit log mock
+ * Ghi một bản ghi audit log mock.
+ * Tự động xác định thông tin người thao tác hiện tại, phân loại `changes`/`access`
+ * và lọc bỏ các trường nhạy cảm khỏi `before`/`after`.
+ * @param {Object} [options={}] - Thông tin bản ghi audit.
+ * @param {Object|string|null} [options.actor=null] - Người thực hiện thao tác.
+ * @param {string} [options.action=''] - Mã hành động (VD: `UPDATE_SERVICE_PRICE`).
+ * @param {string} [options.entity=''] - Đối tượng bị tác động (`user`, `service`, `doctor`...).
+ * @param {string|number|null} [options.entityId=null] - ID đối tượng bị tác động.
+ * @param {Object|null} [options.before=null] - Trạng thái trước khi thay đổi.
+ * @param {Object|null} [options.after=null] - Trạng thái sau khi thay đổi.
+ * @param {string} [options.reason=''] - Lý do thực hiện thao tác.
+ * @param {'changes'|'access'|null} [options.logType=null] - Loại nhật ký (tự suy luận nếu bỏ qua).
+ * @returns {Object} Bản ghi audit đã lưu.
  */
 export function writeAudit({
     actor = null,

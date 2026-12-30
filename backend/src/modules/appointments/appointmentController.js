@@ -223,6 +223,7 @@ export const createWaitlistEntry = async (req, res, next) => {
  */
 export const listWaitlistEntries = async (req, res, next) => {
     try {
+        // Kiểm tra và chuẩn hóa từng tham số lọc tùy chọn từ query string
         let doctorId = null;
         if (req.query.doctorId !== undefined && req.query.doctorId !== '') {
             doctorId = parsePositiveIntId(req.query.doctorId);

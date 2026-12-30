@@ -12,12 +12,17 @@ import {
     recordEmergencyBannerMessage,
     sendPatientMessage,
     handoffToReception,
+    cancelReceptionHandoff,
     submitOfflineMessage,
     checkReceptionWaitTimeout,
     getClinicSupportInfo
 } from '../services/ai-chat-service.js';
 import { escapeHtml } from '../utils/helpers.js';
 
+/**
+ * Đảm bảo tệp CSS của khung chat AI (`chat.css`) đã được nạp vào `<head>`.
+ * Tránh chèn thẻ `<link>` trùng lặp nếu đã tồn tại trên trang.
+ */
 function ensureChatCssLoaded() {
     const cssUrl = new URL('../../css/chat.css', import.meta.url).href;
     const exists = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
@@ -30,12 +35,18 @@ function ensureChatCssLoaded() {
     }
 }
 
+/**
+ * Tạo đường dẫn tới trang đặt lịch khám của bệnh nhân tùy theo vị trí trang hiện tại.
+ * @param {string|number|null} [specialtyId=null] - ID chuyên khoa gợi ý để điền sẵn trên trang đặt lịch.
+ * @returns {string} Đường dẫn tương đối tới trang `booking.html`.
+ */
 function getBookingPageHref(specialtyId = null) {
     const isSubPage = window.location.pathname.includes('/pages/');
     const base = isSubPage ? '../patient/booking.html' : 'pages/patient/booking.html';
     return specialtyId ? `${base}?specialtyId=${encodeURIComponent(specialtyId)}` : base;
 }
 
+/** Tập hợp các biểu tượng SVG inline dùng trong giao diện khung chat AI. */
 const SVG = {
     bot: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>',
     staff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
@@ -46,7 +57,15 @@ const SVG = {
     refresh: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>'
 };
 
+/**
+ * Bộ điều khiển (Controller) cho Drawer Chat AI dùng chung trên Cổng Bệnh nhân.
+ * Quản lý trạng thái đóng/mở, dựng DOM drawer, polling cập nhật tin nhắn lễ tân,
+ * phát hiện cảnh báo cấp cứu 115 và form để lại lời nhắn offline.
+ */
 class AiChatPanelController {
+    /**
+     * Khởi tạo trạng thái mặc định cho controller khung chat AI.
+     */
     constructor() {
         this.isOpen = false;
         this.conv = null;
@@ -59,10 +78,15 @@ class AiChatPanelController {
         this.mounted = false;
     }
 
+    /**
+     * Gắn backdrop và drawer chat vào `document.body` một lần duy nhất,
+     * đồng thời đăng ký các sự kiện đóng, làm mới hội thoại, gợi ý nhanh và gửi form.
+     */
     mount() {
         if (this.mounted || typeof document === 'undefined') return;
         ensureChatCssLoaded();
 
+        // Tạo lớp phủ nền mờ và khung drawer chính với thuộc tính accessibility (dialog)
         const backdrop = document.createElement('div');
         backdrop.className = 'ai-chat-backdrop';
         backdrop.id = 'aiChatBackdrop';
@@ -139,6 +163,7 @@ class AiChatPanelController {
             }
         });
 
+        // Gắn sự kiện click cho các chip gợi ý nhanh (hỏi triệu chứng, đặt lịch, gặp lễ tân)
         drawer.querySelectorAll('[data-ai-suggest]').forEach((btn) => {
             btn.addEventListener('click', () => this.handleSuggestion(btn.dataset.aiSuggest));
         });
@@ -162,6 +187,12 @@ class AiChatPanelController {
         this.mounted = true;
     }
 
+    /**
+     * Mở drawer chat AI, tải hội thoại hiện tại của bệnh nhân và thông tin hỗ trợ phòng khám,
+     * sau đó bắt đầu polling cập nhật tin nhắn mới.
+     * @param {HTMLElement|null} [triggerEl=null] - Phần tử kích hoạt mở drawer để khôi phục focus khi đóng.
+     * @returns {Promise<void>}
+     */
     async open(triggerEl = null) {
         this.mount();
         this.triggerEl = triggerEl || document.activeElement;
@@ -191,6 +222,9 @@ class AiChatPanelController {
         setTimeout(() => document.getElementById('aiChatInput')?.focus(), 50);
     }
 
+    /**
+     * Đóng drawer chat AI, dừng polling và trả focus về phần tử đã mở drawer trước đó.
+     */
     close() {
         if (!this.isOpen) return;
         this.isOpen = false;
@@ -204,6 +238,9 @@ class AiChatPanelController {
         }
     }
 
+    /**
+     * Bắt đầu chu kỳ polling mỗi 4 giây để đồng bộ tin nhắn mới hoặc thay đổi trạng thái từ lễ tân.
+     */
     startPolling() {
         this.stopPolling();
         this.pollTimer = setInterval(async () => {
@@ -220,6 +257,9 @@ class AiChatPanelController {
         }, 4000);
     }
 
+    /**
+     * Dừng bộ đếm thời gian polling khi đóng khung chat.
+     */
     stopPolling() {
         if (this.pollTimer) {
             clearInterval(this.pollTimer);
@@ -227,6 +267,11 @@ class AiChatPanelController {
         }
     }
 
+    /**
+     * Xử lý khi người dùng bấm vào một chip gợi ý nhanh trên khung chat.
+     * @param {'symptoms'|'booking'|'reception'} kind - Loại gợi ý được chọn.
+     * @returns {Promise<void>}
+     */
     async handleSuggestion(kind) {
         if (kind === 'symptoms') {
             const input = document.getElementById('aiChatInput');
@@ -245,6 +290,11 @@ class AiChatPanelController {
         }
     }
 
+    /**
+     * Yêu cầu chuyển cuộc hội thoại hiện tại sang nhân viên lễ tân trực tuyến.
+     * Nếu lễ tân ngoại tuyến, tự động mở form để lại lời nhắn.
+     * @returns {Promise<void>}
+     */
     async triggerReceptionHandoff() {
         this.isTyping = true;
         this.render();
@@ -261,6 +311,12 @@ class AiChatPanelController {
         }
     }
 
+    /**
+     * Gửi nội dung tin nhắn của bệnh nhân lên dịch vụ chat AI.
+     * Thực hiện kiểm tra dấu hiệu cấp cứu cục bộ trước khi gọi API để phản hồi 115 tức thì.
+     * @param {string} text - Nội dung tin nhắn bệnh nhân nhập.
+     * @returns {Promise<void>}
+     */
     async sendText(text) {
         this.failedDraft = null;
 
@@ -279,7 +335,7 @@ class AiChatPanelController {
         this.render();
 
         try {
-            const res = await sendPatientMessage(this.conv?.id, text);
+            const res = await sendPatientMessage(this.conv?.id, text, this.conv?.rawStatus);
             this.conv = res.conv || this.conv;
         } catch (err) {
             this.failedDraft = { text, error: err?.message || 'Lỗi mạng. Vui lòng thử lại.' };
@@ -289,6 +345,10 @@ class AiChatPanelController {
         }
     }
 
+    /**
+     * Render banner trạng thái phía trên danh sách tin nhắn
+     * (chờ lễ tân quá hạn, đang chờ lễ tân, đang có lễ tân hỗ trợ, lời nhắn offline hoặc đã đóng).
+     */
     renderStatusBanner() {
         const area = document.getElementById('aiChatStatusBannerArea');
         if (!area || !this.conv) return;
@@ -317,25 +377,55 @@ class AiChatPanelController {
         if (this.conv.status === 'waiting_reception') {
             area.innerHTML = `
                 <div class="ai-chat-status-banner ai-chat-status-banner--waiting" role="status">
-                    <strong>Đã chuyển lễ tân</strong> — Vui lòng chờ nhân viên tiếp nhận hội thoại của bạn.
+                    <div><strong>Đang chờ lễ tân tiếp nhận</strong> — Vui lòng chờ nhân viên trong giây lát (tự chuyển gọi lại nếu quá 5 phút).</div>
+                    <div class="ai-chat-status-banner__actions" style="margin-top:6px;">
+                        <button type="button" class="ai-msg__cta-btn ai-msg__cta-btn--outline" id="aiCancelHandoffBtn">Hủy, quay lại trợ lý AI</button>
+                    </div>
                 </div>
             `;
+            document.getElementById('aiCancelHandoffBtn')?.addEventListener('click', async () => {
+                const btn = document.getElementById('aiCancelHandoffBtn');
+                if (btn) btn.disabled = true;
+                try {
+                    const updated = await cancelReceptionHandoff(this.conv.id);
+                    if (updated) this.conv = updated;
+                    this.render();
+                } catch {}
+            });
             return;
         }
 
         if (this.conv.status === 'in_progress') {
             area.innerHTML = `
                 <div class="ai-chat-status-banner ai-chat-status-banner--waiting" role="status">
-                    <strong>${escapeHtml(this.conv.assignedStaffName || 'Lễ tân')}</strong> đang hỗ trợ trực tiếp cuộc trò chuyện này.
+                    <strong id="aiStaffAssignedName"></strong> đang hỗ trợ trực tiếp cuộc trò chuyện này.
                 </div>
             `;
+            const staffNameEl = document.getElementById('aiStaffAssignedName');
+            if (staffNameEl) staffNameEl.textContent = this.conv.assignedStaffName || 'Lễ tân';
             return;
         }
 
         if (this.conv.status === 'offline_message') {
             area.innerHTML = `
                 <div class="ai-chat-status-banner ai-chat-status-banner--offline" role="status">
-                    <strong>Ngoài giờ trực lễ tân.</strong> Giờ làm việc: ${escapeHtml(this.clinicInfo.workingHoursText)}.
+                    <div><strong>Đã ghi nhận yêu cầu cho lễ tân.</strong> Trong lúc chờ phản hồi, trợ lý AI vẫn tiếp tục hỗ trợ bạn.</div>
+                    <div class="ai-chat-status-banner__actions" style="margin-top:6px;">
+                        <button type="button" class="ai-msg__cta-btn ai-msg__cta-btn--outline" id="aiOpenOfflinePhoneBtn">Để lại SĐT gọi lại</button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('aiOpenOfflinePhoneBtn')?.addEventListener('click', () => {
+                this.showOfflineForm = true;
+                this.renderOfflineForm();
+            });
+            return;
+        }
+
+        if (this.conv.status === 'closed') {
+            area.innerHTML = `
+                <div class="ai-chat-status-banner" role="status">
+                    Phiên hỗ trợ đã kết thúc. Nhập tin nhắn bên dưới để bắt đầu phiên trò chuyện mới.
                 </div>
             `;
             return;
@@ -344,6 +434,9 @@ class AiChatPanelController {
         area.innerHTML = '';
     }
 
+    /**
+     * Render biểu mẫu để lại số điện thoại và lời nhắn khi lễ tân đang bận hoặc ngoại tuyến.
+     */
     renderOfflineForm() {
         const area = document.getElementById('aiChatOfflineFormArea');
         if (!area) return;
@@ -380,6 +473,10 @@ class AiChatPanelController {
         });
     }
 
+    /**
+     * Render toàn bộ giao diện nội dung khung chat: banner trạng thái, form offline,
+     * danh sách bong bóng tin nhắn, nút hành động CTA (115 / đặt lịch / gặp lễ tân) và lỗi gửi lại.
+     */
     render() {
         this.renderStatusBanner();
         this.renderOfflineForm();
@@ -388,104 +485,151 @@ class AiChatPanelController {
         if (!box || !this.conv) return;
 
         const msgs = this.conv.messages || [];
+        box.textContent = '';
+
+        // Hiển thị trạng thái rỗng khi chưa có tin nhắn và không có thông báo lỗi/đang nhập
         if (msgs.length === 0 && !this.isTyping && !this.failedDraft) {
-            box.innerHTML = `<div class="ai-chat-empty">Chưa có tin nhắn. Hãy chọn gợi ý hoặc nhập câu hỏi bên dưới.</div>`;
+            const emptyEl = document.createElement('div');
+            emptyEl.className = 'ai-chat-empty';
+            emptyEl.textContent = 'Chưa có tin nhắn. Hãy chọn gợi ý hoặc nhập câu hỏi bên dưới.';
+            box.appendChild(emptyEl);
             return;
         }
 
-        const html = msgs.map((m) => {
+        // Dùng DocumentFragment để dựng DOM danh sách tin nhắn an toàn XSS và mượt mà
+        const frag = document.createDocumentFragment();
+        for (const m of msgs) {
             const roleClass = m.sender === 'patient'
                 ? 'ai-msg--patient'
                 : (m.sender === 'receptionist' ? 'ai-msg--receptionist' : 'ai-msg--bot');
-            const emClass = m.isEmergency ? 'ai-msg--emergency' : '';
             const roleIcon = m.sender === 'patient'
                 ? ''
                 : (m.sender === 'receptionist' ? SVG.staff : SVG.bot);
-            const roleLabel = m.sender === 'patient' ? 'Bạn' : (m.senderName || (m.sender === 'receptionist' ? 'Lễ tân' : 'Trợ lý AI'));
+            const roleLabel = m.sender === 'patient'
+                ? 'Bạn'
+                : (m.senderName || (m.sender === 'receptionist' ? 'Lễ tân' : 'Trợ lý AI'));
 
-            let ctas = '';
+            const msgWrap = document.createElement('div');
+            msgWrap.className = `ai-msg ${roleClass}${m.isEmergency ? ' ai-msg--emergency' : ''}`;
+
+            const metaEl = document.createElement('div');
+            metaEl.className = 'ai-msg__meta';
+            if (roleIcon) metaEl.insertAdjacentHTML('beforeend', roleIcon);
+            const metaText = document.createElement('span');
+            metaText.textContent = `${roleLabel} • ${m.time || ''}`;
+            metaEl.appendChild(metaText);
+            msgWrap.appendChild(metaEl);
+
+            const bubbleEl = document.createElement('div');
+            bubbleEl.className = 'ai-msg__bubble';
+
+            const textEl = document.createElement('div');
+            textEl.style.whiteSpace = 'pre-line';
+            textEl.textContent = String(m.text || '');
+            bubbleEl.appendChild(textEl);
+
+            // Hiển thị nút gọi 115 khi tin nhắn là cảnh báo cấp cứu, hoặc nút đặt lịch / gặp lễ tân
             if (m.isEmergency) {
-                ctas = `
-                    <div class="ai-msg__cta-row">
-                        <a href="tel:115" class="ai-msg__cta-btn ai-msg__cta-btn--115" aria-label="Gọi cấp cứu 115 ngay">
-                            ${SVG.phone}
-                            <span>Gọi cấp cứu 115 ngay</span>
-                        </a>
-                    </div>
-                `;
-            } else {
-                const btns = [];
+                const ctaRow = document.createElement('div');
+                ctaRow.className = 'ai-msg__cta-row';
+                const callLink = document.createElement('a');
+                callLink.href = 'tel:115';
+                callLink.className = 'ai-msg__cta-btn ai-msg__cta-btn--115';
+                callLink.setAttribute('aria-label', 'Gọi cấp cứu 115 ngay');
+                callLink.insertAdjacentHTML('beforeend', SVG.phone);
+                const callLabel = document.createElement('span');
+                callLabel.textContent = 'Gọi cấp cứu 115 ngay';
+                callLink.appendChild(callLabel);
+                ctaRow.appendChild(callLink);
+                bubbleEl.appendChild(ctaRow);
+            } else if (m.bookingAction || m.suggestHandoff) {
+                const ctaRow = document.createElement('div');
+                ctaRow.className = 'ai-msg__cta-row';
                 if (m.bookingAction) {
-                    btns.push(`
-                        <a href="${escapeHtml(getBookingPageHref(m.bookingAction.specialtyId))}" class="ai-msg__cta-btn ai-msg__cta-btn--primary">
-                            ${escapeHtml(m.bookingAction.label || 'Đặt lịch khám')}
-                        </a>
-                    `);
+                    const bookLink = document.createElement('a');
+                    bookLink.href = getBookingPageHref(m.bookingAction.specialtyId);
+                    bookLink.className = 'ai-msg__cta-btn ai-msg__cta-btn--primary';
+                    bookLink.textContent = m.bookingAction.label || 'Đặt lịch khám';
+                    ctaRow.appendChild(bookLink);
                 }
                 if (m.suggestHandoff) {
-                    btns.push(`
-                        <button type="button" class="ai-msg__cta-btn ai-msg__cta-btn--outline" data-ai-inline-handoff="1">
-                            Gặp lễ tân
-                        </button>
-                    `);
+                    const handoffBtn = document.createElement('button');
+                    handoffBtn.type = 'button';
+                    handoffBtn.className = 'ai-msg__cta-btn ai-msg__cta-btn--outline';
+                    handoffBtn.textContent = 'Gặp lễ tân';
+                    handoffBtn.addEventListener('click', () => this.triggerReceptionHandoff());
+                    ctaRow.appendChild(handoffBtn);
                 }
-                if (btns.length) {
-                    ctas = `<div class="ai-msg__cta-row">${btns.join('')}</div>`;
-                }
+                bubbleEl.appendChild(ctaRow);
             }
 
-            return `
-                <div class="ai-msg ${roleClass} ${emClass}">
-                    <div class="ai-msg__meta">${roleIcon}<span>${escapeHtml(roleLabel)} • ${escapeHtml(m.time || '')}</span></div>
-                    <div class="ai-msg__bubble">
-                        <div>${escapeHtml(m.text)}</div>
-                        ${ctas}
-                    </div>
-                </div>
-            `;
-        }).join('');
+            msgWrap.appendChild(bubbleEl);
+            frag.appendChild(msgWrap);
+        }
 
-        const typingHtml = this.isTyping
-            ? `<div class="ai-chat-typing" role="status">Trợ lý AI đang trả lời...</div>`
-            : '';
+        if (this.isTyping) {
+            const typingEl = document.createElement('div');
+            typingEl.className = 'ai-chat-typing';
+            typingEl.setAttribute('role', 'status');
+            typingEl.textContent =
+                this.conv.status === 'waiting_reception' || this.conv.status === 'in_progress'
+                    ? 'Đang gửi tin nhắn...'
+                    : 'Trợ lý AI đang trả lời...';
+            frag.appendChild(typingEl);
+        }
 
-        const errHtml = this.failedDraft
-            ? `
-                <div class="ai-chat-error-box" role="alert">
-                    <span>${escapeHtml(this.failedDraft.error)}</span>
-                    <button type="button" class="ai-msg__cta-btn ai-msg__cta-btn--primary" id="aiRetrySendBtn">Gửi lại</button>
-                </div>
-            `
-            : '';
+        if (this.failedDraft) {
+            const errBox = document.createElement('div');
+            errBox.className = 'ai-chat-error-box';
+            errBox.setAttribute('role', 'alert');
+            const errSpan = document.createElement('span');
+            errSpan.textContent = this.failedDraft.error;
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.className = 'ai-msg__cta-btn ai-msg__cta-btn--primary';
+            retryBtn.textContent = 'Gửi lại';
+            retryBtn.addEventListener('click', () => {
+                const retryText = this.failedDraft?.text;
+                if (retryText) {
+                    window.__MS_AI_SIMULATE_OFFLINE__ = false;
+                    this.sendText(retryText);
+                }
+            });
+            errBox.appendChild(errSpan);
+            errBox.appendChild(retryBtn);
+            frag.appendChild(errBox);
+        }
 
-        box.innerHTML = html + typingHtml + errHtml;
-
-        box.querySelectorAll('[data-ai-inline-handoff]').forEach((btn) => {
-            btn.addEventListener('click', () => this.triggerReceptionHandoff());
-        });
-
-        document.getElementById('aiRetrySendBtn')?.addEventListener('click', () => {
-            const retryText = this.failedDraft?.text;
-            if (retryText) {
-                window.__MS_AI_SIMULATE_OFFLINE__ = false;
-                this.sendText(retryText);
-            }
-        });
+        box.appendChild(frag);
 
         box.scrollTop = box.scrollHeight;
     }
 }
 
+/** Thể hiện dùng chung của bộ điều khiển khung chat AI. */
 const sharedAiPanel = new AiChatPanelController();
 
+/**
+ * Mở bảng chat Trợ lý AI dùng chung.
+ * @param {HTMLElement|null} [triggerEl=null] - Nút hoặc phần tử kích hoạt mở chat.
+ * @returns {Promise<void>}
+ */
 export function openAiChatPanel(triggerEl = null) {
     return sharedAiPanel.open(triggerEl);
 }
 
+/**
+ * Đóng bảng chat Trợ lý AI dùng chung.
+ * @returns {void}
+ */
 export function closeAiChatPanel() {
     return sharedAiPanel.close();
 }
 
+/**
+ * Đảm bảo nút launcher nổi ("Trợ lý AI") được gắn vào góc màn hình của Cổng Bệnh nhân.
+ * Không tạo trùng lặp nếu nút đã tồn tại trong DOM.
+ */
 export function ensureAiFloatingLauncher() {
     if (typeof document === 'undefined') return;
     ensureChatCssLoaded();

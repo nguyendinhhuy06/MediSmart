@@ -169,6 +169,7 @@ export const getPatientClinicalSummary = async (patientId, currentUser) => {
 
     const latestVisitWithVitals = topVisits.find((v) => v.vitals_json !== null && v.vitals_json !== undefined);
 
+    // Ghi nhận nhật ký truy cập hồ sơ bệnh nhân theo quy định bảo mật y tế
     await accessLogModel.create(undefined, {
         userId: currentUser.id,
         patientId,
@@ -238,6 +239,7 @@ export const getPatientClinicalSummary = async (patientId, currentUser) => {
 export const listMedicalRecords = async (filters, currentUser) => {
     const queryFilters = { ...filters };
 
+    // Phân quyền phạm vi dữ liệu theo vai trò người gọi (patient / doctor / admin)
     if (currentUser.role === 'patient') {
         const allowedPatientIds = await resolveAllowedPatientIdsForUser(currentUser.id);
         if (queryFilters.patientId) {
@@ -321,6 +323,7 @@ export const createMedicalRecord = async (body, currentUser) => {
             targetDoctorId = Number(doc.id);
         }
 
+        // Nếu gắn lịch hẹn: kiểm tra tính hợp lệ, tránh trùng hồ sơ và chuyển lịch hẹn sang in_progress
         if (appointmentId) {
             const appt = await appointmentModel.findByIdForUpdate(appointmentId, connection);
             if (!appt) {
@@ -442,6 +445,7 @@ export const getMedicalRecordById = async (
         throw createHttpError('Không tìm thấy hồ sơ khám bệnh', 404);
     }
 
+    // Kiểm tra quyền xem theo vai trò và trạng thái bản nháp
     if (currentUser.role === 'patient') {
         if (record.status !== 'confirmed') {
             throw createHttpError('Không tìm thấy hồ sơ khám bệnh', 404);
@@ -579,6 +583,7 @@ export const updateMedicalRecord = async (recordId, body, currentUser, ipAddress
             updateFields.followUpDate = toNullableTrimmed(body.followUpDate);
         }
 
+        // Nếu hồ sơ đã xác nhận, lưu snapshot trước/sau vào record_revisions và ghi audit_logs
         if (record.status === 'confirmed') {
             const beforeSnapshot = {
                 chiefComplaint: record.chief_complaint,
@@ -671,6 +676,7 @@ export const confirmMedicalRecord = async (recordId, currentUser, ipAddress = nu
 
         await medicalRecordModel.updateRecordById(recordId, { status: 'confirmed' }, connection);
 
+        // Đồng bộ trạng thái lịch hẹn gắn với hồ sơ sang 'completed'
         if (record.appointment_id) {
             const appt = await appointmentModel.findByIdForUpdate(
                 record.appointment_id,
@@ -688,6 +694,7 @@ export const confirmMedicalRecord = async (recordId, currentUser, ipAddress = nu
             }
         }
 
+        // Đồng bộ phiếu hàng đợi hôm nay (theo ngày giờ Việt Nam) sang 'done' nếu đang hoạt động
         const todayVnDate = new Intl.DateTimeFormat('en-CA', {
             timeZone: 'Asia/Ho_Chi_Minh',
             year: 'numeric',
@@ -713,6 +720,7 @@ export const confirmMedicalRecord = async (recordId, currentUser, ipAddress = nu
             });
         }
 
+        // Tự động phát hành các đơn thuốc bản nháp có thuốc kèm theo khi xác nhận hồ sơ khám
         const [draftPrescriptions] = await connection.execute(
             `SELECT id FROM prescriptions WHERE record_id = ? AND status = 'draft' FOR UPDATE`,
             [recordId]
@@ -755,6 +763,7 @@ export const confirmMedicalRecord = async (recordId, currentUser, ipAddress = nu
             ipAddress
         });
 
+        // Gửi thông báo cho tài khoản bệnh nhân (nếu có) khi kết quả khám đã sẵn sàng
         const patient = await patientModel.findById(record.patient_id, connection);
         if (patient?.user_id) {
             await notificationModel.create(connection, {
@@ -798,6 +807,7 @@ export const addDiagnosisToRecord = async (recordId, body, currentUser) => {
             throw createHttpError(`Mã bệnh ICD-10 '${icd10Code}' không tồn tại trong danh mục`, 400);
         }
 
+        // Nếu đặt làm chẩn đoán chính, hạ cờ is_primary của các chẩn đoán cũ trước
         if (isPrimary) {
             await medicalRecordModel.clearPrimaryDiagnosis(recordId, connection);
         }
@@ -816,6 +826,7 @@ export const addDiagnosisToRecord = async (recordId, body, currentUser) => {
             throw err;
         }
 
+        // Ghi lịch sử chỉnh sửa nếu thêm chẩn đoán vào hồ sơ đã xác nhận
         if (record.status === 'confirmed') {
             await medicalRecordModel.createRevision(connection, {
                 recordId,
@@ -856,6 +867,7 @@ export const deleteDiagnosis = async (diagnosisId, currentUser) => {
 
         await assertDoctorOwnsOrAdmin(diag.doctor_id, currentUser, connection);
 
+        // Không cho phép xóa chẩn đoán sau khi hồ sơ khám đã xác nhận
         if (diag.record_status === 'confirmed') {
             throw createHttpError(
                 'Không thể xóa chẩn đoán của hồ sơ khám đã xác nhận để bảo toàn lịch sử y khoa',
@@ -882,6 +894,7 @@ export const listLabOrdersForRecord = async (recordId, currentUser) => {
         throw createHttpError('Không tìm thấy hồ sơ khám bệnh', 404);
     }
 
+    // Kiểm tra quyền xem theo vai trò và trạng thái bản nháp
     if (currentUser.role === 'patient') {
         if (record.status !== 'confirmed') {
             throw createHttpError('Không tìm thấy hồ sơ khám bệnh', 404);

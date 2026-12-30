@@ -25,6 +25,9 @@ let allAlerts = [];
 let dataTableInstance = null;
 const filterState = { q: '', type: 'all', severity: 'all' };
 
+/**
+ * Chuyển đổi dữ liệu lô sắp/đã hết hạn và thuốc tồn kho thấp từ dashboard thành danh sách cảnh báo thống nhất
+ */
 function buildAlertsFromDashboard(data) {
     const list = [];
 
@@ -67,6 +70,9 @@ function buildAlertsFromDashboard(data) {
     return list;
 }
 
+/**
+ * Xác nhận, yêu cầu nhập lý do và gọi API POST /api/stock-transactions để xuất hủy toàn bộ tồn kho lô hết hạn
+ */
 async function handleDisposeExpiredBatch(item, btn) {
     const ok = await confirmDialog({
         title: `Xác nhận xuất hủy lô hết hạn ${item.batchNo}`,
@@ -100,6 +106,9 @@ async function handleDisposeExpiredBatch(item, btn) {
     }
 }
 
+/**
+ * Lọc danh sách cảnh báo theo từ khóa, loại cảnh báo và mức độ nghiêm trọng rồi cập nhật bảng
+ */
 function applyFilters() {
     const q = filterState.q.trim().toLowerCase();
     const filtered = allAlerts.filter((a) => {
@@ -117,6 +126,9 @@ function applyFilters() {
     dataTableInstance?.setData(filtered);
 }
 
+/**
+ * Render khung giao diện trang Cảnh báo Kho Dược gồm bộ lọc, bảng DataTable và gắn sự kiện
+ */
 function renderShell() {
     const root = document.getElementById('pharmacyAlertsRoot');
     if (!root) return;
@@ -236,6 +248,9 @@ function renderShell() {
     refreshIcons();
 }
 
+/**
+ * Gọi API GET /api/pharmacist/dashboard để tải dữ liệu cảnh báo kho mới nhất
+ */
 async function loadAlerts() {
     try {
         const res = await api.get('/pharmacist/dashboard');

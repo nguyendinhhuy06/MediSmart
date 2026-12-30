@@ -7,7 +7,10 @@ import {
 } from './sosValidators.js';
 
 /**
- * Gửi yêu cầu cấp cứu SOS (POST /api/emergency-requests — hỗ trợ khách vãng lai & người dùng đăng nhập)
+ * Gửi yêu cầu cấp cứu SOS (POST /api/emergency-requests — hỗ trợ khách vãng lai & người dùng đăng nhập).
+ * @param {import('express').Request} req - Request chứa thông tin liên hệ và vị trí khẩn cấp.
+ * @param {import('express').Response} res - Response HTTP 201 kèm mã SOS và thông tin đường dây nóng.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const createSosRequest = async (req, res, next) => {
     try {
@@ -33,7 +36,10 @@ export const createSosRequest = async (req, res, next) => {
 };
 
 /**
- * Xem danh sách yêu cầu SOS theo vai trò và bộ lọc (GET /api/emergency-requests)
+ * Xem danh sách yêu cầu SOS theo vai trò và bộ lọc (GET /api/emergency-requests).
+ * @param {import('express').Request} req - Request chứa bộ lọc truy vấn và `req.user`.
+ * @param {import('express').Response} res - Response JSON danh sách yêu cầu SOS kèm thống kê `meta.summary`.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const listSosRequests = async (req, res, next) => {
     try {
@@ -54,7 +60,10 @@ export const listSosRequests = async (req, res, next) => {
 };
 
 /**
- * Xem chi tiết 1 yêu cầu SOS kèm lịch sử chuyển trạng thái (GET /api/emergency-requests/:id)
+ * Xem chi tiết 1 yêu cầu SOS kèm lịch sử chuyển trạng thái (GET /api/emergency-requests/:id).
+ * @param {import('express').Request} req - Request chứa `params.id` là mã yêu cầu SOS.
+ * @param {import('express').Response} res - Response JSON chi tiết yêu cầu SOS và `statusLogs`.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const getSosRequestById = async (req, res, next) => {
     try {
@@ -71,7 +80,10 @@ export const getSosRequestById = async (req, res, next) => {
 };
 
 /**
- * Nhân viên trực cập nhật trạng thái và phân công xử lý SOS (PATCH /api/emergency-requests/:id/status)
+ * Nhân viên trực cập nhật trạng thái và phân công xử lý SOS (PATCH /api/emergency-requests/:id/status).
+ * @param {import('express').Request} req - Request chứa `params.id`, `status`, `assignedTo`, `note`.
+ * @param {import('express').Response} res - Response JSON chi tiết yêu cầu SOS sau khi cập nhật.
+ * @param {import('express').NextFunction} next - Middleware chuyển tiếp lỗi.
  */
 export const updateSosRequestStatus = async (req, res, next) => {
     try {

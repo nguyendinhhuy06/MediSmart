@@ -16,6 +16,9 @@ import { refreshIcons } from '../app.js';
 
 const REMEMBERED_ACCOUNT_KEY = 'medismart_remembered_account';
 
+/**
+ * Khởi tạo trang Đăng nhập: xử lý ghi nhớ tài khoản, ẩn/hiện mật khẩu, validate và điều hướng theo vai trò
+ */
 export function initLogin() {
     const loginForm = document.getElementById('loginForm');
     const accountInput = document.getElementById('account');
@@ -195,6 +198,9 @@ document.addEventListener('DOMContentLoaded', () => {
     initLogin();
 });
 
+/**
+ * Hiển thị modal bắt buộc đổi mật khẩu tạm trước khi cho phép người dùng vào trang làm việc chính
+ */
 function openMustChangePasswordModal(currentTempPassword, onDone) {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop modal-backdrop--confirm show';

@@ -31,6 +31,11 @@ export function toVnDateStr(dateInput = new Date()) {
     return formatPartsVnDate(d);
 }
 
+/**
+ * Định dạng đối tượng `Date` thành chuỗi `YYYY-MM-DD` theo múi giờ `Asia/Ho_Chi_Minh`.
+ * @param {Date} d - Đối tượng Date hợp lệ.
+ * @returns {string} Chuỗi ngày `YYYY-MM-DD`.
+ */
 function formatPartsVnDate(d) {
     const parts = new Intl.DateTimeFormat('en-CA', {
         timeZone: VN_TIMEZONE,
@@ -45,6 +50,12 @@ function formatPartsVnDate(d) {
     return `${map.year}-${map.month}-${map.day}`;
 }
 
+/**
+ * Cộng/trừ số ngày vào chuỗi ngày `YYYY-MM-DD` theo múi giờ Việt Nam (mốc 12:00 trưa để tránh lệch DST/TZ).
+ * @param {string} dateStr - Ngày gốc `YYYY-MM-DD`.
+ * @param {number} offsetDays - Số ngày cần dịch chuyển (âm hoặc dương).
+ * @returns {string} Chuỗi ngày mới `YYYY-MM-DD`.
+ */
 export function addDaysVn(dateStr, offsetDays) {
     const base = new Date(`${dateStr}T12:00:00+07:00`);
     if (isNaN(base.getTime())) return dateStr;
@@ -52,6 +63,12 @@ export function addDaysVn(dateStr, offsetDays) {
     return formatPartsVnDate(moved);
 }
 
+/**
+ * Tính số ngày chênh lệch giữa hai mốc ngày `YYYY-MM-DD` theo múi giờ Việt Nam.
+ * @param {string} fromStr - Ngày bắt đầu `YYYY-MM-DD`.
+ * @param {string} toStr - Ngày kết thúc `YYYY-MM-DD`.
+ * @returns {number} Số ngày chênh lệch (`toStr - fromStr`).
+ */
 export function diffDaysVn(fromStr, toStr) {
     const a = new Date(`${fromStr}T00:00:00+07:00`).getTime();
     const b = new Date(`${toStr}T00:00:00+07:00`).getTime();
@@ -59,6 +76,12 @@ export function diffDaysVn(fromStr, toStr) {
     return Math.round((b - a) / (24 * 60 * 60 * 1000));
 }
 
+/**
+ * Lấy ngày đầu tháng và cuối tháng theo múi giờ Việt Nam cho tháng lệch `offsetMonths` so với ngày tham chiếu.
+ * @param {number} [offsetMonths=0] - Độ lệch tháng (0 là tháng hiện tại, -1 là tháng trước).
+ * @param {string} [refDateStr=toVnDateStr()] - Ngày tham chiếu `YYYY-MM-DD`.
+ * @returns {{from: string, to: string}} Khoảng ngày đầu tháng - cuối tháng.
+ */
 export function getMonthBoundsVn(offsetMonths = 0, refDateStr = toVnDateStr()) {
     const [y, m] = refDateStr.split('-').map(Number);
     const target = new Date(Date.UTC(y, m - 1 + offsetMonths, 1));
@@ -72,11 +95,23 @@ export function getMonthBoundsVn(offsetMonths = 0, refDateStr = toVnDateStr()) {
     };
 }
 
+/**
+ * Tính phần trăm làm tròn 1 chữ số thập phân, trả về `null` nếu mẫu số không dương.
+ * @param {number} part - Giá trị thành phần.
+ * @param {number} total - Tổng số làm mẫu số.
+ * @returns {number|null} Tỷ lệ phần trăm (0–100) hoặc `null`.
+ */
 export function roundPct(part, total) {
     if (!total || total <= 0) return null;
     return Math.round((part / total) * 1000) / 10;
 }
 
+/**
+ * Quy đổi một ngày `YYYY-MM-DD` về khóa nhóm thời gian (ngày, thứ Hai đầu tuần, hoặc tháng `YYYY-MM`).
+ * @param {string} dateStr - Ngày `YYYY-MM-DD`.
+ * @param {'day'|'week'|'month'} [groupBy='day'] - Đơn vị gộp chuỗi thời gian.
+ * @returns {string} Khóa bucket tương ứng.
+ */
 export function getTimeBucketKey(dateStr, groupBy = 'day') {
     if (!dateStr) return '';
     if (groupBy === 'month') {
@@ -94,6 +129,12 @@ export function getTimeBucketKey(dateStr, groupBy = 'day') {
     return dateStr;
 }
 
+/**
+ * Định dạng nhãn hiển thị thân thiện tiếng Việt cho một khóa bucket thời gian.
+ * @param {string} bucketKey - Khóa bucket từ `getTimeBucketKey`.
+ * @param {'day'|'week'|'month'} [groupBy='day'] - Đơn vị gộp chuỗi thời gian.
+ * @returns {string} Nhãn hiển thị (VD: `14/11`, `Tuần 11/11`, `T11/2026`).
+ */
 export function formatBucketLabel(bucketKey, groupBy = 'day') {
     if (!bucketKey) return '';
     if (groupBy === 'month') {
@@ -108,6 +149,13 @@ export function formatBucketLabel(bucketKey, groupBy = 'day') {
     return `${d}/${m}`;
 }
 
+/**
+ * Liệt kê đầy đủ danh sách các khóa bucket liên tục trong khoảng `[fromStr, toStr]` (tối đa 366 ngày).
+ * @param {string} fromStr - Ngày bắt đầu `YYYY-MM-DD`.
+ * @param {string} toStr - Ngày kết thúc `YYYY-MM-DD`.
+ * @param {'day'|'week'|'month'} [groupBy='day'] - Đơn vị gộp.
+ * @returns {Array<string>} Danh sách khóa bucket theo thứ tự thời gian.
+ */
 export function listBucketsInRange(fromStr, toStr, groupBy = 'day') {
     if (!fromStr || !toStr || fromStr > toStr) return [];
     const keys = [];
@@ -124,6 +172,12 @@ export function listBucketsInRange(fromStr, toStr, groupBy = 'day') {
     return keys;
 }
 
+/**
+ * Đề xuất đơn vị gộp (`day`, `week`, `month`) phù hợp với độ dài khoảng thời gian báo cáo.
+ * @param {string} fromStr - Ngày bắt đầu `YYYY-MM-DD`.
+ * @param {string} toStr - Ngày kết thúc `YYYY-MM-DD`.
+ * @returns {'day'|'week'|'month'} Đơn vị gộp đề xuất.
+ */
 export function suggestGroupBy(fromStr, toStr) {
     const days = diffDaysVn(fromStr, toStr) + 1;
     if (days > 90) return 'month';
@@ -272,6 +326,12 @@ export function buildReportSeedMedicines(baseMedicines = []) {
     ];
 }
 
+/**
+ * Tra cứu tên chuyên khoa hiển thị cho báo cáo (kèm ghi chú nếu chuyên khoa đã ngừng).
+ * @param {number|string} specialtyId - ID chuyên khoa.
+ * @param {Array<Object>} [specialties=[]] - Danh sách chuyên khoa.
+ * @returns {string} Tên chuyên khoa hiển thị.
+ */
 function resolveSpecialtyLabel(specialtyId, specialties = []) {
     if (!specialtyId) return 'Chưa phân khoa';
     const spec = specialties.find((s) => Number(s.id) === Number(specialtyId));
@@ -279,6 +339,12 @@ function resolveSpecialtyLabel(specialtyId, specialties = []) {
     return spec.status === 'inactive' ? `${spec.name} (đã ngừng)` : spec.name;
 }
 
+/**
+ * Tra cứu tên bác sĩ hiển thị cho báo cáo (kèm ghi chú nếu đã ngừng hoặc đang tạm nghỉ).
+ * @param {number|string} doctorId - ID bác sĩ.
+ * @param {Array<Object>} [doctors=[]] - Danh sách bác sĩ.
+ * @returns {string} Tên bác sĩ hiển thị.
+ */
 function resolveDoctorLabel(doctorId, doctors = []) {
     if (!doctorId) return 'Chưa phân bác sĩ';
     const doc = doctors.find((d) => Number(d.id) === Number(doctorId));
@@ -288,6 +354,14 @@ function resolveDoctorLabel(doctorId, doctors = []) {
     return doc.name;
 }
 
+/**
+ * Áp dụng quy tắc bảo mật nhóm nhỏ: gộp các nhóm có số lượt < `minCount` thành một mục chung
+ * nhằm tránh suy luận danh tính bệnh nhân khi thống kê.
+ * @param {Array<Object>} rows - Danh sách dòng thống kê theo chuyên khoa/bác sĩ.
+ * @param {number} total - Tổng số lượt để tính lại tỷ trọng.
+ * @param {number} [minCount=3] - Ngưỡng tối thiểu để hiển thị tách riêng.
+ * @returns {Array<Object>} Danh sách đã gộp nhóm nhỏ (nếu có).
+ */
 function applySmallGroupPrivacy(rows, total, minCount = 3) {
     const kept = [];
     let smallCount = 0;

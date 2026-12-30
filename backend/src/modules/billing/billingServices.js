@@ -16,6 +16,7 @@ import {
     verifyVnpaySignature
 } from './vnpayHelper.js';
 
+/** Bảng ánh xạ mã mức hưởng BHYT (1..5) sang tỷ lệ quỹ BHYT chi trả (%) */
 const BHYT_RATE_BY_BENEFIT_CODE = { 1: 100, 2: 100, 3: 95, 4: 80, 5: 100 };
 
 /**
@@ -34,6 +35,7 @@ const allocateBhytCoveredAcrossItems = (items, bhytCoveredAmount, bhytEligibleAm
     const shares = [];
     let allocated = 0;
 
+    // Bước 1: Chia phần nguyên theo tỷ lệ bhytEligibleTotal cho từng dòng
     items.forEach((it, idx) => {
         if (it.bhytEligibleTotal > 0) {
             const exact = (bhytCoveredAmount * it.bhytEligibleTotal) / bhytEligibleAmount;
@@ -46,6 +48,7 @@ const allocateBhytCoveredAcrossItems = (items, bhytCoveredAmount, bhytEligibleAm
         }
     });
 
+    // Bước 2: Phân bổ phần dư làm tròn lần lượt cho các dòng có phần thập phân lớn nhất
     let residual = Math.round(bhytCoveredAmount - allocated);
     shares.sort((a, b) => b.remainder - a.remainder);
 
@@ -349,6 +352,7 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
         let visitDateStr = null;
 
         if (recordId) {
+            // Khóa bản ghi hồ sơ khám để ngăn hai request lập hóa đơn trùng đồng thời
             const record = await billingModel.findMedicalRecordByIdForUpdate(recordId, connection);
             if (!record) {
                 throw createHttpError('Không tìm thấy hồ sơ khám bệnh (recordId)', 404);
@@ -358,6 +362,7 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
             }
             visitDateStr = record.visit_date_str;
 
+            // Chặn lập trùng nếu hồ sơ khám đã có hóa đơn chưa hủy
             const existingInvoice = await billingModel.findBlockingInvoiceByRecordId(recordId, connection);
             if (existingInvoice) {
                 const statusMsg = existingInvoice.status === 'refunded'
@@ -366,6 +371,7 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
                 throw createHttpError(statusMsg, 409);
             }
 
+            // Kiểm tra đơn thuốc chưa cấp phát xong (trừ khi lễ tân xác nhận khách không mua thuốc tại phòng khám)
             const presc = await billingModel.findPrescriptionByRecordIdForUpdate(recordId, connection);
             if (presc && ['draft', 'issued', 'partially_dispensed'].includes(presc.status)) {
                 if (!skipMedicinePurchase) {
@@ -561,6 +567,7 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
             );
 
             if (validCard) {
+                // Tính tổng chi phí đủ điều kiện BHYT cho từng dòng (theo giá BHYT và tỷ lệ thanh toán của danh mục)
                 for (const item of resolvedItems) {
                     if (item.bhytCovered && item.bhytUnitPrice > 0 && item.bhytPayRate > 0) {
                         item.bhytEligibleTotal = Math.round(
@@ -577,6 +584,7 @@ export const createInvoice = async (body, currentUser, ipAddress = null) => {
                 );
 
                 if (bhytEligibleAmount > 0) {
+                    // Áp dụng quy tắc BHYT: dưới 15% lương cơ sở hoặc miễn 5 năm liên tục => hưởng 100%, ngược lại theo mã quyền lợi thẻ
                     const baseSalary = Number(clinicSettings.bhytBaseSalary || 2530000);
                     const threshold15Pct = baseSalary * 0.15;
                     const benefitCode = Number(validCard.benefit_code);
@@ -1108,6 +1116,9 @@ export const getBillableRecordPreview = async (recordId) => {
 // VNPAY-QR (SANDBOX)
 // =====================================================================
 
+/**
+ * Đọc cấu hình cổng thanh toán VNPAY-QR từ biến môi trường (.env)
+ */
 const getVnpayConfig = () => {
     const tmnCode = String(process.env.VNPAY_TMN_CODE || '').trim();
     const hashSecret = String(process.env.VNPAY_HASH_SECRET || '').trim();
@@ -1127,6 +1138,9 @@ const getVnpayConfig = () => {
     return { tmnCode, hashSecret, vnpUrl, returnUrl, bankCode, expireMinutes };
 };
 
+/**
+ * Chuyển đổi đối tượng Date sang chuỗi MySQL DATETIME (YYYY-MM-DD HH:mm:ss) theo giờ Việt Nam
+ */
 const formatVnMySqlDateTime = (date) => {
     const s = formatVnPayDateTime(date);
     return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}`;
@@ -1327,6 +1341,7 @@ export const handleVnpayIpn = async (rawQuery = {}) => {
             const txnAmount = roundMoney(txn.amount);
 
             if (['cancelled', 'refunded'].includes(invoice.status) || remaining < txnAmount) {
+                // Nếu hóa đơn đã hủy/hoàn hoặc số dư còn nợ nhỏ hơn tiền VNPAY trả về -> chuyển sang đối soát thủ công, không ghi âm hoặc dư thanh toán
                 const reasonNote = ['cancelled', 'refunded'].includes(invoice.status)
                     ? `Tiền VNPAY về sau khi hóa đơn đã '${invoice.status}'`
                     : `Tiền VNPAY (${txnAmount.toLocaleString('vi-VN')}đ) vượt số dư còn nợ (${remaining.toLocaleString('vi-VN')}đ — có thể đã thu tiền mặt trước đó)`;

@@ -1,9 +1,16 @@
+/**
+ * Đảm bảo dữ liệu đầu vào là một plain object hợp lệ, tránh lỗi khi body null/array
+ * @param {*} data - Dữ liệu thô từ request body
+ * @returns {Object}
+ */
 const ensureObject = (data) => (
     data && typeof data === 'object' && !Array.isArray(data) ? data : {}
 );
 
 /**
  * Validate dữ liệu tạo chuyên khoa mới (POST /api/specialties)
+ * @param {Object} [data={}] - Payload tạo chuyên khoa
+ * @returns {string[]} Danh sách thông báo lỗi (rỗng nếu hợp lệ)
  */
 export const validateCreateSpecialty = (data = {}) => {
     const body = ensureObject(data);
@@ -30,6 +37,9 @@ export const validateCreateSpecialty = (data = {}) => {
 
 /**
  * Validate dữ liệu cập nhật chuyên khoa (PATCH /api/specialties/:id)
+ * Yêu cầu có ít nhất một trường hợp lệ (name, description hoặc isActive)
+ * @param {Object} [data={}] - Payload cập nhật chuyên khoa
+ * @returns {string[]} Danh sách thông báo lỗi (rỗng nếu hợp lệ)
  */
 export const validateUpdateSpecialty = (data = {}) => {
     const body = ensureObject(data);

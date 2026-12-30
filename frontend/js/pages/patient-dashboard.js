@@ -72,6 +72,9 @@ function renderHeaderPatientInfo() {
     });
 }
 
+/**
+ * Định dạng mốc thời gian ISO sang ngày YYYY-MM-DD theo múi giờ Việt Nam
+ */
 function formatVnDate(isoStr) {
     if (!isoStr) return '';
     try {
@@ -86,6 +89,9 @@ function formatVnDate(isoStr) {
     }
 }
 
+/**
+ * Định dạng mốc thời gian ISO sang giờ HH:mm theo múi giờ Việt Nam
+ */
 function formatVnTime(isoStr) {
     if (!isoStr) return '08:00';
     try {
@@ -797,6 +803,9 @@ function downloadIcsFile(appt) {
 
 /**
  * Xác nhận và Hủy lịch hẹn
+ */
+/**
+ * Hiển thị hộp thoại xác nhận và gọi API hủy lịch hẹn hiện tại của bệnh nhân
  */
 async function confirmCancelAppointment(appt) {
     const confirmed = await confirmDialog({

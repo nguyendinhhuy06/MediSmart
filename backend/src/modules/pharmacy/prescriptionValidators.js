@@ -3,6 +3,9 @@ import {
     parsePositiveIntId
 } from '../../shared/commonValidators.js';
 
+/**
+ * Danh sách trạng thái hợp lệ của đơn thuốc trong hệ thống.
+ */
 export const PRESCRIPTION_STATUSES = [
     'draft',
     'issued',
@@ -12,7 +15,9 @@ export const PRESCRIPTION_STATUSES = [
 ];
 
 /**
- * Validate tham số lọc danh sách đơn thuốc (GET /api/prescriptions)
+ * Kiểm tra và chuẩn hóa tham số lọc danh sách đơn thuốc (GET /api/prescriptions).
+ * @param {object} [query={}] - Query params lọc theo bệnh nhân, bác sĩ, hồ sơ khám, trạng thái, từ khóa và limit.
+ * @returns {object} Bộ lọc đã chuẩn hóa hoặc `{ error }`.
  */
 export const validateListPrescriptionsQuery = (query = {}) => {
     let patientId = null;
@@ -57,7 +62,10 @@ export const validateListPrescriptionsQuery = (query = {}) => {
 };
 
 /**
- * Validate mảng các dòng thuốc trong đơn (dùng chung cho tạo mới & cập nhật đơn nháp)
+ * Kiểm tra hợp lệ mảng các dòng thuốc trong đơn (dùng chung cho tạo mới & cập nhật đơn nháp).
+ * Đảm bảo không trùng thuốc trong một đơn, số lượng nguyên dương và có liều dùng.
+ * @param {Array<object>} items - Danh sách dòng thuốc kê đơn.
+ * @param {Array<string>} errors - Mảng tích lũy lỗi đầu ra.
  */
 const validatePrescriptionItemsArray = (items, errors) => {
     if (!Array.isArray(items) || items.length === 0) {
@@ -106,7 +114,9 @@ const validatePrescriptionItemsArray = (items, errors) => {
 };
 
 /**
- * Validate dữ liệu kê đơn thuốc mới (POST /api/prescriptions)
+ * Kiểm tra hợp lệ dữ liệu kê đơn thuốc mới (POST /api/prescriptions).
+ * @param {object} [rawBody={}] - Payload tạo đơn thuốc từ hồ sơ khám.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCreatePrescription = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -141,7 +151,9 @@ export const validateCreatePrescription = (rawBody = {}) => {
 };
 
 /**
- * Validate dữ liệu sửa đơn thuốc đang ở trạng thái nháp (PATCH /api/prescriptions/:id)
+ * Kiểm tra hợp lệ dữ liệu sửa đơn thuốc đang ở trạng thái nháp (PATCH /api/prescriptions/:id).
+ * @param {object} [rawBody={}] - Payload cập nhật đơn nháp.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateUpdatePrescription = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -187,8 +199,10 @@ export const validateUpdatePrescription = (rawBody = {}) => {
 // =====================================================================
 
 /**
- * Validate dữ liệu tạo phiếu cấp phát thuốc (POST /api/prescriptions/:id/dispensings)
- * Nếu không truyền items -> tự động cấp phát toàn bộ phần còn lại của đơn theo FEFO
+ * Kiểm tra hợp lệ dữ liệu tạo phiếu cấp phát thuốc (POST /api/prescriptions/:id/dispensings).
+ * Nếu không truyền `items`, nghiệp vụ sẽ tự động cấp phát toàn bộ phần còn lại của đơn theo FEFO.
+ * @param {object} [rawBody={}] - Payload cấp phát thuốc.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCreateDispensing = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -243,7 +257,9 @@ export const validateCreateDispensing = (rawBody = {}) => {
 };
 
 /**
- * Validate dữ liệu hủy phiếu cấp phát thuốc (POST /api/dispensings/:id/cancel)
+ * Kiểm tra hợp lệ dữ liệu hủy phiếu cấp phát thuốc (POST /api/dispensings/:id/cancel).
+ * @param {object} [rawBody={}] - Payload chứa lý do hủy bắt buộc.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCancelDispensing = (rawBody = {}) => {
     const body = ensureObject(rawBody);

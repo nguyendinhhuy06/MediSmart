@@ -1,7 +1,8 @@
 import pool from '../../config/database.js';
 
 /**
- * Tạo mới 1 thông báo đẩy vào bảng notifications cho người dùng
+ * Tạo mới 1 thông báo đẩy vào bảng notifications cho người dùng.
+ * Bảng tác động: notifications.
  */
 export const create = async (
     executor = pool,
@@ -18,7 +19,8 @@ export const create = async (
 };
 
 /**
- * Lấy danh sách thông báo của người dùng theo user_id (mới nhất xếp trước)
+ * Lấy danh sách thông báo của người dùng theo user_id (mới nhất xếp trước).
+ * Bảng tác động: notifications.
  */
 export const listByUserId = async (
     userId,
@@ -50,7 +52,8 @@ export const listByUserId = async (
 };
 
 /**
- * Đếm tổng số thông báo chưa đọc của người dùng
+ * Đếm tổng số thông báo chưa đọc của người dùng.
+ * Bảng tác động: notifications.
  */
 export const countUnreadByUserId = async (userId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -64,7 +67,8 @@ export const countUnreadByUserId = async (userId, executor = pool) => {
 };
 
 /**
- * Kiểm tra thông báo có tồn tại và thuộc về đúng người dùng hay không
+ * Kiểm tra thông báo có tồn tại và thuộc về đúng người dùng hay không.
+ * Bảng tác động: notifications.
  */
 export const findByIdAndUserId = async (notificationId, userId, executor = pool) => {
     const [rows] = await executor.execute(
@@ -79,7 +83,8 @@ export const findByIdAndUserId = async (notificationId, userId, executor = pool)
 };
 
 /**
- * Đánh dấu 1 thông báo của người dùng là đã đọc
+ * Đánh dấu 1 thông báo của người dùng là đã đọc.
+ * Bảng tác động: notifications.
  */
 export const markOneAsRead = async (notificationId, userId, executor = pool) => {
     await executor.execute(
@@ -93,7 +98,8 @@ export const markOneAsRead = async (notificationId, userId, executor = pool) => 
 };
 
 /**
- * Đánh dấu toàn bộ thông báo chưa đọc của người dùng thành đã đọc
+ * Đánh dấu toàn bộ thông báo chưa đọc của người dùng thành đã đọc.
+ * Bảng tác động: notifications.
  */
 export const markAllAsRead = async (userId, executor = pool) => {
     const [result] = await executor.execute(

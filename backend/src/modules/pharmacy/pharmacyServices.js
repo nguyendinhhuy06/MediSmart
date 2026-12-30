@@ -8,7 +8,9 @@ import * as activeIngredientModel from './activeIngredientModel.js';
 import * as auditLogModel from '../logs/auditLogModel.js';
 
 /**
- * Chuẩn hóa đối tượng nhà cung cấp trả về cho API
+ * Chuẩn hóa đối tượng nhà cung cấp trả về cho API.
+ * @param {object} row - Bản ghi từ bảng `suppliers`.
+ * @returns {object} Đối tượng nhà cung cấp dạng camelCase.
  */
 const formatSupplierRow = (row) => ({
     id: row.id,
@@ -19,7 +21,9 @@ const formatSupplierRow = (row) => ({
 });
 
 /**
- * Chuẩn hóa đối tượng thuốc trong danh sách
+ * Chuẩn hóa đối tượng thuốc tóm tắt trong danh sách kèm thông tin tồn kho và ngưỡng cảnh báo.
+ * @param {object} row - Bản ghi thuốc kèm `usable_stock`, `expired_stock`, `base_unit_name`.
+ * @returns {object} Đối tượng thuốc dạng camelCase.
  */
 const formatMedicineSummary = (row) => {
     const usableStock = Number(row.usable_stock || 0);
@@ -49,7 +53,9 @@ const formatMedicineSummary = (row) => {
 // =====================================================================
 
 /**
- * Tra cứu danh sách nhà cung cấp (GET /api/suppliers)
+ * Tra cứu danh sách nhà cung cấp (GET /api/suppliers).
+ * @param {object} filters - Bộ lọc `q` và `isActive`.
+ * @returns {Promise<Array<object>>} Danh sách nhà cung cấp đã chuẩn hóa.
  */
 export const listSuppliers = async (filters) => {
     const rows = await pharmacyModel.listSuppliers(filters);
@@ -57,7 +63,9 @@ export const listSuppliers = async (filters) => {
 };
 
 /**
- * Tạo mới nhà cung cấp thuốc (POST /api/suppliers)
+ * Tạo mới nhà cung cấp thuốc (POST /api/suppliers).
+ * @param {object} body - Payload thông tin nhà cung cấp.
+ * @returns {Promise<object>} Nhà cung cấp vừa tạo.
  */
 export const createSupplier = async (body) => {
     const supplierId = await pharmacyModel.createSupplier(undefined, {
@@ -71,7 +79,10 @@ export const createSupplier = async (body) => {
 };
 
 /**
- * Cập nhật thông tin nhà cung cấp thuốc (PATCH /api/suppliers/:id)
+ * Cập nhật thông tin nhà cung cấp thuốc (PATCH /api/suppliers/:id).
+ * @param {number} supplierId - ID nhà cung cấp.
+ * @param {object} body - Payload cập nhật một phần thông tin.
+ * @returns {Promise<object>} Nhà cung cấp sau cập nhật.
  */
 export const updateSupplier = async (supplierId, body) => {
     const existing = await pharmacyModel.findSupplierById(supplierId);
@@ -95,14 +106,18 @@ export const updateSupplier = async (supplierId, body) => {
 // =====================================================================
 
 /**
- * Tra cứu danh mục hoạt chất (GET /api/active-ingredients)
+ * Tra cứu danh mục hoạt chất (GET /api/active-ingredients).
+ * @param {object} filters - Bộ lọc từ khóa `q`.
+ * @returns {Promise<Array<object>>} Danh sách hoạt chất.
  */
 export const listActiveIngredients = async (filters) => {
     return activeIngredientModel.list(filters);
 };
 
 /**
- * Thêm mới hoạt chất vào danh mục (POST /api/active-ingredients)
+ * Thêm mới hoạt chất vào danh mục (POST /api/active-ingredients).
+ * @param {object} body - Payload chứa tên hoạt chất.
+ * @returns {Promise<object>} Hoạt chất vừa tạo.
  */
 export const createActiveIngredient = async (body) => {
     const name = body.name.trim();
@@ -120,7 +135,9 @@ export const createActiveIngredient = async (body) => {
 // =====================================================================
 
 /**
- * Tra cứu danh sách thuốc kèm tồn kho khả dụng (GET /api/medicines)
+ * Tra cứu danh sách thuốc kèm tồn kho khả dụng (GET /api/medicines).
+ * @param {object} filters - Bộ lọc danh mục thuốc.
+ * @returns {Promise<Array<object>>} Danh sách thuốc đã chuẩn hóa.
  */
 export const listMedicines = async (filters) => {
     const rows = await pharmacyModel.listMedicines(filters);
@@ -128,7 +145,8 @@ export const listMedicines = async (filters) => {
 };
 
 /**
- * Lấy danh sách thuốc đang hoạt động có tồn kho khả dụng <= ngưỡng min_stock (GET /api/medicines/low-stock)
+ * Lấy danh sách thuốc đang hoạt động có tồn kho khả dụng <= ngưỡng `min_stock` (GET /api/medicines/low-stock).
+ * @returns {Promise<Array<object>>} Danh sách thuốc tồn kho thấp.
  */
 export const listLowStockMedicines = async () => {
     const rows = await pharmacyModel.listMedicines({
@@ -140,7 +158,9 @@ export const listLowStockMedicines = async () => {
 };
 
 /**
- * Xem chi tiết 1 thuốc gồm đơn vị quy đổi, hoạt chất, lịch sử giá và danh sách lô tồn (GET /api/medicines/:id)
+ * Xem chi tiết 1 thuốc gồm đơn vị quy đổi, hoạt chất, lịch sử giá và danh sách lô tồn (GET /api/medicines/:id).
+ * @param {number} medicineId - ID thuốc.
+ * @returns {Promise<object>} Chi tiết thuốc đầy đủ.
  */
 export const getMedicineById = async (medicineId) => {
     const med = await pharmacyModel.findMedicineDetailById(medicineId);
@@ -196,8 +216,13 @@ export const getMedicineById = async (medicineId) => {
 };
 
 /**
- * Tạo thuốc mới kèm đơn vị tính (tự sinh đơn vị cơ sở mặc định nếu không truyền units),
- * hoạt chất và bản ghi khởi tạo medicine_price_history (POST /api/medicines)
+ * Tạo thuốc mới kèm đơn vị tính (tự sinh đơn vị cơ sở mặc định nếu không truyền `units`),
+ * hoạt chất và bản ghi khởi tạo `medicine_price_history` (POST /api/medicines).
+ * Chỉ Admin mới được cấu hình thông tin giá BHYT cho thuốc.
+ * @param {object} body - Payload tạo thuốc.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<object>} Chi tiết thuốc vừa tạo.
  */
 export const createMedicine = async (body, currentUser, ipAddress = null) => {
     const code = body.code.trim().toUpperCase();
@@ -325,7 +350,13 @@ export const createMedicine = async (body, currentUser, ipAddress = null) => {
 };
 
 /**
- * Cập nhật thông tin thuốc, đơn vị quy đổi, hoạt chất; nếu thay đổi salePrice tự ghi medicine_price_history & audit_logs
+ * Cập nhật thông tin thuốc, đơn vị quy đổi, hoạt chất; nếu thay đổi `salePrice` tự ghi `medicine_price_history` & `audit_logs` (PATCH /api/medicines/:id).
+ * Chỉ Admin mới được chỉnh sửa cấu hình BHYT của thuốc.
+ * @param {number} medicineId - ID thuốc.
+ * @param {object} body - Payload cập nhật.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<object>} Chi tiết thuốc sau cập nhật.
  */
 export const updateMedicine = async (medicineId, body, currentUser, ipAddress = null) => {
     await runInTransaction(async (connection) => {
@@ -537,7 +568,8 @@ export const updateMedicine = async (medicineId, body, currentUser, ipAddress = 
 // =====================================================================
 
 /**
- * Lấy ngày hiện tại (YYYY-MM-DD) theo múi giờ Việt Nam để kiểm tra hạn dùng lô thuốc
+ * Lấy ngày hiện tại (`YYYY-MM-DD`) theo múi giờ Việt Nam (`Asia/Ho_Chi_Minh`) để kiểm tra hạn dùng lô thuốc.
+ * @returns {string} Ngày hiện tại dạng `YYYY-MM-DD`.
  */
 const getTodayVnDate = () =>
     new Intl.DateTimeFormat('en-CA', {
@@ -548,7 +580,9 @@ const getTodayVnDate = () =>
     }).format(new Date());
 
 /**
- * Phân loại trạng thái hạn sử dụng của lô thuốc theo số ngày còn lại
+ * Phân loại trạng thái hạn sử dụng của lô thuốc theo số ngày còn lại.
+ * @param {number} daysLeft - Số ngày còn lại tới hạn sử dụng.
+ * @returns {'expired'|'expiring_30'|'expiring_60'|'ok'} Nhãn trạng thái hạn dùng.
  */
 const classifyExpiryStatus = (daysLeft) => {
     if (daysLeft < 0) return 'expired';
@@ -558,7 +592,9 @@ const classifyExpiryStatus = (daysLeft) => {
 };
 
 /**
- * Chuẩn hóa đối tượng lô thuốc trả về cho API
+ * Chuẩn hóa đối tượng lô thuốc trả về cho API.
+ * @param {object} row - Bản ghi lô thuốc từ DB.
+ * @returns {object} Đối tượng lô thuốc dạng camelCase.
  */
 const formatBatchRow = (row) => {
     const daysLeft = Number(row.days_left);
@@ -581,7 +617,9 @@ const formatBatchRow = (row) => {
 };
 
 /**
- * Chuẩn hóa 1 dòng sổ kho stock_transactions
+ * Chuẩn hóa 1 dòng sổ kho `stock_transactions`.
+ * @param {object} row - Bản ghi giao dịch kho từ DB.
+ * @returns {object} Đối tượng giao dịch kho dạng camelCase.
  */
 const formatStockTransactionRow = (row) => ({
     id: row.id,
@@ -601,7 +639,11 @@ const formatStockTransactionRow = (row) => ({
 });
 
 /**
- * Phân loại trạng thái hiển thị của lô thuốc theo tồn kho & hạn sử dụng
+ * Phân loại trạng thái hiển thị của lô thuốc theo tồn kho & hạn sử dụng.
+ * @param {number} daysLeft - Số ngày còn lại tới hạn sử dụng.
+ * @param {number} qtyRemaining - Số lượng tồn còn lại của lô.
+ * @param {number} [minStock=0] - Ngưỡng tồn tối thiểu của thuốc.
+ * @returns {'out_of_stock'|'expired'|'expiring_30'|'expiring_60'|'low_stock'|'active'} Trạng thái lô thuốc.
  */
 const classifyBatchStatus = (daysLeft, qtyRemaining, minStock = 0) => {
     if (qtyRemaining <= 0) return 'out_of_stock';
@@ -613,7 +655,9 @@ const classifyBatchStatus = (daysLeft, qtyRemaining, minStock = 0) => {
 };
 
 /**
- * Lấy danh sách toàn bộ lô thuốc toàn kho theo FEFO kèm thống kê tổng quan (GET /api/medicine-batches)
+ * Lấy danh sách toàn bộ lô thuốc toàn kho theo FEFO kèm thống kê tổng quan (GET /api/medicine-batches).
+ * @param {object} [filters={}] - Bộ lọc `q`, `medicineId`, `supplierId`, `status`.
+ * @returns {Promise<{ data: Array<object>, summary: object }>} Danh sách lô thuốc và thống kê đếm theo trạng thái.
  */
 export const listAllBatches = async ({
     q = null,
@@ -650,7 +694,10 @@ export const listAllBatches = async ({
 };
 
 /**
- * Lấy danh sách lô thuốc của 1 thuốc (GET /api/medicines/:id/batches)
+ * Lấy danh sách lô thuốc của 1 thuốc (GET /api/medicines/:id/batches).
+ * @param {number} medicineId - ID thuốc.
+ * @param {object} [options={}] - Tùy chọn `{ onlyInStock }`.
+ * @returns {Promise<Array<object>>} Danh sách lô thuốc đã chuẩn hóa.
  */
 export const listMedicineBatches = async (medicineId, { onlyInStock = false } = {}) => {
     const med = await pharmacyModel.findMedicineDetailById(medicineId);
@@ -664,8 +711,12 @@ export const listMedicineBatches = async (medicineId, { onlyInStock = false } = 
 
 /**
  * Nhập lô thuốc mới (POST /api/medicine-batches):
- * Tạo lô với qty_remaining = 0 rồi ghi ngay 1 dòng 'import' vào stock_transactions trong cùng transaction
- * để trigger trg_stock_txn_apply tự cập nhật tồn kho (tuyệt đối không UPDATE trực tiếp qty_remaining)
+ * Tạo lô với `qty_remaining = 0` rồi ghi ngay 1 dòng `import` vào `stock_transactions` trong cùng transaction
+ * để trigger `trg_stock_txn_apply` tự cập nhật tồn kho (tuyệt đối không UPDATE trực tiếp `qty_remaining`).
+ * @param {object} body - Payload lô thuốc nhập kho.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<object>} Chi tiết lô thuốc vừa nhập.
  */
 export const createMedicineBatch = async (body, currentUser, ipAddress = null) => {
     const medicineId = Number(body.medicineId);
@@ -753,7 +804,9 @@ export const createMedicineBatch = async (body, currentUser, ipAddress = null) =
 };
 
 /**
- * Tra cứu sổ kho stock_transactions theo thuốc, lô, loại giao dịch và khoảng thời gian (GET /api/stock-transactions)
+ * Tra cứu sổ kho `stock_transactions` theo thuốc, lô, loại giao dịch và khoảng thời gian (GET /api/stock-transactions).
+ * @param {object} filters - Bộ lọc tra cứu sổ kho.
+ * @returns {Promise<Array<object>>} Danh sách giao dịch kho đã chuẩn hóa.
  */
 export const listStockTransactions = async (filters) => {
     const rows = await pharmacyModel.listStockTransactions(filters);
@@ -761,8 +814,12 @@ export const listStockTransactions = async (filters) => {
 };
 
 /**
- * Ghi nhận giao dịch kho thủ công (POST /api/stock-transactions: import bổ sung / adjust kiểm kê / dispose hủy lô)
- * Khóa dòng lô (FOR UPDATE), kiểm tra tồn không âm trước khi INSERT để trigger cập nhật tồn kho an toàn
+ * Ghi nhận giao dịch kho thủ công (POST /api/stock-transactions: `import` bổ sung / `adjust` kiểm kê / `dispose` hủy lô).
+ * Khóa dòng lô (`FOR UPDATE`), kiểm tra điều kiện hết hạn (nếu `dispose`) và tồn kho không âm trước khi INSERT để trigger cập nhật tồn kho an toàn.
+ * @param {object} body - Payload giao dịch kho.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<{ transactionId: number, batch: object }>} ID giao dịch và thông tin lô sau cập nhật.
  */
 export const createStockTransaction = async (body, currentUser, ipAddress = null) => {
     const batchId = Number(body.batchId);

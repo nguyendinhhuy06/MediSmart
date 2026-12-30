@@ -22,6 +22,9 @@ const state = {
     items: []
 };
 
+/**
+ * Định dạng mốc thời gian ISO sang ngày giờ Việt Nam (UTC+7)
+ */
 function formatVnDateTime(isoStr) {
     if (!isoStr) return '—';
     try {
@@ -40,6 +43,9 @@ function formatVnDateTime(isoStr) {
     }
 }
 
+/**
+ * Đệ quy che các trường nhạy cảm (mật khẩu, token, OTP, secret) trước khi hiển thị chi tiết nhật ký
+ */
 function sanitizeObj(val) {
     if (val === null || val === undefined) return val;
     if (Array.isArray(val)) return val.map(sanitizeObj);
@@ -53,6 +59,9 @@ function sanitizeObj(val) {
     return val;
 }
 
+/**
+ * Mở ngăn kéo (drawer) hiển thị chi tiết bất biến của một bản ghi nhật ký
+ */
 function openDetailDrawer(row) {
     document.getElementById('auditDetailBackdrop')?.remove();
     document.getElementById('auditDetailDrawer')?.remove();
@@ -101,6 +110,9 @@ function openDetailDrawer(row) {
     drawer.querySelector('#auditCloseBtn')?.addEventListener('click', close);
 }
 
+/**
+ * Render khung giao diện trang Nhật ký hệ thống gồm tab loại log, bộ lọc và vùng chứa bảng dữ liệu
+ */
 function renderShell() {
     const root = document.getElementById('adminPageContent');
     if (!root) return;
@@ -169,6 +181,9 @@ function renderShell() {
     });
 }
 
+/**
+ * Trả về cấu hình cột bảng DataTable tương ứng với từng tab (audit / access / login)
+ */
 function getColumnsForTab(tab) {
     if (tab === 'access') {
         return [
@@ -206,6 +221,9 @@ function getColumnsForTab(tab) {
     ];
 }
 
+/**
+ * Gọi API nhật ký tương ứng (/audit-logs, /access-logs hoặc /login-logs) theo bộ lọc hiện tại
+ */
 async function loadLogs() {
     const wrap = document.getElementById('logsTableWrap');
     if (!wrap) return;
@@ -234,6 +252,7 @@ async function loadLogs() {
     }
 }
 
+// Khởi tạo shell Admin và nạp dữ liệu nhật ký khi DOM đã sẵn sàng
 document.addEventListener('DOMContentLoaded', async () => {
     if (!(await initAdminShell({ activePage: 'audit-logs' }))) return;
     renderShell();

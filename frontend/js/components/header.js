@@ -133,6 +133,14 @@ export function initHeader() {
 /**
  * Gắn sự kiện + nội dung đầy đủ cho #userDropdownBtn / #userDropdownMenu (dùng chung Staff & Admin)
  */
+/**
+ * Gắn sự kiện và dựng nội dung menu dropdown tài khoản (`#userDropdownBtn` / `#userDropdownMenu`)
+ * dùng chung cho giao diện Nhân viên & Quản trị (liên kết nhanh, đổi mật khẩu, đăng xuất).
+ * @param {Object} [options={}] - Cấu hình dropdown người dùng.
+ * @param {string} [options.roleLabel=''] - Nhãn vai trò hiển thị trong menu.
+ * @param {Array<{href: string, label: string, svg?: string}>} [options.links=[]] - Danh sách liên kết điều hướng nhanh.
+ * @param {string} [options.logoutClass='btn-staff-logout'] - Class CSS gắn vào nút đăng xuất để page handler bắt sự kiện.
+ */
 export function bindHeaderUserDropdown({
     roleLabel = '',
     links = [],
@@ -146,6 +154,7 @@ export function bindHeaderUserDropdown({
     const displayName = user.name || roleLabel || 'Nhân viên';
     const displayRole = roleLabel || user.roleName || 'Nhân viên';
 
+    // Gắn icon mũi tên chevron một lần duy nhất vào nút dropdown
     if (!btn.querySelector('.header-user-chevron')) {
         const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         chev.setAttribute('viewBox', '0 0 24 24');
@@ -207,6 +216,7 @@ export function bindHeaderUserDropdown({
         openStaffChangePasswordModal();
     });
 
+    // Tránh gắn trùng sự kiện click/keydown nếu dropdown đã được bind trước đó
     if (btn.dataset.dropdownBound === '1') return;
     btn.dataset.dropdownBound = '1';
 
@@ -238,6 +248,15 @@ export function bindHeaderUserDropdown({
 
 /**
  * Render Welcome Banner đồng bộ cho các trang Dashboard nhân viên (Lễ tân, Bác sĩ, Dược sĩ)
+ */
+/**
+ * Tạo chuỗi HTML cho banner chào mừng đồng bộ trên các trang Dashboard nhân viên
+ * (Lễ tân, Bác sĩ, Dược sĩ).
+ * @param {Object} [options={}] - Thông tin hiển thị trên banner.
+ * @param {string} [options.roleLabel='Nhân viên'] - Tên vai trò hiển thị dạng pill.
+ * @param {Array<string>} [options.pills=[]] - Danh sách các thẻ thông tin phụ (ca trực, phòng khám...).
+ * @param {string} [options.description=''] - Dòng mô tả ngắn phía dưới tiêu đề chào.
+ * @returns {string} Chuỗi HTML của banner chào mừng.
  */
 export function buildStaffWelcomeBannerHtml({ roleLabel = 'Nhân viên', pills = [], description = '' } = {}) {
     const user = getUserDisplay();
@@ -321,6 +340,7 @@ function openStaffChangePasswordModal() {
     backdrop.addEventListener('click', closeModal);
     modal.querySelector('#scpOldPwd')?.focus();
 
+    // Kiểm tra hợp lệ đầu vào trước khi gọi API đổi mật khẩu
     modal.querySelector('#staffChangePwdForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const errEl = modal.querySelector('#scpError');
@@ -366,6 +386,7 @@ function openStaffChangePasswordModal() {
     });
 }
 
+/** Đối tượng gom các hàm quản lý Header để export và gắn global fallback. */
 export const Header = {
     init: initHeader,
     renderUserInfo,

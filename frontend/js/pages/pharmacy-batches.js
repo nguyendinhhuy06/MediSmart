@@ -45,6 +45,9 @@ const filterState = {
     status: 'all'
 };
 
+/**
+ * Đóng drawer chi tiết lô / nhập lô và trả focus về phần tử kích hoạt trước đó
+ */
 function closeDrawer() {
     document.getElementById('batDrawerBackdrop')?.remove();
     document.getElementById('batDrawerPanel')?.remove();
@@ -54,6 +57,9 @@ function closeDrawer() {
     activeTrigger = null;
 }
 
+/**
+ * Mở drawer xem chi tiết lô thuốc, lịch sử sổ kho và form ghi nhận giao dịch điều chỉnh/hủy/nhập bổ sung
+ */
 async function openBatchDetailDrawer(batch, triggerEl) {
     closeDrawer();
     activeTrigger = triggerEl || document.activeElement;
@@ -259,6 +265,9 @@ async function openBatchDetailDrawer(batch, triggerEl) {
     await loadBatchTxns();
 }
 
+/**
+ * Mở drawer nhập lô thuốc mới (POST /api/medicine-batches) với kiểm tra số lượng và hạn sử dụng
+ */
 function openImportBatchDrawer(triggerEl) {
     closeDrawer();
     isSubmitting = false;
@@ -408,6 +417,9 @@ function openImportBatchDrawer(triggerEl) {
     panel.querySelector('#batMedSelect')?.focus();
 }
 
+/**
+ * Render phần đầu trang, các thẻ KPI cảnh báo nhanh, thanh lọc và bảng danh sách lô thuốc FEFO
+ */
 function renderShellAndFilters() {
     const root = document.getElementById('pharmacyBatchesRoot');
     if (!root) return;
@@ -578,6 +590,9 @@ function renderShellAndFilters() {
     refreshIcons();
 }
 
+/**
+ * Cập nhật số liệu tổng hợp lên 5 thẻ KPI cảnh báo lô thuốc ở đầu trang
+ */
 function updateSummary() {
     const s = summaryState || {};
     document.getElementById('batSumExp30').textContent = String(s.expiring30Count ?? 0);
@@ -587,6 +602,9 @@ function updateSummary() {
     document.getElementById('batSumOos').textContent = String(s.outOfStockCount ?? 0);
 }
 
+/**
+ * Tải danh sách thuốc và nhà cung cấp từ API để nạp vào các ô select lọc và form nhập lô
+ */
 async function loadRefs() {
     const [medRes, supRes] = await Promise.all([
         api.get('/medicines?limit=200').catch(() => ({ data: [] })),
@@ -611,6 +629,9 @@ async function loadRefs() {
     }
 }
 
+/**
+ * Gọi API GET /api/medicine-batches theo bộ lọc hiện tại để tải danh sách lô thuốc FEFO
+ */
 async function loadBatches() {
     dataTableInstance?.setLoading?.(true);
     try {

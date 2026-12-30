@@ -18,6 +18,9 @@ const QUEUE_STATUS_MAP = {
     skipped: { label: 'Bỏ qua', variant: 'danger' }
 };
 
+/**
+ * Render giao diện Tổng quan ca khám Bác sĩ gồm các thẻ KPI, hàng đợi sắp tới và hồ sơ nháp gần đây
+ */
 function renderDashboard(data) {
     const root = document.getElementById('doctorDashboardRoot');
     if (!root) return;
@@ -123,6 +126,9 @@ function renderDashboard(data) {
     refreshIcons();
 }
 
+/**
+ * Gọi API GET /api/doctor/dashboard để tải dữ liệu tổng quan trực tiếp cho bác sĩ
+ */
 async function loadDashboard() {
     const root = document.getElementById('doctorDashboardRoot');
     if (root) renderSkeleton(root, 4);
@@ -139,6 +145,7 @@ async function loadDashboard() {
     }
 }
 
+// Khởi tạo shell nhân viên (doctor/admin) và tải dữ liệu tổng quan khi DOM sẵn sàng
 document.addEventListener('DOMContentLoaded', async () => {
     const shell = await initStaffShell({ allowedRoles: ['doctor', 'admin'], activePage: 'doctor-dashboard' });
     if (!shell) return;

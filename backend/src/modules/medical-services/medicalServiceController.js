@@ -1,3 +1,6 @@
+/**
+ * Controller xử lý các request HTTP cho module Dịch vụ y tế & Bảng giá (medical-services).
+ */
 import * as serviceServices from './medicalServiceServices.js';
 import { parsePositiveIntId } from '../../shared/commonValidators.js';
 import {
@@ -12,6 +15,7 @@ import {
  */
 export const listServices = async (req, res, next) => {
     try {
+        // Kiểm tra bộ lọc nhóm dịch vụ (consultation, lab, procedure, other)
         let category = null;
         if (req.query.category !== undefined && req.query.category !== '') {
             const rawCat = String(req.query.category).trim().toLowerCase();
@@ -24,6 +28,7 @@ export const listServices = async (req, res, next) => {
             category = rawCat;
         }
 
+        // Cho phép lọc kèm dịch vụ ngừng hoạt động và tìm theo từ khóa tên/mã
         const includeInactive =
             req.query.includeInactive === 'true' || req.query.includeInactive === '1';
         const q =
@@ -60,6 +65,7 @@ export const getServiceById = async (req, res, next) => {
  */
 export const createService = async (req, res, next) => {
     try {
+        // Kiểm tra dữ liệu tạo mới dịch vụ và thông tin BHYT
         const errors = validateCreateService(req.body);
         if (errors.length > 0) {
             return res.status(400).json({ success: false, message: errors[0], errors });
@@ -84,6 +90,7 @@ export const createService = async (req, res, next) => {
  */
 export const updateService = async (req, res, next) => {
     try {
+        // Kiểm tra ID dịch vụ và payload cập nhật thông tin / bảng giá
         const serviceId = parsePositiveIntId(req.params.id);
         if (!serviceId) {
             return res.status(400).json({ success: false, message: 'Mã dịch vụ không hợp lệ' });

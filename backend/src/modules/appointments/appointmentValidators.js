@@ -6,8 +6,11 @@ import {
     isRealCalendarDate
 } from '../../shared/commonValidators.js';
 
+// Biểu thức kiểm tra số điện thoại Việt Nam (bắt đầu bằng 0 hoặc +84)
 const VN_PHONE_REGEX = /^(0|\+84)[0-9]{8,10}$/;
+// Biểu thức kiểm tra giờ định dạng HH:MM (24 giờ)
 const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+// Biểu thức kiểm tra ngày giờ định dạng YYYY-MM-DD HH:MM(:SS)
 const DATETIME_REGEX = /^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
 
 /**
@@ -149,6 +152,7 @@ export const validateCreateAppointment = (rawBody = {}, currentUser = null) => {
     return errors;
 };
 
+// Các trạng thái hợp lệ của lịch hẹn (bảng appointments)
 export const APPOINTMENT_STATUSES = [
     'pending',
     'confirmed',
@@ -159,7 +163,9 @@ export const APPOINTMENT_STATUSES = [
     'no_show'
 ];
 
+// Nguồn tạo lịch hẹn hợp lệ
 export const APPOINTMENT_SOURCES = ['online', 'receptionist', 'walk_in'];
+// Các trạng thái hợp lệ của danh sách chờ (bảng waitlist_entries)
 export const WAITLIST_STATUSES = ['waiting', 'offered', 'booked', 'expired'];
 
 /**
@@ -388,6 +394,7 @@ export const validateUpdateWaitlistStatus = (rawBody = {}) => {
 // CỤM 3: VALIDATORS CHO HÀNG CHỜ KHÁM TRONG NGÀY (queue_tickets)
 // =====================================================================
 
+// Các trạng thái hợp lệ của phiếu hàng chờ khám trong ngày (bảng queue_tickets)
 export const QUEUE_STATUSES = [
     'waiting',
     'called',

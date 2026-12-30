@@ -20,6 +20,7 @@ const APPT_STATUS_MAP = {
     no_show: { label: 'Vắng mặt', variant: 'danger' }
 };
 
+/** Chuyển chuỗi ISO sang định dạng giờ:phút theo múi giờ Việt Nam. */
 function formatVnTime(iso) {
     if (!iso) return '—';
     try {
@@ -34,6 +35,10 @@ function formatVnTime(iso) {
     }
 }
 
+/**
+ * Render toàn bộ giao diện Tổng quan Lễ tân: cảnh báo SOS, 4 thẻ KPI, lịch hẹn sắp tới và danh sách SOS đang mở.
+ * @param {Object} data - Dữ liệu trả về từ GET /api/dashboard/receptionist.
+ */
 function renderDashboard(data) {
     const root = document.getElementById('receptionDashboardRoot');
     if (!root) return;
@@ -152,6 +157,7 @@ function renderDashboard(data) {
     refreshIcons();
 }
 
+/** Gọi GET /api/dashboard/receptionist để tải số liệu tổng quan trực tiếp cho lễ tân. */
 async function loadDashboard() {
     const root = document.getElementById('receptionDashboardRoot');
     if (root) renderSkeleton(root, 4);
@@ -168,6 +174,7 @@ async function loadDashboard() {
     }
 }
 
+// Khởi tạo trang Tổng quan Lễ tân sau khi kiểm tra quyền receptionist hoặc admin
 document.addEventListener('DOMContentLoaded', async () => {
     const shell = await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'reception-dashboard' });
     if (!shell) return;

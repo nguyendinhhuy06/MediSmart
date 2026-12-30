@@ -10,7 +10,7 @@ import * as notificationModel from '../notifications/notificationModel.js';
 import * as auditLogModel from '../logs/auditLogModel.js';
 
 /**
- * Bảng chuyển trạng thái hợp lệ cho yêu cầu SOS
+ * Bảng chuyển trạng thái hợp lệ cho yêu cầu SOS (máy trạng thái hữu hạn).
  */
 const SOS_ALLOWED_TRANSITIONS = {
     new: ['processing', 'contacted', 'closed'],
@@ -20,7 +20,8 @@ const SOS_ALLOWED_TRANSITIONS = {
 };
 
 /**
- * Sinh mã yêu cầu SOS duy nhất tối đa 20 ký tự (VD: SOS-261225-51924)
+ * Sinh mã yêu cầu SOS duy nhất tối đa 20 ký tự theo ngày Việt Nam (VD: `SOS-261225-51924`).
+ * @returns {string} Mã yêu cầu SOS.
  */
 const genSosCode = () => {
     const now = new Date();
@@ -37,7 +38,9 @@ const genSosCode = () => {
 };
 
 /**
- * Chuẩn hóa đối tượng yêu cầu SOS trả về cho API
+ * Chuẩn hóa đối tượng yêu cầu SOS trả về cho API.
+ * @param {object} row - Bản ghi `emergency_requests` từ DB.
+ * @returns {object} Đối tượng SOS dạng camelCase.
  */
 const formatSosRow = (row) => ({
     id: row.id,
@@ -57,7 +60,9 @@ const formatSosRow = (row) => ({
 });
 
 /**
- * Tính thống kê nhanh số lượng yêu cầu SOS theo trạng thái và số ca quá hạn phản hồi
+ * Tính thống kê nhanh số lượng yêu cầu SOS theo từng trạng thái và số ca quá hạn phản hồi.
+ * @param {Array<object>} rows - Danh sách bản ghi SOS từ DB.
+ * @returns {object} Thống kê đếm tổng, từng trạng thái và `overdue`.
  */
 const buildSosSummary = (rows) => {
     const summary = {
@@ -80,8 +85,11 @@ const buildSosSummary = (rows) => {
 };
 
 /**
- * Tiếp nhận yêu cầu SOS khẩn cấp (POST /api/emergency-requests — hỗ trợ cả khách vãng lai & tài khoản đăng nhập)
- * Tự tính hạn phản hồi due_at theo sos_response_minutes, ghi emergency_status_logs và phát thông báo tới nhân viên trực
+ * Tiếp nhận yêu cầu SOS khẩn cấp (POST /api/emergency-requests — hỗ trợ cả khách vãng lai & tài khoản đăng nhập).
+ * Tự tính hạn phản hồi `due_at` theo `sos_response_minutes`, ghi `emergency_status_logs` và phát thông báo tới nhân viên trực.
+ * @param {object} body - Payload thông tin người liên hệ, vị trí và mô tả tình trạng.
+ * @param {object|null} [currentUser=null] - Thông tin người dùng nếu đã đăng nhập.
+ * @returns {Promise<object>} Yêu cầu SOS vừa tạo kèm thông tin hotline khẩn cấp.
  */
 export const createSosRequest = async (body, currentUser = null) => {
     const contactPhone = String(body.contactPhone ?? body.phone ?? '')
@@ -143,7 +151,11 @@ export const createSosRequest = async (body, currentUser = null) => {
 };
 
 /**
- * Tra cứu danh sách yêu cầu SOS theo vai trò và bộ lọc (GET /api/emergency-requests)
+ * Tra cứu danh sách yêu cầu SOS theo vai trò và bộ lọc (GET /api/emergency-requests).
+ * Bệnh nhân chỉ xem được các yêu cầu SOS của chính mình.
+ * @param {object} filters - Bộ lọc trạng thái, người phụ trách, quá hạn, ngày và từ khóa.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @returns {Promise<{ items: Array<object>, meta: { summary: object } }>} Danh sách SOS và thống kê tổng quan.
  */
 export const listSosRequests = async (filters, currentUser) => {
     const queryFilters = { ...filters };
@@ -165,7 +177,10 @@ export const listSosRequests = async (filters, currentUser) => {
 };
 
 /**
- * Xem chi tiết 1 yêu cầu SOS kèm lịch sử trạng thái emergency_status_logs (GET /api/emergency-requests/:id)
+ * Xem chi tiết 1 yêu cầu SOS kèm lịch sử trạng thái `emergency_status_logs` (GET /api/emergency-requests/:id).
+ * @param {number} requestId - ID yêu cầu SOS.
+ * @param {object} currentUser - Thông tin người dùng hiện tại.
+ * @returns {Promise<object>} Chi tiết yêu cầu SOS và mảng `statusLogs`.
  */
 export const getSosRequestById = async (requestId, currentUser) => {
     const row = await sosModel.findRequestDetailById(requestId);
@@ -197,8 +212,13 @@ export const getSosRequestById = async (requestId, currentUser) => {
 };
 
 /**
- * Nhân viên trực cập nhật trạng thái & phân công xử lý SOS (PATCH /api/emergency-requests/:id/status)
- * Tự ghi emergency_status_logs, audit_logs và thông báo lại cho người gửi nếu có tài khoản
+ * Nhân viên trực cập nhật trạng thái & phân công xử lý SOS (PATCH /api/emergency-requests/:id/status).
+ * Tự ghi `emergency_status_logs`, `audit_logs` và thông báo lại cho người gửi nếu có tài khoản.
+ * @param {number} requestId - ID yêu cầu SOS.
+ * @param {object} body - Payload trạng thái mới, người phụ trách và ghi chú.
+ * @param {object} currentUser - Thông tin nhân viên thực hiện.
+ * @param {string|null} [ipAddress=null] - Địa chỉ IP thực hiện thao tác.
+ * @returns {Promise<object>} Chi tiết yêu cầu SOS sau khi cập nhật.
  */
 export const updateSosRequestStatus = async (requestId, body, currentUser, ipAddress = null) => {
     const nextStatus = body.status;

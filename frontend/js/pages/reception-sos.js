@@ -53,6 +53,7 @@ const filterState = {
     status: 'all'
 };
 
+/** Định dạng chuỗi thời gian ISO sang dd/mm/yyyy HH:mm theo giờ Việt Nam. */
 function formatVnDateTime(isoStr) {
     if (!isoStr) return '—';
     try {
@@ -70,6 +71,7 @@ function formatVnDateTime(isoStr) {
     }
 }
 
+/** Sao chép số điện thoại người liên hệ SOS vào clipboard. */
 async function copyPhoneNumber(phone) {
     const clean = String(phone || '').trim();
     if (!clean) return;
@@ -81,6 +83,7 @@ async function copyPhoneNumber(phone) {
     }
 }
 
+/** Đóng drawer chi tiết yêu cầu SOS và khôi phục focus về phần tử mở drawer. */
 function closeDetailDrawer() {
     document.getElementById('sosDrawerBackdrop')?.remove();
     document.getElementById('sosDrawerPanel')?.remove();
@@ -91,6 +94,11 @@ function closeDetailDrawer() {
     activeTriggerEl = null;
 }
 
+/**
+ * Mở drawer xem chi tiết yêu cầu SOS (GET /api/emergency-requests/:id) và cập nhật tiến độ xử lý.
+ * @param {number} sosId - ID yêu cầu SOS.
+ * @param {HTMLElement} [triggerEl] - Phần tử nút kích hoạt.
+ */
 async function openSosDetailDrawer(sosId, triggerEl) {
     if (triggerEl) activeTriggerEl = triggerEl;
     document.getElementById('sosDrawerBackdrop')?.remove();
@@ -149,6 +157,11 @@ async function openSosDetailDrawer(sosId, triggerEl) {
     renderSosDetailContent(panel, sos);
 }
 
+/**
+ * Render nội dung chi tiết SOS, nút gọi/sao chép SĐT, các nút chuyển trạng thái và lịch sử xử lý.
+ * @param {HTMLElement} panel - Phần tử drawer.
+ * @param {Object} sos - Dữ liệu chi tiết yêu cầu SOS.
+ */
 function renderSosDetailContent(panel, sos) {
     const transitions = SOS_ALLOWED_TRANSITIONS[sos.status] || [];
     const logs = Array.isArray(sos.statusLogs) ? sos.statusLogs.slice().reverse() : [];
@@ -249,6 +262,7 @@ function renderSosDetailContent(panel, sos) {
 
     const errEl = panel.querySelector('#sosDrawerError');
 
+    // Chuyển trạng thái xử lý yêu cầu SOS qua PATCH /api/emergency-requests/:id/status
     panel.querySelectorAll('.sos-transition-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
             if (isMutating) return;
@@ -278,6 +292,7 @@ function renderSosDetailContent(panel, sos) {
     panel.querySelector('#sosDrawerCloseBtn')?.focus();
 }
 
+/** Render tiêu đề, 4 thẻ thống kê SOS, bộ lọc và bảng DataTable. */
 function renderShellAndFilters() {
     const root = document.getElementById('sosMainView') || document.getElementById('receptionSosRoot');
     if (!root) return;
@@ -420,6 +435,7 @@ function renderShellAndFilters() {
     refreshIcons();
 }
 
+/** Cập nhật số lượng trên 4 thẻ thống kê SOS (mới, đang xử lý, quá hạn, đã đóng). */
 function updateSummaryCards() {
     const s = summaryState || {};
     const elNew = document.getElementById('sosSumNew');
@@ -432,6 +448,11 @@ function updateSummaryCards() {
     if (elCls) elCls.textContent = String(s.closed ?? 0);
 }
 
+/**
+ * Tải danh sách yêu cầu SOS từ GET /api/emergency-requests và cảnh báo Toast nếu có yêu cầu mới xuất hiện.
+ * @param {Object} [options]
+ * @param {boolean} [options.silent=true] - Ẩn thông báo lỗi Toast khi chạy polling ngầm.
+ */
 async function loadSosList({ silent = true } = {}) {
     try {
         const params = new URLSearchParams();
@@ -473,12 +494,14 @@ async function loadSosList({ silent = true } = {}) {
     }
 }
 
+// Đóng drawer SOS khi nhấn phím Escape
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.getElementById('sosDrawerPanel')) {
         closeDetailDrawer();
     }
 });
 
+// Khởi tạo trang Tiếp nhận & Xử lý Yêu cầu SOS và thiết lập polling mỗi 8 giây
 document.addEventListener('DOMContentLoaded', async () => {
     const shell = await initStaffShell({
         allowedRoles: ['receptionist', 'doctor', 'admin'],

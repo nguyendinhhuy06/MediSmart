@@ -11,6 +11,9 @@ import * as auditLogModel from '../logs/auditLogModel.js';
 import * as notificationModel from '../notifications/notificationModel.js';
 import { toMinutes } from './doctorValidators.js';
 
+/**
+ * Chuẩn hóa dữ liệu hồ sơ bác sĩ trả về cho API
+ */
 const formatDoctor = (row) => ({
     id: row.id,
     userId: row.user_id,
@@ -29,6 +32,9 @@ const formatDoctor = (row) => ({
     isActive: Boolean(row.is_active) && Boolean(row.user_is_active)
 });
 
+/**
+ * Chuẩn hóa dữ liệu ca làm việc theo thứ trả về cho API
+ */
 const formatSchedule = (row) => ({
     id: row.id,
     doctorId: row.doctor_id,
@@ -39,6 +45,9 @@ const formatSchedule = (row) => ({
     isActive: Boolean(row.is_active)
 });
 
+/**
+ * Chuẩn hóa dữ liệu ngày nghỉ / ngoại lệ lịch làm việc trả về cho API
+ */
 const formatException = (row) => ({
     id: row.id,
     doctorId: row.doctor_id,
@@ -51,6 +60,9 @@ const formatException = (row) => ({
     createdAt: row.created_at
 });
 
+/**
+ * Kiểm tra bác sĩ có tồn tại trong DB hay không; nếu không thì ném lỗi HTTP 404
+ */
 const ensureDoctorExists = async (doctorId) => {
     const doctor = await doctorModel.findById(doctorId);
     if (!doctor) {
@@ -473,6 +485,9 @@ export const syncDoctorSchedules = async (doctorId, data, { adminUserId, ip }) =
     };
 };
 
+/**
+ * Chuyển chuỗi ngày YYYY-MM-DD sang thứ theo chuẩn ISO (1 = Thứ 2 .. 7 = Chủ nhật)
+ */
 const getIsoWeekdayFromYmd = (ymd) => {
     const [y, m, d] = String(ymd).split('-').map(Number);
     const jsDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=Sun..6=Sat
@@ -494,6 +509,7 @@ export const listAffectedAppointments = async (
 
     let affected = rows;
     if (checkSchedule) {
+        // Đối chiếu từng lịch hẹn với danh sách ca đang hoạt động: giữ lại các lịch hẹn không còn nằm trọn trong ca nào
         const activeSchedules = await doctorModel.listSchedulesByDoctorId(doctorId, {
             includeInactive: false
         });

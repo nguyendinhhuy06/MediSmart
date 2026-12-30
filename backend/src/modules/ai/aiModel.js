@@ -5,7 +5,7 @@ import pool from '../../config/database.js';
 // =====================================================================
 
 /**
- * Tra cứu danh sách tri thức phòng khám theo chủ đề và từ khóa
+ * Tra cứu danh sách tri thức phòng khám theo chủ đề và từ khóa (bảng clinic_knowledge)
  */
 export const listKnowledge = async (
     { topic = null, q = null, includeInactive = false } = {},
@@ -83,9 +83,10 @@ export const createKnowledge = async (
 };
 
 /**
- * Cập nhật một phần thông tin mục tri thức phòng khám
+ * Cập nhật một phần thông tin mục tri thức phòng khám theo ID (bảng clinic_knowledge)
  */
 export const updateKnowledgeById = async (knowledgeId, fields, executor = pool) => {
+    // Ánh xạ tên trường camelCase sang tên cột trong DB để dựng câu UPDATE động
     const columnMap = {
         topic: 'topic',
         title: 'title',
@@ -118,7 +119,7 @@ export const updateKnowledgeById = async (knowledgeId, fields, executor = pool) 
 // =====================================================================
 
 /**
- * Ghi nhận đồng ý sử dụng trợ lý AI kèm phiên bản chính sách
+ * Ghi nhận đồng ý sử dụng trợ lý AI kèm phiên bản chính sách (bảng ai_consents)
  */
 export const createConsent = async (
     executor = pool,
@@ -302,6 +303,8 @@ export const listConversationsForStaff = async (
          WHERE ${conditions.join(' AND ')}
          ORDER BY
             FIELD(c.mode, 'waiting_staff', 'callback_pending', 'staff', 'bot', 'closed'),
+            CASE WHEN c.mode IN ('waiting_staff', 'callback_pending') THEN c.handoff_at END ASC,
+            CASE WHEN c.mode IN ('waiting_staff', 'callback_pending') THEN c.id END ASC,
             c.handoff_at DESC,
             c.id DESC
          LIMIT ${safeLimit}`,

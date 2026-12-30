@@ -8,9 +8,13 @@ import * as patientModel from './patientModel.js';
 import * as insuranceCardModel from './insuranceCardModel.js';
 import * as auditLogModel from '../logs/auditLogModel.js';
 
+// Biểu thức kiểm tra mã thẻ BHYT 15 ký tự (2 chữ cái + mã quyền lợi 1..5 + 12 ký tự chữ/số) và mã BHXH 10 chữ số
 const CARD_15_REGEX = /^[A-Z]{2}[1-5][0-9A-Z]{12}$/;
 const CARD_10_REGEX = /^\d{10}$/;
 
+/**
+ * Chuẩn hóa dữ liệu thẻ BHYT từ DB sang định dạng camelCase trả về cho API.
+ */
 const formatCard = (row) => ({
     id: row.id,
     patientId: row.patient_id,
@@ -130,6 +134,9 @@ export const validateVerifyInsuranceCard = (rawBody = {}) => {
     return errors;
 };
 
+/**
+ * Kiểm tra xem khoảng hiệu lực [validFrom, validTo] có giao nhau với thẻ đã xác nhận (verified) khác không.
+ */
 const hasOverlapWithVerified = (cards, { validFrom, validTo, excludeCardId = 0 }) =>
     cards.find(
         (c) =>
@@ -239,6 +246,7 @@ export const createPatientInsuranceCardForStaff = async (
             throw createHttpError('Không tìm thấy hồ sơ bệnh nhân', 404);
         }
 
+        // Khóa danh sách thẻ của bệnh nhân và chặn xác nhận ngay nếu trùng thời hạn với thẻ verified khác
         const existingCards = await insuranceCardModel.lockCardsByPatientId(patientId, connection);
         if (verifyNow) {
             const conflict = hasOverlapWithVerified(existingCards, { validFrom, validTo });
@@ -315,6 +323,7 @@ export const verifyPatientInsuranceCard = async (
             throw createHttpError('Không tìm thấy thẻ BHYT của bệnh nhân này', 404);
         }
 
+        // Khi chuyển sang trạng thái verified, kiểm tra không cho trùng thời hạn với thẻ đã xác nhận khác
         if (nextStatus === 'verified') {
             const conflict = hasOverlapWithVerified(cards, {
                 validFrom: target.valid_from,

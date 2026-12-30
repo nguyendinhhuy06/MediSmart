@@ -7,7 +7,9 @@ import {
 } from '../../shared/commonValidators.js';
 
 /**
- * Validate dữ liệu tạo nhà cung cấp mới (POST /api/suppliers)
+ * Kiểm tra hợp lệ dữ liệu tạo nhà cung cấp mới (POST /api/suppliers).
+ * @param {object} [rawBody={}] - Payload gửi từ client.
+ * @returns {Array<string>} Danh sách thông báo lỗi (rỗng nếu hợp lệ).
  */
 export const validateCreateSupplier = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -30,7 +32,9 @@ export const validateCreateSupplier = (rawBody = {}) => {
 };
 
 /**
- * Validate dữ liệu cập nhật nhà cung cấp (PATCH /api/suppliers/:id)
+ * Kiểm tra hợp lệ dữ liệu cập nhật nhà cung cấp (PATCH /api/suppliers/:id).
+ * @param {object} [rawBody={}] - Payload cập nhật một phần thông tin nhà cung cấp.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateUpdateSupplier = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -59,7 +63,9 @@ export const validateUpdateSupplier = (rawBody = {}) => {
 };
 
 /**
- * Validate dữ liệu thêm hoạt chất mới (POST /api/active-ingredients)
+ * Kiểm tra hợp lệ dữ liệu thêm hoạt chất mới (POST /api/active-ingredients).
+ * @param {object} [rawBody={}] - Payload chứa tên hoạt chất.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCreateActiveIngredient = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -73,7 +79,11 @@ export const validateCreateActiveIngredient = (rawBody = {}) => {
 };
 
 /**
- * Validate danh sách đơn vị tính (units) của thuốc
+ * Kiểm tra hợp lệ mảng đơn vị tính (units) của thuốc.
+ * Đảm bảo tên đơn vị không trùng, hệ số quy đổi nguyên >= 1 và đúng số lượng đơn vị cơ sở nếu bắt buộc.
+ * @param {Array<object>} units - Danh sách đơn vị tính cần kiểm tra.
+ * @param {Array<string>} errors - Mảng tích lũy lỗi đầu ra.
+ * @param {boolean} [requireExactlyOneBase=true] - Có bắt buộc đúng 1 đơn vị cơ sở hay không.
  */
 const validateUnitsArray = (units, errors, requireExactlyOneBase = true) => {
     if (!Array.isArray(units) || units.length === 0) {
@@ -122,7 +132,9 @@ const validateUnitsArray = (units, errors, requireExactlyOneBase = true) => {
 };
 
 /**
- * Validate danh sách hoạt chất (ingredients) gắn với thuốc
+ * Kiểm tra hợp lệ mảng hoạt chất (ingredients) gắn với thuốc.
+ * @param {Array<object>} ingredients - Danh sách hoạt chất và hàm lượng.
+ * @param {Array<string>} errors - Mảng tích lũy lỗi đầu ra.
  */
 const validateIngredientsArray = (ingredients, errors) => {
     if (!Array.isArray(ingredients)) {
@@ -163,7 +175,9 @@ const validateIngredientsArray = (ingredients, errors) => {
 };
 
 /**
- * Validate tham số lọc danh sách thuốc (GET /api/medicines)
+ * Kiểm tra và chuẩn hóa tham số truy vấn danh sách thuốc (GET /api/medicines).
+ * @param {object} [query={}] - Query params từ URL.
+ * @returns {object} Object bộ lọc đã chuẩn hóa hoặc `{ error }`.
  */
 export const validateListMedicinesQuery = (query = {}) => {
     const q = typeof query.q === 'string' && query.q.trim() ? query.q.trim() : null;
@@ -199,7 +213,9 @@ export const validateListMedicinesQuery = (query = {}) => {
 };
 
 /**
- * Validate dữ liệu tạo thuốc mới kèm đơn vị tính & hoạt chất (POST /api/medicines)
+ * Kiểm tra hợp lệ dữ liệu tạo thuốc mới kèm đơn vị tính, BHYT & hoạt chất (POST /api/medicines).
+ * @param {object} [rawBody={}] - Payload tạo thuốc.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCreateMedicine = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -276,7 +292,9 @@ export const validateCreateMedicine = (rawBody = {}) => {
 };
 
 /**
- * Validate dữ liệu cập nhật thuốc (PATCH /api/medicines/:id)
+ * Kiểm tra hợp lệ dữ liệu cập nhật thuốc (PATCH /api/medicines/:id).
+ * @param {object} [rawBody={}] - Payload cập nhật thuốc.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateUpdateMedicine = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -400,7 +418,9 @@ export const STOCK_TXN_TYPES = ['import', 'dispense', 'adjust', 'dispose'];
 export const MANUAL_STOCK_TXN_TYPES = ['import', 'adjust', 'dispose'];
 
 /**
- * Validate dữ liệu nhập lô thuốc mới (POST /api/medicine-batches)
+ * Kiểm tra hợp lệ dữ liệu nhập lô thuốc mới (POST /api/medicine-batches).
+ * @param {object} [rawBody={}] - Payload thông tin lô thuốc nhập kho.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCreateBatch = (rawBody = {}) => {
     const body = ensureObject(rawBody);
@@ -446,7 +466,9 @@ export const validateCreateBatch = (rawBody = {}) => {
 };
 
 /**
- * Validate tham số truy vấn sổ kho (GET /api/stock-transactions)
+ * Kiểm tra và chuẩn hóa tham số truy vấn sổ kho (GET /api/stock-transactions).
+ * @param {object} [query={}] - Query params lọc theo thuốc, lô, loại giao dịch, ngày và limit.
+ * @returns {object} Bộ lọc đã chuẩn hóa hoặc `{ error }`.
  */
 export const validateListStockTransactionsQuery = (query = {}) => {
     let medicineId = null;
@@ -499,8 +521,10 @@ export const validateListStockTransactionsQuery = (query = {}) => {
 };
 
 /**
- * Validate dữ liệu ghi nhận giao dịch kho thủ công (POST /api/stock-transactions)
- * Hỗ trợ: import (qtyDelta > 0), adjust (qtyDelta != 0, bắt buộc reason), dispose (qtyDelta < 0, bắt buộc reason)
+ * Kiểm tra hợp lệ dữ liệu ghi nhận giao dịch kho thủ công (POST /api/stock-transactions).
+ * Hỗ trợ: `import` (`qtyDelta > 0`), `adjust` (`qtyDelta != 0`, bắt buộc `reason`), `dispose` (`qtyDelta < 0`, bắt buộc `reason`).
+ * @param {object} [rawBody={}] - Payload giao dịch kho.
+ * @returns {Array<string>} Danh sách thông báo lỗi.
  */
 export const validateCreateStockTransaction = (rawBody = {}) => {
     const body = ensureObject(rawBody);

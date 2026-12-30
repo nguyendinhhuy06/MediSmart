@@ -329,6 +329,9 @@ async function renderStep1(container) {
     await loadSpecialties();
 }
 
+/**
+ * Render danh sách thẻ chuyên khoa ở Bước 1 kèm thẻ gợi ý Trợ lý AI khi bệnh nhân chưa rõ khoa cần khám
+ */
 function drawSpecialties(listArea) {
     const q = state.searchQuery.trim().toLowerCase();
     const filtered = state.specialties.filter(s =>
@@ -432,6 +435,9 @@ function drawSpecialties(listArea) {
 /* ============================================================
    BƯỚC 2: CHỌN BÁC SĨ
    ============================================================ */
+/**
+ * Render bước 2: Chọn bác sĩ thuộc chuyên khoa đã chọn từ GET /api/doctors
+ */
 async function renderStep2(container) {
     const specName = state.selectedSpecialty ? state.selectedSpecialty.name : '';
     container.innerHTML = `
@@ -480,6 +486,9 @@ async function renderStep2(container) {
     await loadDoctors();
 }
 
+/**
+ * Render lưới thẻ bác sĩ (hiển thị trạng thái đang khám / tạm nghỉ và phí khám)
+ */
 function drawDoctors(listArea) {
     if (!state.doctors || state.doctors.length === 0) {
         renderEmptyState(listArea, {
@@ -562,6 +571,9 @@ function drawDoctors(listArea) {
 /* ============================================================
    BƯỚC 3: CHỌN NGÀY & KHUNG GIỜ
    ============================================================ */
+/**
+ * Render bước 3: Dải chọn 14 ngày khám tới và các khung giờ sáng/chiều khả dụng
+ */
 async function renderStep3(container) {
     const doc = state.selectedDoctor;
     const days = buildUpcomingDays(doc);
@@ -674,6 +686,9 @@ async function renderStep3(container) {
     await loadSlotsAndAppointments();
 }
 
+/**
+ * Gọi API GET /api/slots và GET /api/appointments để lấy khung giờ trống và kiểm tra trùng lịch của bệnh nhân
+ */
 async function loadSlotsAndAppointments() {
     const slotsArea = document.getElementById('slotsArea');
     if (!slotsArea) return;
@@ -718,6 +733,9 @@ async function loadSlotsAndAppointments() {
     }
 }
 
+/**
+ * Phân nhóm khung giờ buổi sáng / buổi chiều và render các chip chọn giờ
+ */
 function drawSlots(slotsArea) {
     if (!state.slotsMeta.isAvailable || state.slots.length === 0) {
         const isExpiredToday = Boolean(state.slotsMeta.allExpiredToday);
@@ -790,6 +808,9 @@ function drawSlots(slotsArea) {
     });
 }
 
+/**
+ * Kiểm tra bệnh nhân có lịch hẹn đang hoạt động nào khác trùng ngày và giờ vừa chọn hay không
+ */
 function findPatientSameSlotConflict() {
     if (!state.selectedDate || !state.selectedTime) return null;
     const excludeId = state.rescheduleAppointment ? Number(state.rescheduleAppointment.id) : null;
@@ -801,6 +822,9 @@ function findPatientSameSlotConflict() {
     ) || null;
 }
 
+/**
+ * Cập nhật banner cảnh báo trùng khung giờ ở Bước 3 nếu phát hiện lịch hẹn trùng
+ */
 function updatePatientConflictBanner() {
     const bannerEl = document.getElementById('patientConflictBanner');
     if (!bannerEl) return;
@@ -827,6 +851,9 @@ function updatePatientConflictBanner() {
 /* ============================================================
    BƯỚC 4: XÁC NHẬN & GỬI ĐẶT LỊCH
    ============================================================ */
+/**
+ * Render bước 4: Tóm tắt lịch hẹn, biểu mẫu lý do khám/ghi chú, xác nhận cam kết và xử lý submit
+ */
 function renderStep4(container) {
     const doc = state.selectedDoctor;
     const spec = state.selectedSpecialty;
@@ -1018,6 +1045,9 @@ function renderStep4(container) {
     });
 }
 
+/**
+ * Gửi yêu cầu đặt lịch mới (POST /api/appointments) hoặc đổi lịch (PATCH /api/patients/me/appointments/:id)
+ */
 async function submitBooking(reasonTrimmed) {
     const submitBtn = document.getElementById('btnSubmitBooking');
     state.submitting = true;
@@ -1090,6 +1120,9 @@ async function submitBooking(reasonTrimmed) {
 /* ============================================================
    MÀN HÌNH THÀNH CÔNG
    ============================================================ */
+/**
+ * Hiển thị màn hình đặt lịch / đổi lịch thành công kèm mã lịch hẹn và nút điều hướng
+ */
 function renderSuccessView(root, appt) {
     root.innerHTML = `
         <section class="booking-success-card" aria-labelledby="bookingSuccessTitle">

@@ -471,6 +471,7 @@ export const listInvoices = async (
         params.push(keyword, keyword, keyword, keyword);
     }
 
+    // Giới hạn số lượng bản ghi trả về trong khoảng an toàn [1, 200]
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
     const [rows] = await executor.execute(
         `SELECT
@@ -683,6 +684,9 @@ export const listBillableRecords = async ({ patientId = null, limit = 50 } = {},
 // VNPAY-QR TRANSACTIONS (vnpay_transactions)
 // =====================================================================
 
+/**
+ * Đánh dấu hết hạn ('expired') cho các giao dịch VNPAY-QR đang 'pending' đã quá expires_at của hóa đơn
+ */
 export const expireStalePendingVnpayByInvoiceId = async (invoiceId, executor) => {
     await executor.execute(
         `UPDATE vnpay_transactions
@@ -694,6 +698,9 @@ export const expireStalePendingVnpayByInvoiceId = async (invoiceId, executor) =>
     );
 };
 
+/**
+ * Tìm và khóa (FOR UPDATE) giao dịch VNPAY-QR đang 'pending' còn hiệu lực mới nhất của hóa đơn
+ */
 export const findActivePendingVnpayByInvoiceIdForUpdate = async (invoiceId, executor) => {
     const [rows] = await executor.execute(
         `SELECT *
@@ -709,6 +716,9 @@ export const findActivePendingVnpayByInvoiceIdForUpdate = async (invoiceId, exec
     return rows[0] || null;
 };
 
+/**
+ * Tạo bản ghi giao dịch thanh toán VNPAY-QR mới với trạng thái ban đầu 'pending' trong bảng vnpay_transactions
+ */
 export const createVnpayTransaction = async (
     executor,
     { invoiceId, txnRef, amount, vnpAmount, bankCode, paymentUrl, createdBy, expiresAt }
@@ -722,6 +732,9 @@ export const createVnpayTransaction = async (
     return result.insertId;
 };
 
+/**
+ * Tìm và khóa (FOR UPDATE) giao dịch VNPAY-QR theo mã tham chiếu txn_ref để xử lý IPN an toàn đồng thời
+ */
 export const findVnpayTransactionByTxnRefForUpdate = async (txnRef, executor) => {
     const [rows] = await executor.execute(
         `SELECT *
@@ -734,6 +747,9 @@ export const findVnpayTransactionByTxnRefForUpdate = async (txnRef, executor) =>
     return rows[0] || null;
 };
 
+/**
+ * Tra cứu giao dịch VNPAY-QR theo mã tham chiếu txn_ref trong bảng vnpay_transactions
+ */
 export const findVnpayTransactionByTxnRef = async (txnRef, executor = pool) => {
     const [rows] = await executor.execute(
         `SELECT *
@@ -745,6 +761,9 @@ export const findVnpayTransactionByTxnRef = async (txnRef, executor = pool) => {
     return rows[0] || null;
 };
 
+/**
+ * Cập nhật các trường trạng thái / phản hồi VNPay của giao dịch trong bảng vnpay_transactions theo ID
+ */
 export const updateVnpayTransactionById = async (id, fields, executor) => {
     const sets = [];
     const params = [];
@@ -760,6 +779,9 @@ export const updateVnpayTransactionById = async (id, fields, executor) => {
     );
 };
 
+/**
+ * Lấy danh sách tối đa 10 giao dịch VNPAY-QR gần nhất của một hóa đơn từ bảng vnpay_transactions
+ */
 export const listVnpayTransactionsByInvoiceId = async (invoiceId, executor = pool) => {
     const [rows] = await executor.execute(
         `SELECT *

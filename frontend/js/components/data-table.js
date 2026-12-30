@@ -8,6 +8,11 @@
 
 import { debounce, escapeHtml } from '../utils/helpers.js';
 
+/**
+ * Lớp DataTable quản lý bảng dữ liệu quản trị:
+ * hỗ trợ tìm kiếm debounce, lọc theo trạng thái/bộ lọc tùy chỉnh, sắp xếp cột,
+ * phân trang và chuyển đổi hiển thị card trên thiết bị di động.
+ */
 export class DataTable {
     /**
      * @param {Object} config
@@ -52,10 +57,12 @@ export class DataTable {
             page: 1
         };
 
+        // Khởi tạo giá trị mặc định 'all' cho từng bộ lọc mở rộng
         this.filters.forEach((f) => {
             this.state.filterValues[f.key] = 'all';
         });
 
+        // Debounce tìm kiếm để hạn chế render lại liên tục khi người dùng đang gõ
         this._debouncedSearch = debounce((val) => {
             this.state.search = val;
             this.state.page = 1;
@@ -67,18 +74,30 @@ export class DataTable {
         }
     }
 
+    /**
+     * Bật/tắt trạng thái đang tải (hiển thị skeleton) và xóa lỗi cũ khi bắt đầu tải.
+     * @param {boolean} loading - Trạng thái loading mới.
+     */
     setLoading(loading) {
         this.state.loading = Boolean(loading);
         if (loading) this.state.error = null;
         this.renderBody();
     }
 
+    /**
+     * Đặt thông báo lỗi và hiển thị giao diện trạng thái lỗi kèm nút thử lại.
+     * @param {string} message - Thông báo lỗi hiển thị cho người dùng.
+     */
     setError(message) {
         this.state.loading = false;
         this.state.error = message || 'Không thể tải dữ liệu.';
         this.renderBody();
     }
 
+    /**
+     * Cập nhật tập dữ liệu nguồn cho bảng, reset trang về 1 và render lại nội dung.
+     * @param {Array<Object>} [rows=[]] - Mảng dữ liệu bản ghi mới.
+     */
     setData(rows = []) {
         this.rawData = Array.isArray(rows) ? rows : [];
         this.state.loading = false;
@@ -87,9 +106,14 @@ export class DataTable {
         this.renderBody();
     }
 
+    /**
+     * Lọc dữ liệu theo từ khóa tìm kiếm, trạng thái, các bộ lọc phụ và sắp xếp theo cột đang chọn.
+     * @returns {Array<Object>} Danh sách bản ghi đã qua lọc và sắp xếp.
+     */
     _getFilteredSortedRows() {
         let rows = [...this.rawData];
 
+        // Lọc theo từ khóa tìm kiếm trên tất cả các cột được khai báo
         if (this.state.search) {
             const q = this.state.search.trim().toLowerCase();
             rows = rows.filter((row) =>
@@ -100,10 +124,12 @@ export class DataTable {
             );
         }
 
+        // Lọc theo dropdown trạng thái chính nếu có cấu hình statusOptions
         if (this.statusOptions && this.state.status !== 'all') {
             rows = rows.filter((row) => String(row[this.statusKey] || '').toLowerCase() === String(this.state.status).toLowerCase());
         }
 
+        // Áp dụng các bộ lọc phụ theo từng key
         for (const f of this.filters) {
             const selected = this.state.filterValues[f.key];
             if (selected && selected !== 'all') {
@@ -111,6 +137,7 @@ export class DataTable {
             }
         }
 
+        // Sắp xếp theo kiểu số hoặc theo thứ tự tiếng Việt (hỗ trợ numeric)
         if (this.state.sortKey) {
             const key = this.state.sortKey;
             const dir = this.state.sortDir === 'desc' ? -1 : 1;
@@ -127,6 +154,10 @@ export class DataTable {
         return rows;
     }
 
+    /**
+     * Render khung bảng gồm thanh công cụ tìm kiếm/lọc và vùng chứa thân bảng,
+     * đồng thời gắn sự kiện cho các điều khiển bộ lọc.
+     */
     render() {
         if (!this.container) return;
 
@@ -184,10 +215,15 @@ export class DataTable {
         this.renderBody();
     }
 
+    /**
+     * Render phần thân bảng theo trạng thái hiện tại (loading / error / empty / dữ liệu phân trang)
+     * cho cả giao diện desktop (`<table>`) và mobile (card), sau đó gắn sự kiện sort & phân trang.
+     */
     renderBody() {
         const bodyEl = this.container?.querySelector('[data-dt-body]');
         if (!bodyEl) return;
 
+        // Trạng thái đang tải: hiển thị skeleton 5 dòng
         if (this.state.loading) {
             bodyEl.innerHTML = `
                 <div class="admin-table-skeleton" aria-busy="true" aria-label="Đang tải dữ liệu">
@@ -197,6 +233,7 @@ export class DataTable {
             return;
         }
 
+        // Trạng thái lỗi: hiển thị thông báo và nút thử lại (nếu có onRetry)
         if (this.state.error) {
             bodyEl.innerHTML = `
                 <div class="admin-state-box" role="alert">
@@ -222,6 +259,7 @@ export class DataTable {
             return;
         }
 
+        // Cắt lát dữ liệu theo trang hiện tại
         const totalPages = Math.max(1, Math.ceil(filtered.length / this.pageSize));
         if (this.state.page > totalPages) this.state.page = totalPages;
         const start = (this.state.page - 1) * this.pageSize;

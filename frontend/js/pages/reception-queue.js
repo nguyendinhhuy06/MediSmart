@@ -19,6 +19,7 @@ const PRIORITY_VALUE_MAP = {
     elderly: 8
 };
 
+/** Chuyển giá trị ưu tiên số thành nhãn mô tả nhóm đối tượng ưu tiên. */
 function getPriorityLabel(priority) {
     const p = Number(priority || 0);
     if (p >= 8) return 'Ưu tiên: Người cao tuổi';
@@ -46,6 +47,7 @@ const state = {
     activeDrawer: null
 };
 
+/** Đóng drawer check-in đang mở và gỡ sự kiện bàn phím. */
 function closeDrawer() {
     if (!state.activeDrawer) return;
     const { backdrop, drawer, onKeyDown } = state.activeDrawer;
@@ -56,6 +58,7 @@ function closeDrawer() {
     state.activeDrawer = null;
 }
 
+/** Tải đồng thời danh sách lịch đã xác nhận hôm nay, hàng chờ hiện tại, bác sĩ và bệnh nhân. */
 async function loadQueueData() {
     try {
         const qParams = new URLSearchParams({ date: state.todayStr });
@@ -102,6 +105,7 @@ async function loadQueueData() {
     }
 }
 
+/** Render danh sách lịch hẹn chờ check-in và danh sách vé đang trong hàng chờ theo bác sĩ. */
 function renderContent() {
     const checkinEl = document.getElementById('recCheckinList');
     const queueEl = document.getElementById('recQueueList');
@@ -170,6 +174,10 @@ function renderContent() {
     }
 }
 
+/**
+ * Mở drawer check-in cho lịch hẹn đã xác nhận: hiển thị cảnh báo dị ứng/bệnh nền và chọn nhóm ưu tiên.
+ * @param {Object} appt - Thông tin lịch hẹn cần check-in.
+ */
 async function openCheckInDrawer(appt) {
     closeDrawer();
     let patient = state.patients.find((p) => Number(p.id) === Number(appt.patientId));
@@ -238,6 +246,7 @@ async function openCheckInDrawer(appt) {
     backdrop.addEventListener('click', closeDrawer);
     document.getElementById('checkinDrawerCloseBtn')?.addEventListener('click', closeDrawer);
     document.getElementById('checkinDrawerCancelBtn')?.addEventListener('click', closeDrawer);
+    // Gửi POST /api/queues để check-in lịch hẹn và cấp số thứ tự
     document.getElementById('checkinConfirmBtn')?.addEventListener('click', async () => {
         try {
             const rawPrio = document.getElementById('checkinPrioritySelect')?.value || 'normal';
@@ -252,6 +261,11 @@ async function openCheckInDrawer(appt) {
     });
 }
 
+/**
+ * Cập nhật trạng thái vé hàng chờ (gọi số, vào khám, hoàn thành, bỏ lượt, đưa lại vào hàng).
+ * @param {number} id - ID vé hàng chờ.
+ * @param {'call'|'start'|'done'|'skip'|'requeue'} action - Hành động điều phối.
+ */
 async function handleQueueAction(id, action) {
     const status = ACTION_TO_STATUS[action];
     if (!status) return;
@@ -277,6 +291,11 @@ async function handleQueueAction(id, action) {
     }
 }
 
+/**
+ * Đổi thứ tự ưu tiên lên/xuống giữa hai vé đang chờ của cùng bác sĩ (yêu cầu nhập lý do).
+ * @param {number} ticketId - ID vé cần di chuyển.
+ * @param {'up'|'down'} direction - Hướng đổi vị trí.
+ */
 async function handleReorder(ticketId, direction) {
     const target = state.tickets.find((t) => Number(t.id) === Number(ticketId));
     if (!target) return;
@@ -309,6 +328,7 @@ async function handleReorder(ticketId, direction) {
     }
 }
 
+/** Khởi tạo trang Điều phối Hàng chờ Khám bệnh cho Lễ tân / Admin. */
 async function initReceptionQueuePage() {
     if (!(await initStaffShell({ allowedRoles: ['receptionist', 'admin'], activePage: 'queue' }))) return;
 
@@ -370,6 +390,7 @@ async function initReceptionQueuePage() {
     await loadQueueData();
 }
 
+// Tự động khởi tạo trang khi DOM sẵn sàng
 if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', initReceptionQueuePage);
 }
