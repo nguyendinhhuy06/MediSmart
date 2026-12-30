@@ -35,7 +35,7 @@ INSERT INTO doctor_schedules (doctor_id,weekday,start_time,end_time)
 SELECT doc.id, w.n, s.a, s.b
 FROM doctors doc
 CROSS JOIN (SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7) w
-CROSS JOIN (SELECT '08:00:00' a,'11:30:00' b UNION SELECT '13:30:00','17:00:00') s;
+CROSS JOIN (SELECT '08:00:00' a,'11:30:00' b UNION SELECT '13:30:00','17:00:00' UNION SELECT '17:30:00','20:00:00') s;
 
 INSERT INTO doctor_schedule_exceptions (doctor_id,exception_date,reason,created_by) VALUES
 (3,@d + INTERVAL 3 DAY,'Nghỉ phép',1);
